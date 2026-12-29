@@ -148,6 +148,50 @@
         </ol>
       </section>
 
+      <section class="faq" id="files" aria-labelledby="files-title">
+        <div>
+          <h2 id="files-title">Need a file?</h2>
+          <a class="guide-link" href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md">
+            File access guide <svg class="arrow" aria-hidden="true"><use href="#external"/></svg>
+          </a>
+        </div>
+        <div class="questions">
+          <p class="example">You moved documents, photos and videos to two spare drives. You need <strong>Poster.pdf</strong> on a second laptop today. Each file stays whole, so you can get just that PDF.</p>
+          <details open>
+            <summary>Save one file without restoring everything</summary>
+            <p>On the original computer, open <strong>Restore</strong>. Wait for <strong>Files on spare drives</strong>. Select just the <code>School/Poster.pdf</code> row, then choose <strong>Save a copy</strong>.</p>
+            <p>Pick an existing local folder with room for the file. BorrowSpace keeps the filename, checks the copy and leaves the parked file in place. It won’t overwrite a file or use the original location.</p>
+            <p>Open the folder in File Explorer, Finder or your Linux file manager. Double-click <code>Poster.pdf</code> to read it. Open photos, spreadsheets and other ordinary files the same way in their usual apps.</p>
+          </details>
+          <details>
+            <summary>Find a file using only the spare drives</summary>
+            <p>Open <code>RESTORE.json</code> in each drive’s <code>BorrowSpace-…</code> folder with a text editor. Match the full path inside the original folder. For example, <code>School/Poster.pdf</code> might be stored as <code>00001/Poster.pdf</code> on the second drive.</p>
+            <p>Open folder <code>00001</code> beside that map. Copy and paste the PDF into a fresh local folder. Leave the file on the spare, the numbered folder and the map unchanged.</p>
+          </details>
+          <details>
+            <summary>Use another computer over USB or Wi-Fi</summary>
+            <p><strong>USB</strong> — Put your working copy on a compatible USB drive. Safely eject it, connect it to the second computer and copy the file to a local folder. If asked to format the drive, cancel.</p>
+            <p><strong>Wi-Fi</strong> — If you already have a private shared folder between the computers, share only the working copy. Copy it to the second computer before opening it. Keep session folders and recovery maps private.</p>
+            <p>BorrowSpace works with local drives. It can’t borrow space from a remote computer. If your files started on two different computers, keep each session on the computer that started it.</p>
+          </details>
+          <details>
+            <summary>Watch a movie</summary>
+            <p>If the map lists <code>Summer/Trip.mp4</code> as <code>00000/Trip.mp4</code>, copy it from folder <code>00000</code> on that drive. Wait for the entire file to arrive locally, then open it in your video player.</p>
+            <p>BorrowSpace doesn’t stream video. Local playback avoids network interruptions, but smooth playback also depends on the device and video format. See the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md#watch-a-movie">movie playback guide</a>.</p>
+          </details>
+          <details>
+            <summary>Use games, projects or files with several parts</summary>
+            <p>Use the game launcher to move installed games. Keep active saves and synced game folders in place. A backed-up screenshot, replay or exported save can be copied like any ordinary file. Use the game’s import tools for a save.</p>
+            <p>For a project or an archive already split into parts, collect copies of all the required files. Preserve their names and folder structure. BorrowSpace won’t join parts or rebuild an installation.</p>
+          </details>
+          <details>
+            <summary>Keep your edits when you restore</summary>
+            <p>Save edits under a new name such as <code>Poster-revised.pdf</code> and back them up. BorrowSpace doesn’t sync edits. Reconnect all the spare drives to the original computer and sign in to the same account.</p>
+            <p>Once there’s room again, choose <strong>Restore → Restore files</strong> to return the whole session. If you’ve lost access to that computer, follow the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/RECOVERY.md#manual-recovery">manual recovery guide</a>.</p>
+          </details>
+        </div>
+      </section>
+
       <section class="downloads" id="downloads" aria-labelledby="downloads-title">
         <div>
           <h2 id="downloads-title">Downloads</h2>
@@ -159,11 +203,8 @@
           <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip">
             <strong>Windows</strong><span>x64</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
           </a>
-          <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-arm64.zip">
-            <strong>macOS</strong><span>Apple silicon (arm64)</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
-          </a>
-          <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-x64.zip">
-            <strong>macOS</strong><span>Intel (x64)</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
+          <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip">
+            <strong>Mac Universal</strong><span>Apple silicon and Intel</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
           </a>
           <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz">
             <strong>Ubuntu / Linux</strong><span>x64</span><small>TAR.GZ <svg aria-hidden="true"><use href="#save"/></svg></small>
@@ -181,13 +222,15 @@
         <div class="questions">
           <details>
             <summary>How do I run BorrowSpace?</summary>
-            <p>Choose the <a href="#downloads">download for your computer</a>. On a Mac, use the Apple silicon build for an M-series chip or the Intel build for an Intel processor.</p>
-            <p>This release is unsigned. Follow the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/INSTALL.md">installation guide</a> to check your download against <code>SHA256SUMS.txt</code> and open the app. You can also <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/BUILD.md">build from source</a>.</p>
+            <p>Choose the <a href="#downloads">download for your computer</a>. The Mac Universal ZIP works on Macs with Apple silicon or Intel processors.</p>
+            <p>Check your file against <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt">SHA256SUMS.txt</a>. Windows users can extract the ZIP and open <code>BorrowSpace.exe</code>. On macOS, open the ZIP and move the app to Applications. On Linux, extract the archive and run <code>./BorrowSpace/BorrowSpace</code> from the extraction folder.</p>
+            <p>These packages have no verified publisher signature. The Mac app is not notarized. Leave system protections enabled. See the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/INSTALL.md">installation guide</a> or <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/BUILD.md">build from source</a>.</p>
+            <p>Open <strong>Try a sample → Simulate move → Simulate restore</strong> before choosing real files. The sample uses invented data.</p>
           </details>
           <details>
             <summary>Which drives and files can I use?</summary>
             <p>Choose one or more local volumes separate from your source, such as a USB drive or a second internal drive. Two folders on the same volume share the same free space. Network drives, remote devices and cloud storage aren’t supported.</p>
-            <p>Stick to ordinary, replaceable files you’ve backed up separately. Close them first. Leave system files, installed apps and synced folders alone.</p>
+            <p>Use trusted local drives. Windows was tested on NTFS. On macOS choose APFS. On Linux choose ext4, XFS or Btrfs. Linux and macOS skip unsupported volumes such as exFAT. Keep a separate backup and leave synced folders and installed apps alone.</p>
           </details>
           <details>
             <summary>Can one file span two drives?</summary>
