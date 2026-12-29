@@ -4,7 +4,9 @@
 <h1 align="center">BorrowSpace</h1>
 <p align="center"><strong>Make room for an update. Bring your files back when you're done.</strong></p>
 <p align="center">
-  <a href="https://github.com/techvoyager-varun/BorrowSpace/releases">Windows releases</a> ·
+  <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/latest/download/BorrowSpace-0.1.0-windows-x64.zip"><strong>Download for Windows x64</strong></a> ·
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/">Try the 3D demo</a> ·
+  <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/latest">Release notes</a> ·
   <a href="docs/RECOVERY.md">Recovery guide</a> ·
   <a href="docs/BUILD.md">Build from source</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
@@ -35,7 +37,7 @@ You can try this without connecting another drive.
 removes the original after verifying its copy. If the spare drive fails, your
 separate backup may be the only way to recover the file.
 
-1. Extract the entire Windows x64 ZIP and open `BorrowSpace.exe`. Keep the
+1. Extract the entire [Windows x64 ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.0/BorrowSpace-0.1.0-windows-x64.zip) and open `BorrowSpace.exe`. Keep the
    `_internal` folder beside it. The first build is unsigned, so Windows may
    show a warning. The [build guide](docs/BUILD.md) includes checksum instructions.
 2. Drop a local folder into **Make space**. Enter the **additional** GB you

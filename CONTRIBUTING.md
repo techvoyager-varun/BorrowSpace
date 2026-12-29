@@ -40,7 +40,19 @@ Use a fresh shell to open the visible app with `uv run --frozen python -m borrow
   locations you control. Simulate outages in code. Keep devices connected
   during writes.
 
+## Check the website
+
+From `site/`, use Node 24 and an installed copy of Chrome. Run `npm ci`,
+`npm run build`, then `npm test`. The browser tests check the production
+files at the same subpath used by GitHub Pages. They cover the 3D demo, the
+static fallback, reduced motion, the download URL and small screens.
+Use `npm run dev` for a local preview while editing.
+
 ## Open a pull request
+
+Use Conventional Commits with a short description, for example
+`fix(restore): keep both copies when the original path is occupied`.
+Use `feat`, `fix`, `test`, `docs`, `build`, `ci` or `chore` to describe the change.
 
 Keep the change focused. Explain the user-visible outcome and list the checks
 you ran, including which platforms and filesystems you tested. Add a regression
