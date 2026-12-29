@@ -15,7 +15,7 @@ target operating system. Windows can produce both an installer and a portable ZI
 | Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.2.0-windows-x64-setup.exe` |
 | Windows x64 · portable | `windows-latest` | `BorrowSpace-0.2.0-windows-x64.zip` |
 | Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.2.0-linux-x64.tar.gz` |
-| macOS, Apple silicon and Intel | `macos-15-intel` | `BorrowSpace-0.2.0-macos-universal2.zip` |
+| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-15` run it. | `BorrowSpace-0.2.0-macos-universal2.zip` |
 
 ## Ubuntu dependencies
 
@@ -64,6 +64,20 @@ export UV_PYTHON="$framework/bin/python3.12"
 export UV_PYTHON_PREFERENCE=only-system UV_PYTHON_DOWNLOADS=never
 /usr/bin/lipo "$framework/Python" -verify_arch x86_64 arm64
 ```
+
+**Intel Macs only** · Install the Xcode command line tools, Rust and
+Homebrew’s `openssl@3` before syncing. The locked version of
+[cryptography](https://cryptography.io/en/50.0.0/installation/) builds
+from source on Intel. Use static libraries so the app can run on Macs
+without Homebrew. Rebuild once if you have an existing environment.
+
+```sh
+export OPENSSL_DIR="$(brew --prefix openssl@3)"
+export OPENSSL_STATIC=1 CRYPTOGRAPHY_BUILD_OPENSSL_NO_LEGACY=1
+uv sync --frozen --no-cache --reinstall-package cryptography
+```
+
+Apple silicon uses the published arm64 wheel when running from source.
 
 **All platforms** — Install the locked dependencies and launch the app.
 
@@ -121,6 +135,10 @@ BORROWSPACE_NATIVE_TEST=1 xvfb-run -a uv run --frozen python packaging/build.py
 
 **macOS**
 
+Build the universal archive from an Intel Mac using the environment above.
+To run the app or tests on Apple silicon, use the source instructions or
+the universal ZIP. No compiler or Homebrew installation is needed to open it.
+
 ```sh
 BORROWSPACE_NATIVE_TEST=1 uv run --frozen python packaging/build.py
 ```
@@ -137,14 +155,24 @@ files with the ZIP, checks the Start shortcut and Installed apps version,
 launches the GUI and runs the uninstaller. It checks that a fixture in
 the separate app data folder survives. The test runs only on hosted CI.
 
-On macOS, PyInstaller builds one `universal2` app. CFFI publishes separate
-wheels for each processor. The build fetches both CPython 3.12 wheels from
-PyPI, checks their sizes and SHA-256 values against [uv.lock](../uv.lock)
-and combines their extensions with `lipo` in a temporary folder. The
-installed interpreter remains unchanged. CI checks every bundled
-Mach-O binary with `lipo FILE -verify_arch x86_64 arm64`, verifies the
-ad hoc signature with `codesign` and runs the app on Intel. CI does
-not run the app on Apple silicon.
+### Inside the universal Mac archive
+
+| Extension | Intel input | Apple silicon input |
+| :--- | :--- | :--- |
+| CFFI | CPython 3.12 x86_64 wheel | CPython 3.12 arm64 wheel |
+| cryptography | Local Intel build with statically linked OpenSSL | PyCA arm64 wheel for the CPython 3.11 stable ABI, compatible with 3.12 |
+
+The build checks each downloaded wheel’s size and SHA-256 against
+[uv.lock](../uv.lock). It combines each pair of extensions with `lipo` in
+a temporary folder before PyInstaller signs the app. The installed
+extensions stay unchanged. A reference to a Homebrew OpenSSL library
+means the Intel build needs the clean sync above.
+
+Both Mac runners execute the Python suite. The Intel runner builds and
+tests the ZIP. A separate Apple silicon job downloads that exact artifact
+and checks its SHA-256. Both verify the ad hoc signature and both
+architectures in every Mach-O file, then start the extracted app with
+native Cocoa, offscreen Qt and the encrypted loopback test.
 
 Each build writes `dist/SHA256SUMS.txt` with one line per download.
 Use a fresh output directory to avoid mixing builds.
