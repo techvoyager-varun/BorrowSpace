@@ -23,14 +23,14 @@ ICON = ROOT / "src/borrowspace/assets/icon.png"
 
 
 def target() -> tuple[str, str]:
-    """Name the architecture of the running interpreter, including on universal macOS."""
+    """Name the target of the packaged desktop app."""
     if sys.platform == "win32" and sysconfig.get_platform() == "win-amd64":
         return "windows", "x64"
     machine = platform.machine().lower()
     if sys.platform == "linux" and machine == "x86_64" and sys.maxsize > 2**32:
         return "linux", "x64"
     if sys.platform == "darwin" and machine in {"x86_64", "arm64"}:
-        return "macos", "arm64" if machine == "arm64" else "x64"
+        return "macos", "universal2"
     raise SystemExit("Build on Windows x64, Linux x64, macOS x64 or macOS arm64.")
 
 
@@ -168,6 +168,28 @@ def pack(app: Path, archive: Path) -> None:
                     package.write(path, path.relative_to(app.parent))
 
 
+def check_mac_bundle(app: Path) -> None:
+    """Require both machine types throughout the signed, extracted application."""
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", "--verbose", app], check=True)
+    # Check Mach-O and fat headers, skipping resources and symbolic aliases.
+    headers = {
+        bytes.fromhex(value)
+        for value in ("cffaedfe", "feedfacf", "cefaedfe", "feedface", "cafebabe", "cafebabf")
+    }
+    checked = 0
+    for path in app.rglob("*"):
+        if path.is_symlink() or not path.is_file():
+            continue
+        with path.open("rb") as stream:
+            if stream.read(4) not in headers:
+                continue
+        subprocess.run(["lipo", "-verify_arch", "x86_64", "arm64", path], check=True)
+        checked += 1
+    if checked < 2:
+        raise RuntimeError("Expected an executable and bundled libraries.")
+    print(f"Verified x86_64 and arm64 in {checked} Mach-O binaries.")
+
+
 def smoke_test(archive: Path, work: Path) -> None:
     # Verify the actual release archive in a separate location with spaces in the path.
     destination = work / "unpacked app"
@@ -179,6 +201,7 @@ def smoke_test(archive: Path, work: Path) -> None:
     if sys.platform == "darwin":
         subprocess.run(["/usr/bin/ditto", "-x", "-k", archive, destination], check=True)
         contents = destination / "BorrowSpace.app/Contents"
+        check_mac_bundle(contents.parent)
         exe = contents / "MacOS/BorrowSpace"
         runtime = contents / "Frameworks"
         notices = contents / "Resources"
