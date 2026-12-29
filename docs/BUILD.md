@@ -15,7 +15,7 @@ target operating system. Windows can produce both an installer and a portable ZI
 | Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.2.0-windows-x64-setup.exe` |
 | Windows x64 · portable | `windows-latest` | `BorrowSpace-0.2.0-windows-x64.zip` |
 | Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.2.0-linux-x64.tar.gz` |
-| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-15` run it. | `BorrowSpace-0.2.0-macos-universal2.zip` |
+| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.2.0-macos-universal2.zip` |
 
 ## Ubuntu dependencies
 
