@@ -1,11 +1,11 @@
 <p>
-  <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
   &nbsp; / &nbsp; <a href="CONTRIBUTING.md">Contributing</a> &nbsp; · &nbsp; <a href="SUPPORT.md">Get help</a>
 </p>
 
 # Code of conduct
 
-Everyone who uses, tests or contributes to BorrowSpace is welcome here.
+Everyone who uses, tests or contributes to Borrow Space is welcome here.
 These expectations apply in issues, pull requests, reviews, discussions
 and other project spaces.
 
@@ -35,7 +35,7 @@ that reveal personal paths, devices or wireless sharing details.
 | Concern | Where to report it |
 | :--- | :--- |
 | Abusive behavior or content | Use **Report content** where available or follow [GitHub's reporting guide](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam). |
-| Possible data loss, a security flaw or unintended access to files | Use [BorrowSpace's private reporting channel](SECURITY.md#report-a-problem-privately). |
+| Possible data loss, a security flaw or unintended access to files | Use [Borrow Space's private reporting channel](SECURITY.md#report-a-problem-privately). |
 | Trouble using the app | See [Get help](SUPPORT.md) for recovery steps and support options. |
 
 Please avoid reposting harmful content or private information when asking

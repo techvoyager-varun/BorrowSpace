@@ -1,5 +1,5 @@
 <p>
-  <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
   &nbsp; / &nbsp; <a href="docs/PRIVACY.md">Privacy</a> &nbsp; · &nbsp; <a href="docs/RECOVERY.md">Recovery</a>
 </p>
 
@@ -26,10 +26,10 @@ IDs. Never send an invitation, local viewer link, key backup or password.
 
 ## Before your first move
 
-Local moves work offline. BorrowSpace adds no encryption to files on
+Local moves work offline. Borrow Space adds no encryption to files on
 spare drives. Anyone with read access can see the files and maps.
 
-1. [Install BorrowSpace](docs/INSTALL.md) for your platform. Check the
+1. [Install Borrow Space](docs/INSTALL.md) for your platform. Check the
    filesystem requirements and choose **Try a sample**.
 2. Choose replaceable files. Close any apps that edit or sync them. Keep the
    drives connected and allow space on the original drive for the return trip.
@@ -39,8 +39,8 @@ spare drives. Anyone with read access can see the files and maps.
 | Limit | What to expect |
 | --- | --- |
 | Space | Each file must fit entirely on one drive. The planner leaves 64 MiB free per spare. FAT32 files must be smaller than 4 GiB. |
-| Scanning | BorrowSpace skips links, many special files and known system and sync folders. Check for custom sync folders and app data. Choose a smaller folder if the scan reaches 50,000 eligible files or 200,000 entries. |
-| Metadata | BorrowSpace preserves modification times where supported. Permissions, ownership and other metadata can change. |
+| Scanning | Borrow Space skips links, many special files and known system and sync folders. Check for custom sync folders and app data. Choose a smaller folder if the scan reaches 50,000 eligible files or 200,000 entries. |
+| Metadata | Borrow Space preserves modification times where supported. Permissions, ownership and other metadata can change. |
 | Linux and macOS | Choose local ext4, XFS or Btrfs on Linux, or APFS on macOS. The scanner excludes files with extended attributes and files that are executable, read-only or owned by another account. |
 
 Use the app in folders that only you control. Programs with write access can
@@ -49,9 +49,9 @@ apps is especially important because open files can still be changed.
 Automatic restore requires the original journal. See [using a file on
 another computer](docs/USING-FILES.md) for how to copy and edit it safely.
 
-## How BorrowSpace checks each copy
+## How Borrow Space checks each copy
 
-Since 0.1.2, BorrowSpace handles up to eight local files of 1 MiB or less
+Since 0.1.2, Borrow Space handles up to eight local files of 1 MiB or less
 together. Larger files move individually. Each copy goes through these steps.
 
 1. Write a temporary file, calculate its SHA-256 checksum and flush it to disk.

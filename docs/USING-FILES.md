@@ -1,5 +1,5 @@
 <p>
-  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
   &nbsp; / &nbsp; <a href="INSTALL.md">Install</a> &nbsp; · &nbsp; <a href="RECOVERY.md">Recover files</a>
 </p>
 
@@ -23,7 +23,7 @@ both computers awake and both apps open.
 | View a PDF, image or compatible video | **Open in browser**. Accept the temporary link on this computer. Examples include PDF, JPEG, PNG, MP4 and WebM. Playback depends on the browser. |
 | Use a desktop viewer | **Open as folder**. Open the single read-only file with your app. This optional feature requires rclone plus WinFsp on Windows, macFUSE on macOS or FUSE3 with `fusermount3` on Linux. |
 
-BorrowSpace fetches and verifies blocks as needed. A viewer may still request
+Borrow Space fetches and verifies blocks as needed. A viewer may still request
 or cache the entire file. Keep the local link private. Close the viewer or
 browser tab first, then choose **Close file** to return to your library.
 
@@ -71,7 +71,7 @@ whole, so you can take just the PDF and leave the rest in place.
 
 ![Restore shows School/Poster.pdf selected, its two locations and Save a copy](images/working-copy.png)
 
-1. Open BorrowSpace on the **computer and user account that started the move**.
+1. Open Borrow Space on the **computer and user account that started the move**.
 2. Select **Restore**. Wait for **Files on spare drives**. If it says
    **Move paused** or **Restore paused**, follow the [recovery guide](RECOVERY.md).
 3. Select **one row** for `School/Poster.pdf`. Under the list, **Original**
@@ -79,7 +79,7 @@ whole, so you can take just the PDF and leave the rest in place.
    folder. Connect the matching drive. Drive letters and mount points can
    change.
 4. Choose **Save a copy**. Pick an existing, private local folder outside
-   the BorrowSpace session folders. You can create a folder such as
+   the Borrow Space session folders. You can create a folder such as
    `Working copies/School` in your file manager first.
 5. Wait for **Verified copy saved** and check the path in the message.
    In this example, it ends in `Working copies/School/Poster.pdf`. The
@@ -108,7 +108,7 @@ app and select **File → Open**.
 | Design or video project | Recreate the original subfolders for linked files. If the project needs many assets, restoring the full session may be simpler. |
 | ZIP or other complete archive | Use an archive tool to extract the working copy into a fresh folder. Allow room for the extracted files. |
 
-BorrowSpace handles ordinary eligible files by copying their bytes.
+Borrow Space handles ordinary eligible files by copying their bytes.
 It does not convert formats or provide the apps, fonts or permissions
 needed to open them. The preview can skip executables, links, files with
 extra metadata and files in system or synced folders.
@@ -146,7 +146,7 @@ one belongs to the school folder.
    `Poster.pdf`, choose **Copy**, then **Paste** in a fresh local folder.
    Avoid cutting or dragging the parked file, which could move it.
 4. Check the copy against your backup before relying on it. A manual copy
-   skips BorrowSpace’s verification. The map lists planned moves and byte
+   skips Borrow Space’s verification. The map lists planned moves and byte
    counts. If a listed file is missing, check the original location and
    follow the [recovery guide](RECOVERY.md).
 
@@ -169,7 +169,7 @@ For older version 1 maps, use the `original` field to tell the files apart.
    the copy to finish, eject the USB drive and open the local copy.
 
 If you only have the spare itself, wait for the entire move to finish,
-close BorrowSpace and safely eject the spare. Connect it only to a trusted
+close Borrow Space and safely eject the spare. Connect it only to a trusted
 computer. [Use its map](#read-the-map-on-each-drive) to copy the file
 locally. Anyone with access to the drive can read the other parked files.
 
@@ -182,7 +182,7 @@ a local folder, wait for the transfer to finish and open it there.
 
 Keep numbered folders, maps, journals and key backups out of the share.
 A local move stays separate from [Wireless](WIRELESS.md). To store a working
-copy on your other computer through BorrowSpace, pair the computers and
+copy on your other computer through Borrow Space, pair the computers and
 choose **Store files** on the computer holding that copy. The borrower
 opens the file with the matching keys. The host sees an encrypted file.
 
@@ -205,13 +205,13 @@ offline access, choose **Close file → Save a copy**.
 
 Local playback avoids Wi-Fi dropouts and lets you disconnect the transfer
 drive. Playback can still pause or stutter depending on the file format,
-player, storage speed and device. BorrowSpace cannot guarantee uninterrupted
+player, storage speed and device. Borrow Space cannot guarantee uninterrupted
 playback.
 
 ## Games and saved progress
 
 - **Installed game** — Use the launcher’s supported move, install or restore
-  feature. Copying selected files can break an installation. BorrowSpace
+  feature. Copying selected files can break an installation. Borrow Space
   skips common executable types and folders such as `steamapps`.
 - **Live saves and cloud saves** — Leave them in place. Use the game’s own
   export or backup feature before moving anything. Keep another backup
@@ -223,13 +223,13 @@ playback.
 
 ## Collect all the parts
 
-BorrowSpace keeps each file intact. If an archive was already split into
+Borrow Space keeps each file intact. If an archive was already split into
 `Project.7z.001`, `Project.7z.002` and more parts, each part is a separate
 file and may be on a different drive. Find every part using **Restore** or
 the maps, then copy them into the same working folder with their original
 names. Use the archive tool that supports that format to open the first part.
 If a part is missing, find it or restore it from your backup before continuing.
-BorrowSpace cannot join or reconstruct missing parts.
+Borrow Space cannot join or reconstruct missing parts.
 
 ## Keep the sessions separate
 
@@ -239,7 +239,7 @@ such as `Desktop spare` and `Laptop spare`. Keep a separate backup of both
 sources. Avoid switching the same drive between machines while work is running.
 
 Return each spare drive to the computer that started its session. Keep each local
-journal in place. BorrowSpace cannot merge sessions or import a map on a
+journal in place. Borrow Space cannot merge sessions or import a map on a
 different computer. If one computer is unavailable, use the
 [manual recovery steps](RECOVERY.md#manual-recovery) to copy its files into
 a fresh folder on another machine.
@@ -249,7 +249,7 @@ a fresh folder on another machine.
 Save edits under a new name and back them up separately. For local moves,
 reconnect the original drives and sign in to the same account on the first computer.
 When there is room again, choose **Restore → Restore files**. Check the
-restored originals before bringing your revisions back. BorrowSpace
+restored originals before bringing your revisions back. Borrow Space
 does not sync edits or merge versions.
 
 [See the website example](https://techvoyager-varun.github.io/BorrowSpace/#files) · [What the spare drive reveals](PRIVACY.md#what-someone-can-see-on-a-spare-drive)

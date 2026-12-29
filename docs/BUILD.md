@@ -1,9 +1,9 @@
 <p>
-  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
   &nbsp; / &nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp; · &nbsp; <a href="PERFORMANCE.md">Benchmarks</a>
 </p>
 
-# Build BorrowSpace 0.2.0
+# Build Borrow Space 0.2.0
 
 To use the prebuilt app, follow the [installation guide](INSTALL.md).
 To build it yourself, install [CPython 3.12](https://www.python.org/downloads/)
@@ -16,6 +16,20 @@ target operating system. Windows can produce both an installer and a portable ZI
 | Windows x64 · portable | `windows-latest` | `BorrowSpace-0.2.0-windows-x64.zip` |
 | Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.2.0-linux-x64.tar.gz` |
 | macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.2.0-macos-universal2.zip` |
+
+## App names in current builds
+
+The app appears as **Borrow Space**. Release filenames, the repository
+name and [recovery folders](INSTALL.md#where-recovery-data-lives) keep
+their existing spelling. The published 0.2.0 downloads still use the
+earlier names [shown in the installation guide](INSTALL.md#open-the-app).
+
+| Platform | Where to find the app after building |
+| --- | --- |
+| Windows Setup | **Start → Borrow Space** and **Installed apps → Borrow Space**. The program runs from `%LOCALAPPDATA%\Programs\BorrowSpace\Borrow Space.exe`. |
+| Windows portable | `Borrow Space\Borrow Space.exe` inside the extracted ZIP |
+| macOS | `Borrow Space.app` inside the extracted ZIP |
+| Ubuntu | `Borrow Space/Borrow Space` inside the extracted TAR.GZ. The packaged app offers [optional menu registration](INSTALL.md#ubuntu) in **Guide**. |
 
 ## Ubuntu dependencies
 
@@ -239,16 +253,19 @@ uv run --frozen python tools/record_demo.py
 ```
 
 The [recorder](../tools/record_demo.py) renders the Qt window with simulated
-drives and a temporary journal. It captures only the app's own widgets.
-It replaces the README header and GIF under [docs/images](images) and the
-[silent website video](../site/public/demo.mp4). Watch the complete loop
-and check the final restore before committing updated media.
+drives and a temporary journal. The wireless example connects two peers
+over loopback and verifies the generated notes through the reader. It uses
+a fictional network adapter and never displays an invitation.
+
+The recorder replaces the header, screenshots and GIF under [docs/images](images)
+and the [silent website video](../site/public/demo.mp4). Check the restore,
+wireless screen and final document before committing updated media.
 
 ## Release checks
 
 ### Assemble one release
 
-Choose a successful **BorrowSpace CI** run on the release commit. Its
+Choose a successful [desktop CI](../.github/workflows/ci.yml) run on the release commit. Its
 `BorrowSpace-windows-x64`, `BorrowSpace-linux-x64` and
 `BorrowSpace-macos-universal2` artifacts are available for 14 days.
 Use GitHub CLI from the repository root and replace `RUN_ID` with the
@@ -280,7 +297,7 @@ or mismatched files stop assembly. Publication is a separate step.
   and [third-party credits](https://doc.qt.io/qt-6/licenses-used-in-qt.html).
 
 Qt and its bindings live under `_internal` on Windows and Ubuntu, and under
-`BorrowSpace.app/Contents/Frameworks` on macOS. To build with modified
+`Borrow Space.app/Contents/Frameworks` on macOS. To build with modified
 bindings, install compatible wheels into `.venv` after syncing. Run
 `.\.venv\Scripts\python.exe packaging/build.py` on Windows or
 `.venv/bin/python packaging/build.py` on Ubuntu or macOS. Include the matching

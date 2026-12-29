@@ -1,5 +1,5 @@
 <p>
-  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
   &nbsp; / &nbsp; <a href="HOW-IT-WORKS.md">How it works</a> &nbsp; · &nbsp; <a href="BUILD.md">Build</a>
 </p>
 

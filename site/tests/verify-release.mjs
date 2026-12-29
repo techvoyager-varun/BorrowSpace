@@ -10,7 +10,7 @@ import pkg from '../package.json' with { type: 'json' }
 
 const script = fileURLToPath(new URL('../scripts/verify-release.mjs', import.meta.url))
 const marker = 'BORROWSPACE_RELEASE_HASHES'
-const html = `<!doctype html>\r\n<title>BorrowSpace — 共有</title>\r\n<meta content="${marker}">\n`
+const html = `<!doctype html>\r\n<title>Borrow Space — 共有</title>\r\n<meta content="${marker}">\n`
 const names = [
   'windows-x64.zip', 'linux-x64.tar.gz', 'windows-x64-setup.exe', 'macos-universal2.zip',
 ].map(suffix => `BorrowSpace-${pkg.version}-${suffix}`).sort()

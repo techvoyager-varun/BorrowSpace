@@ -125,6 +125,23 @@ for (const mobile of [false, true]) {
 
     await page.goto(base)
     await page.evaluate(() => document.fonts.ready)
+    assert.match(await page.title(), /^Borrow Space — /)
+    assert.match(await page.locator('meta[property="og:title"]').getAttribute('content'), /^Borrow Space — /)
+    assert.equal(await page.locator('meta[name="application-name"]').getAttribute('content'), 'Borrow Space')
+    assert.equal(await page.getByRole('link', { name: 'Borrow Space on GitHub' }).getAttribute('href'), project)
+    const brands = page.getByRole('link', { name: 'Borrow Space', exact: true })
+    assert.equal(await brands.count(), 2)
+    for (const brand of await brands.all()) {
+      assert.ok(await brand.evaluate(el => {
+        const logo = el.querySelector('img')
+        return logo.naturalWidth > 0 && el.clientHeight <= logo.clientHeight + 1
+      }), 'The logo and app name should fit on one line')
+    }
+    assert.ok(await page.locator('.masthead').evaluate(header => {
+      const brand = header.querySelector('.brand').getBoundingClientRect()
+      const nav = header.querySelector('nav').getBoundingClientRect()
+      return nav.left - brand.right >= 8
+    }), 'Leave space between the app name and the navigation')
     const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')
     assert.match(policy, /connect-src 'none'/)
     assert.match(policy, /media-src 'self'/)
@@ -230,6 +247,8 @@ for (const mobile of [false, true]) {
     }
     const setupGuide = page.getByRole('link', { name: 'Windows setup guide' })
     assert.equal(await setupGuide.getAttribute('href'), project + '/blob/main/docs/INSTALL.md#windows')
+    assert.ok(await page.getByText('Borrow Space.exe', { exact: true }).isVisible())
+    assert.ok(await page.getByText('BorrowSpace.exe', { exact: true }).isVisible())
     await checkWidth()
     // Chrome can revalidate the favicon on hash navigation with routing enabled.
     assert.deepEqual(requests.slice(initialRequests).filter(url => url !== base + 'icon.svg'), [])

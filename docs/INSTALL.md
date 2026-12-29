@@ -1,19 +1,19 @@
 <p>
-  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
   &nbsp; / &nbsp; <a href="RECOVERY.md">Recovery</a> &nbsp; · &nbsp; <a href="PRIVACY.md">Privacy</a>
 </p>
 
-# Install BorrowSpace 0.2.0
+# Install Borrow Space 0.2.0
 
-[Windows](#windows) · [Windows portable](#windows-portable) · [macOS](#macos) · [Ubuntu](#ubuntu) · [Upgrade](#upgrade) · [Uninstall](#remove-borrowspace)
+[Windows](#windows) · [Windows portable](#windows-portable) · [macOS](#macos) · [Ubuntu](#ubuntu) · [Upgrade](#upgrade) · [Uninstall](#remove-borrow-space)
 
 **Start here if you want to make room for an update.** Download one file
 for your computer. You can install, check your download and try the app
-without a terminal, Python or a BorrowSpace account.
+without a terminal, Python or a Borrow Space account.
 
 | Computer | Download | How it opens |
 | :--- | :--- | :--- |
-| **Windows x64** | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64-setup.exe) | Adds BorrowSpace to Start for your account |
+| **Windows x64** | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64-setup.exe) | Adds Borrow Space to Start for your account |
 | Windows x64 · portable | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64.zip) | Run from an extracted folder |
 | **macOS** · Apple silicon or Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-macos-universal2.zip) | Drag the app into Applications |
 | **Ubuntu 24.04 x64** | [Linux TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-linux-x64.tar.gz) | Extract the folder in Home |
@@ -32,6 +32,10 @@ uses additional software. The built-in reader works out of the box.
 
 ## Open the app
 
+**Which name should I look for?** [Current builds](BUILD.md#app-names-in-current-builds) use **Borrow Space**.
+The published 0.2.0 packages use the original spelling `BorrowSpace`
+in menus, folder names and filenames. Keep the names your download uses.
+
 **Publisher status.** Windows and Linux downloads are unsigned.
 The Mac app has an ad hoc signature without Apple notarization.
 If Windows, [Gatekeeper](https://support.apple.com/en-us/102445) or another
@@ -44,8 +48,8 @@ system protection blocks the app, stop and leave the protection on.
    in **Downloads**. Windows 10 or 11 on an Intel or AMD x64 PC is required.
 2. In **File Explorer → Downloads**, double-click the setup file. Choose
    **Install**. Setup installs for your account without administrator rights.
-3. Leave **Open BorrowSpace** selected and click **Finish**. Next time,
-   open **Start**, type **BorrowSpace** and select the app.
+3. Leave the option to open the app selected and click **Finish**.
+   Next time, search **Start** for **Borrow Space** (`BorrowSpace` in 0.2.0).
 4. Select **[Try a sample](#try-the-sample)**. No spare drive is needed yet.
 
 Setup puts the program in `%LOCALAPPDATA%\Programs\BorrowSpace`.
@@ -55,11 +59,12 @@ Your session records live in a [separate folder](#upgrade).
 
 1. Save the [portable ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64.zip).
    Right-click it in File Explorer and choose **Extract All → Extract**.
-2. In the newly extracted folder, open **BorrowSpace** and double-click
-   **BorrowSpace.exe**. If Windows hides file extensions, choose the item
-   named **BorrowSpace** with type **Application**.
-3. Keep `_internal` next to the app. To launch it from your desktop,
-   create a shortcut to the executable. Keep the original folder intact.
+2. Open the extracted **Borrow Space** folder and double-click `Borrow Space.exe`.
+   The published 0.2.0 ZIP contains `BorrowSpace\BorrowSpace.exe`.
+   If Windows hides extensions, look for the file with type **Application**.
+3. Keep `_internal` next to the app. For a Start shortcut in current builds,
+   right-click `Borrow Space.exe` and choose **Pin to Start**. Leave the
+   extracted folder in place so the shortcut keeps working.
 4. Choose **[Try a sample](#try-the-sample)**.
 
 Portable describes the program folder. Recovery data still lives on the
@@ -70,8 +75,9 @@ original computer under your Windows account.
 1. Save the [Mac Universal ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-macos-universal2.zip).
    The same download contains code for Apple silicon and Intel.
 2. In **Finder → Downloads**, double-click the ZIP if your browser hasn’t
-   already extracted it. Drag **BorrowSpace** into **Applications**.
-3. Open **Applications → BorrowSpace** and select **[Try a sample](#try-the-sample)**.
+   already extracted it. Drag `Borrow Space.app` (`BorrowSpace.app` in the
+   published 0.2.0 ZIP) into **Applications**.
+3. Open the app from **Applications** and select **[Try a sample](#try-the-sample)**.
 
 The 0.2.0 release was run on Intel and checked for both architectures.
 The [current build checks](BUILD.md#inside-the-universal-mac-archive)
@@ -84,8 +90,19 @@ also run new archives on Apple silicon. Use separate APFS storage for real trans
 2. In **Files → Downloads**, right-click the archive and choose **Extract** or
    **Extract Here**. Move the extracted folder to a location in **Home**
    where you want to keep it.
-3. Open the **BorrowSpace** folder containing `_internal`. Double-click
-   the **BorrowSpace** executable. Choose **[Try a sample](#try-the-sample)**.
+3. Open the **Borrow Space** folder containing `_internal`. Double-click **Borrow Space**
+   and choose **[Try a sample](#try-the-sample)**. The published 0.2.0
+   archive uses `BorrowSpace/BorrowSpace`.
+
+**Optional Applications shortcut in current Ubuntu packages.** Choose
+**Guide → Add to Applications** to add **Borrow Space** to your account’s
+Applications menu. The published 0.2.0 archive opens directly from Files
+and predates this option.
+
+The shortcut points to the extracted folder. Keep it in place. Before moving
+the folder or uninstalling, choose **Guide → Remove from Applications**.
+After moving the folder, launch the app from its new location to add it
+again. Extracting the archive installs nothing automatically.
 
 Keep the folder on a local Linux filesystem. If the app reports missing
 Qt libraries, see [Ubuntu dependencies](BUILD.md#ubuntu-dependencies).
@@ -96,7 +113,7 @@ Other Linux distributions can have different library versions.
 1. Keep the original download, including its exact filename. For a ZIP or
    TAR.GZ, check the archive before extracting it.
 2. Open [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify) in a current browser.
-   Click **Check my download** and choose your BorrowSpace download.
+   Click **Check my download** and choose your Borrow Space download.
 3. Look for **Checksum matches** and the correct filename. If you see
    **Checksum mismatch**, do not open the file. Download it again from
    the official release and repeat the check.
@@ -112,7 +129,7 @@ version’s release.
 ## Choose compatible drives
 
 Use separate, writable local volumes with independent free space. Keep a
-backup elsewhere. BorrowSpace leaves a 64 MiB reserve on each spare drive.
+backup elsewhere. Borrow Space leaves a 64 MiB reserve on each spare drive.
 
 | Platform | Source and spare drives |
 | --- | --- |
@@ -132,7 +149,7 @@ files and requires no spare drive.
 
 [![Sample plan with six files split between drives A and B](images/sample-move.png)](https://techvoyager-varun.github.io/BorrowSpace/#demo)
 
-[Watch the 14-second walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#demo) ·
+[Watch the 24-second walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#demo) ·
 [Try the interactive website](https://techvoyager-varun.github.io/BorrowSpace/)
 
 ## Make room for an update
@@ -140,11 +157,11 @@ files and requires no spare drive.
 > [!IMPORTANT]
 > Start with replaceable files that you have backed up elsewhere.
 > Close editors, games and sync tools using the folder. Use private drives.
-> The spare holds readable copies and BorrowSpace removes verified originals.
+> The spare holds readable copies and Borrow Space removes verified originals.
 
 ![Make space screen with a source folder, a 24 GB target and two spare drives](images/make-space.png)
 
-| Step | In BorrowSpace |
+| Step | In Borrow Space |
 | --- | --- |
 | 1. Choose files | In **Make space**, drop a local folder onto **Source folder**. Choose a folder inside a drive, such as a folder of exported videos. |
 | 2. Set the goal | Enter the **additional** space needed. If an update needs 30 GB free and you have 6 GB, enter 24 GB. One GB is 1,000 MB. |
@@ -163,15 +180,16 @@ folders and the journal intact. See [recovery after a pause](RECOVERY.md).
 
 ## Upgrade
 
-Choose **Pause** if a move or restore is running. Wait for it to stop,
-close BorrowSpace and keep all spare folders and the journal in place.
+Choose **Pause** if a move or restore is running and wait for it to stop.
+If you added an Ubuntu shortcut, choose **Guide → Remove from Applications**.
+Close Borrow Space and keep all spare folders and the journal in place.
 
 | Your current copy | How to update |
 | :--- | :--- |
 | Windows Setup | Run the new [Setup EXE](#windows) from the same account. Open it from Start. |
 | Windows portable, including 0.1.0 and 0.1.1 | Run [Setup](#windows) or extract the new [portable ZIP](#windows-portable) into a fresh folder. You can switch to Setup without moving the journal. |
-| macOS | Move the new app into Applications after closing the old one. |
-| Ubuntu | Extract into a fresh folder and launch the new executable there. |
+| macOS | Quit the old app, drag the new one into **Applications** and open it from Finder. If both names appear, verify that **Borrow Space.app** opens your sessions, then move only the old **BorrowSpace.app** to the Trash. Keep your data folder. |
+| Ubuntu | Extract into a fresh folder and launch the new executable there. To add a shortcut for the new location, use **Guide → Add to Applications** where available. |
 
 Open **Restore** on the original computer under the same account and check
 that the active session appears before resuming. Sessions from the 0.1 series keep their maps. The first upgrade from 0.1.0 converts completed
@@ -179,10 +197,10 @@ records into summaries. Use the newer version afterward.
 
 ### Where recovery data lives
 
-BorrowSpace keeps its journal in the current account's
+Borrow Space keeps its journal in the current account's
 [local app data folder](https://doc.qt.io/qt-6/qstandardpaths.html).
-The default locations are listed below. On Linux, a custom `XDG_DATA_HOME`
-replaces `~/.local/share`.
+The data folder keeps the name `BorrowSpace` across upgrades. Leave it
+in place. On Linux, a custom `XDG_DATA_HOME` replaces `~/.local/share`.
 
 | Platform | Journal |
 | --- | --- |
@@ -194,7 +212,7 @@ replaces `~/.local/share`.
 It contains decryption keys. [Back up the keys](WIRELESS.md#store-files-and-free-space)
 before replacing a computer or removing any app data.
 
-## Remove BorrowSpace
+## Remove Borrow Space
 
 For wireless files, choose **Bring back** for each file you still need and
 check the local copies. [Reconnect the original host](WIRELESS.md#reconnect-or-change-computers)
@@ -202,13 +220,14 @@ if necessary. Removing the app leaves the encrypted storage folder intact.
 
 Restore or undo any active session first. Check that your files are back.
 To remove completed summaries too, select **History → Clear history**.
-Close the app before removing it.
+If you added the Ubuntu shortcut, choose **Guide → Remove from Applications**.
+Then close the app before removing it.
 
 | Package | How to remove it |
 | :--- | :--- |
-| Windows Setup | **Settings → Apps → Installed apps** (Windows 10 **Apps & features**). Find **BorrowSpace** and choose **Uninstall**. |
+| Windows Setup | **Settings → Apps → Installed apps** (Windows 10 **Apps & features**). Find **Borrow Space** and choose **Uninstall**. |
 | Windows portable | Remove the extracted app folder and any shortcuts you created. |
-| macOS | Move **BorrowSpace** from Applications to the Trash. |
+| macOS | Move **Borrow Space** from Applications to the Trash. |
 | Ubuntu | Remove the extracted program folder. |
 
 Removing the app leaves your [local journal](#where-recovery-data-lives),

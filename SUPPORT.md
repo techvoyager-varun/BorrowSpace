@@ -1,9 +1,9 @@
 <p>
-  <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
   &nbsp; / &nbsp; <a href="docs/INSTALL.md">Install</a> &nbsp; · &nbsp; <a href="docs/RECOVERY.md">Recovery</a>
 </p>
 
-# Get help with BorrowSpace
+# Get help with Borrow Space
 
 > [!WARNING]
 > **A transfer stopped or a file appears missing?** Choose **Pause** for
@@ -19,7 +19,9 @@
 
 | What you see | What to do |
 | --- | --- |
-| I downloaded source code or cannot find the EXE | Download [Windows Setup](docs/INSTALL.md#windows). After installation, open **Start → BorrowSpace**. |
+| I downloaded source code or cannot find the EXE | Download [Windows Setup](docs/INSTALL.md#windows). After installation, search Start for **Borrow Space**. The published 0.2.0 installer uses `BorrowSpace`. |
+| Windows portable is missing from Start | [Extract the entire ZIP](docs/INSTALL.md#windows-portable). Right-click the app and choose **Pin to Start**. Leave its folder in place. |
+| Ubuntu has no Applications shortcut | [Launch the extracted app](docs/INSTALL.md#ubuntu). Current packages offer **Guide → Add to Applications**. In the published 0.2.0 archive, launch directly from Files. |
 | Windows cannot start the app | [Check the download](docs/INSTALL.md#verify-the-download). If Windows blocks it, leave protections enabled. For the [portable ZIP](docs/INSTALL.md#windows-portable), extract the whole folder and keep `_internal` beside the executable. |
 | The Mac download will not open | The same ZIP contains code for both processors. The app is not notarized. Leave Gatekeeper on. See [Mac setup](docs/INSTALL.md#macos). |
 | **Checksum mismatch** | Do not open the file. Download the same version again from the [official release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest). If a fresh copy still fails, report the version and package name privately. |
@@ -52,7 +54,7 @@ on the same private network. Keep both apps open while connected.
 | **Free space** is disabled | Check every selected row. Each needs a linked original and a completed **Back up keys** step. A local drive session must also be finished first. |
 | **No link** next to a file | The library has no linked local path. This is normal for imported records. Check the original folder before assuming a file is missing. |
 | **Open in browser** is unavailable or playback stalls | Select one file and choose **Read**. Only selected formats support browser viewing. Try [a desktop viewer or verified copy](docs/USING-FILES.md#read-a-wireless-file). |
-| **Open as folder** fails | Check rclone and the [driver for your platform](docs/USING-FILES.md#read-a-wireless-file), then restart BorrowSpace. **Read** and **Save a copy** work without those tools. |
+| **Open as folder** fails | Check rclone and the [driver for your platform](docs/USING-FILES.md#read-a-wireless-file), then restart Borrow Space. **Read** and **Save a copy** work without those tools. |
 | A connection dropped during a transfer | [Check each completed step](docs/RECOVERY.md#after-a-wireless-interruption) before retrying. Wireless operations do not automatically resume. |
 
 ## Contact the project

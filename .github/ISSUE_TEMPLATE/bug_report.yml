@@ -61,8 +61,8 @@ body:
   - type: input
     id: environment
     attributes:
-      label: BorrowSpace version, build type and operating system
-      placeholder: BorrowSpace 0.1.2, portable, Windows 11 x64
+      label: Borrow Space version, build type and operating system
+      placeholder: Borrow Space 0.1.2, portable, Windows 11 x64
   - type: input
     id: drives
     attributes:

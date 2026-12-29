@@ -1,11 +1,11 @@
 <p>
-  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
   &nbsp; / &nbsp; <a href="../SECURITY.md">Safety</a> &nbsp; · &nbsp; <a href="RECOVERY.md">Recovery</a>
 </p>
 
-# Privacy in BorrowSpace
+# Privacy in Borrow Space
 
-**BorrowSpace 0.2.0 works offline by default.** Scanning, planning and
+**Borrow Space 0.2.0 works offline by default.** Scanning, planning and
 moving files between local drives need no network connection. The app has
 no sign-in, analytics or automatic crash reporting. [Wireless](WIRELESS.md)
 is an optional connection between two computers you choose.
@@ -41,7 +41,7 @@ restore your files automatically.
 
 ### After a restore or undo
 
-BorrowSpace removes the session's file records and keeps totals only.
+Borrow Space removes the session's file records and keeps totals only.
 Files marked **Never moved** are excluded. An undo with no moved files
 leaves no summary. Opening an older journal converts completed 0.1.0 records
 to summaries while preserving active recovery data.
@@ -67,7 +67,7 @@ can last longer. There is no public directory or discovery service.
 | Linked local original | Its path, volume and file ID are also in `wireless.sqlite` | **Free space** clears the link after removing the verified original. |
 | Your `.bskeys` backup | A password-protected snapshot of the connected library’s keys, names, checksums and metadata, without original paths or file contents | Remains wherever you saved it. Later changes do not update old backups. |
 
-**Protect the borrower’s account.** BorrowSpace does not encrypt the local
+**Protect the borrower’s account.** Borrow Space does not encrypt the local
 databases. Anyone with the library and matching host files can recover the
 contents. Keep the key backup and password separate. **Clear history** only
 removes local session summaries. It leaves wireless records and backups intact.
@@ -91,11 +91,11 @@ Clipboard managers and clipboard sync can also retain invitations.
 
 ## Other apps and devices
 
-Choose private folders outside shared or synced locations. BorrowSpace skips
+Choose private folders outside shared or synced locations. Borrow Space skips
 many known cloud folders and offline placeholders, but custom sync locations
 can still appear. File pickers, indexing, antivirus, backup tools and operating
 systems may keep records or contact their own services. **Save a copy** leaves
-a readable file in the folder you choose. BorrowSpace does not add that path
+a readable file in the folder you choose. Borrow Space does not add that path
 to session history.
 
 ## Website and downloads
@@ -108,7 +108,7 @@ The site serves its own assets and uses no analytics, tracking pixels or app
 cookies. Its production policy blocks script connections with `connect-src 'none'`.
 
 **[Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)**
-is optional. Select a BorrowSpace download to compare its contents with
+is optional. Select a Borrow Space download to compare its contents with
 the published SHA-256. Your browser reads the selected package locally.
 The page sends no file contents, filenames or hashes to a server. The
 [checker](../site/src/verify.js) clears the selection and stores no result.

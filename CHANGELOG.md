@@ -1,11 +1,20 @@
 <p>
-  <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
   &nbsp; / &nbsp; <a href="docs/INSTALL.md">Install</a> &nbsp; · &nbsp; <a href="https://github.com/techvoyager-varun/BorrowSpace/releases">Releases</a>
 </p>
 
 # Changelog
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
+
+## Unreleased
+
+- **Borrow Space** now appears as two words in the desktop app, Windows Start
+  and macOS Applications. Existing sessions and wireless keys keep their original locations.
+- On Ubuntu and other Linux desktops, choose **Guide → Add to Applications** to
+  create a shortcut for your account. You can remove it from the same screen.
+- The [24-second demo](https://techvoyager-varun.github.io/BorrowSpace/#demo)
+  shows both moving files across local drives and reading a file wirelessly.
 
 ## [0.2.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.2.0) · 29 December 2026
 
@@ -64,7 +73,7 @@ in 0.1.1. [See the measurements and limitations](docs/PERFORMANCE.md).
 - [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
   compares the selected package with its published SHA-256 in the browser.
 - An [installation guide for all three packages](docs/INSTALL.md), a
-  [14-second walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#demo) and
+  [desktop walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#demo) and
   [examples for using a file on a second computer](docs/USING-FILES.md).
 - A configurable benchmark that reopens the journal and independently checks
   paths, sizes and SHA-256 hashes on the spare and after restore.

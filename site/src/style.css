@@ -49,6 +49,7 @@ svg, img { display: block; flex-shrink: 0 }
 .brand {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   gap: .4em;
   font: 800 clamp(23px, 1.85vw, 28px)/1 var(--title);
   letter-spacing: -.057em;
@@ -431,7 +432,8 @@ footer .brand { font-size: 21px }
 @media (max-width: 350px) {
   .brand { font-size: 17px }
   .watch svg { display: none }
-  nav { gap: 9px }
+  nav { gap: 9px; font-size: 12px }
+  .source svg:first-child { width: 20px; height: 20px }
   .button { padding-inline: .6em; min-width: 0; font-size: 13px }
   .demo { flex-grow: 1 }
   .meta { gap: .4em; font-size: 12px }

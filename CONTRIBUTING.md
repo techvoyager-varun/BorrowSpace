@@ -1,9 +1,9 @@
 <p>
-  <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
   &nbsp; / &nbsp; <a href="SUPPORT.md">Get help</a> &nbsp; · &nbsp; <a href="SECURITY.md">Safety</a> &nbsp; · &nbsp; <a href="CODE_OF_CONDUCT.md">Code of conduct</a>
 </p>
 
-# Contributing to BorrowSpace
+# Contributing to Borrow Space
 
 A clearer restore message, a test on a different drive or a reproducible bug
 report can help someone get their files back. Start with the task closest to
@@ -244,4 +244,4 @@ checks Markdown links, headings and release filenames.
 </details>
 
 [MIT license](LICENSE) · [Code of conduct](CODE_OF_CONDUCT.md) ·
-[Private reports](SECURITY.md) · [Back to the top](#contributing-to-borrowspace)
+[Private reports](SECURITY.md) · [Back to the top](#contributing-to-borrow-space)

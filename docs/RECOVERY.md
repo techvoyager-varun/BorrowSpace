@@ -1,5 +1,5 @@
 <p>
-  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
   &nbsp; / &nbsp; <a href="../SUPPORT.md">Get help</a> &nbsp; · &nbsp; <a href="PRIVACY.md">Privacy</a>
 </p>
 
@@ -20,7 +20,7 @@
 
 1. If the transfer is still running, choose **Pause** and wait for it to stop.
    Keep the drives connected.
-2. After a shutdown, reconnect the original drives. Reopen BorrowSpace on the
+2. After a shutdown, reconnect the original drives. Reopen Borrow Space on the
    same computer under the same user account.
 3. Open **Restore**. Select a row marked **Needs attention** to see the
    original path, temporary path and error.
@@ -30,18 +30,18 @@
 | **Move paused** | Choose **Resume move** to continue or **Undo moves** to return files already moved. |
 | **Files on spare drives** | Check free space on the original drive, then choose **Restore files**. |
 | **Restore paused** | [Resolve the conflict](#resolve-a-conflict) and choose **Resume restore**. |
-| **Resume to verify** in a file row | The saved status may be behind the file operation. Reconnect the drives and resume to let BorrowSpace check both locations. |
+| **Resume to verify** in a file row | The saved status may be behind the file operation. Reconnect the drives and resume to let Borrow Space check both locations. |
 | **Nothing to restore** while files remain parked | Check your computer and account. If the journal is unavailable, use [manual recovery](#manual-recovery). |
 
 Wait for **Files back in place** or **Move undone**. Check your files before
-reusing any spare drive. BorrowSpace leaves entries marked **Never moved**
+reusing any spare drive. Borrow Space leaves entries marked **Never moved**
 untouched, so check their original locations yourself.
 
 ## Resolve a conflict
 
 | Problem | What to check |
 | --- | --- |
-| Missing drive or different letter | Reconnect the same volume. BorrowSpace can match its ID at a new letter. The table shows the letters recorded during planning. |
+| Missing drive or different letter | Reconnect the same volume. Borrow Space can match its ID at a new letter. The table shows the letters recorded during planning. |
 | New file at the original path | Keep both versions. If you recognize the new file, back it up and give it another name before retrying. |
 | Missing folder or low space | Recreate the original parent folder on the correct drive. Allow room for the returning files. |
 | File busy or access denied | Close apps using the file. Check that your account can write to the destination. |
@@ -58,7 +58,7 @@ Since 0.1.2, local transfers group up to eight small files. Several files
 can have two copies, a stale status or a `.bs-<id>.partial` file at once.
 A partial file may contain incomplete data or part of a recovery map.
 
-On retry, BorrowSpace uses saved checksums to compare copies or verify a
+On retry, Borrow Space uses saved checksums to compare copies or verify a
 surviving file. It starts a fresh copy when needed. Keep partial files until
 you have verified the restored files against your backup.
 
@@ -83,7 +83,7 @@ trusted spare drive in File Explorer, Finder or your Linux file manager.
 | `2` · Sessions started in 0.1.1 or later | `relative` starts inside your chosen folder. For `Summer/Trip.mp4`, create `Summer` inside your recovery folder. The map omits the original root and volume ID. |
 | `1` · Sessions started in 0.1.0 | `original` contains the full former path. Check which drive each letter now represents. The map also includes the original volume ID. |
 
-Upgrading preserves the map format of an active session. BorrowSpace cannot
+Upgrading preserves the map format of an active session. Borrow Space cannot
 import a map or reconstruct paths from **History**. If a map is missing, keep
 the numbered folders and use your backup to identify the files.
 

@@ -18,7 +18,7 @@ async function verifyRelease(directory, index) {
   const entries = await readdir(directory, { withFileTypes: true })
   if (entries.length !== expected.size ||
       entries.some(entry => !entry.isFile() || !expected.has(entry.name))) {
-    throw new Error(`Expected exactly the four BorrowSpace ${pkg.version} downloads and ${manifest}`)
+    throw new Error(`Expected exactly the four Borrow Space ${pkg.version} downloads and ${manifest}`)
   }
 
   const hashes = []
@@ -46,7 +46,7 @@ async function verifyRelease(directory, index) {
     Buffer.from(hashes.join(','), 'ascii'),
     html.subarray(offset + marker.length),
   ]))
-  console.log(`Verified ${files.length} downloads for BorrowSpace ${pkg.version}`)
+  console.log(`Verified ${files.length} downloads for Borrow Space ${pkg.version}`)
 }
 
 try {

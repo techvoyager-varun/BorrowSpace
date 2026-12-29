@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="BorrowSpace">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Borrow Space">
   <rect x="1" y="1" width="126" height="126" rx="35" fill="#ff592b"/>
   <path fill="#171815" fill-rule="evenodd" d="M27 27H74a17.5 17.5 0 0 1 0 35H27zM44 42a3 3 0 0 0 0 6H72a3 3 0 0 0 0-6zM27 66h56a17.5 17.5 0 0 1 0 35H27zM44 80a3.5 3.5 0 0 0 0 7h35a3.5 3.5 0 0 0 0-7z"/>
 </svg>

@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/"><img src="docs/images/header.png" width="100%" alt="BorrowSpace — Make room for an update. Get your files back."></a>
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/"><img src="docs/images/header.png" width="100%" alt="Borrow Space — Make room for an update. Get your files back."></a>
 </p>
 
 <p align="center">
@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="#downloads"><strong>Download</strong></a> &nbsp; / &nbsp;
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo">Watch demo</a> &nbsp; / &nbsp;
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo">Watch the 24-second demo</a> &nbsp; / &nbsp;
   <a href="docs/INSTALL.md">Install</a> &nbsp; / &nbsp;
   <a href="docs/WIRELESS.md">Wireless</a> &nbsp; / &nbsp;
   <a href="docs/USING-FILES.md">Use a file</a> &nbsp; / &nbsp;
@@ -20,7 +20,7 @@
 
 **[Download Windows Setup ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64-setup.exe)** &nbsp; · &nbsp; [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
 
-Open the EXE, click **Install**, then **Finish**. Launch **BorrowSpace** from Start.
+Open the EXE, click **Install**, then **Finish** to launch **Borrow Space**.
 Choose **Try a sample → Simulate move → Simulate restore** to see how it works
 without touching your files. No commands or spare drives needed for the sample.
 
@@ -33,7 +33,24 @@ without touching your files. No commands or spare drives needed for the sample.
 
 [Release 0.2.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.2.0) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
 
+The published 0.2.0 downloads still use the one-word name `BorrowSpace`.
+[Find the app on your computer](docs/INSTALL.md#open-the-app).
 Windows and Linux builds are unsigned. The Mac build is ad hoc signed and has no Apple notarization.
+
+## Watch Borrow Space in action
+
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo"><img src="docs/images/walkthrough.gif" width="840" alt="Borrow Space moves six sample files across two drives and restores them. A second example opens Trip notes.txt over a wireless connection."></a>
+</p>
+
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo"><strong>▶ Play the 24-second video</strong></a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/demo.mp4">Open MP4</a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/">Try the interactive demo</a>
+</p>
+
+| Time | What to watch for |
+| :--- | :--- |
+| **0:00** | [Local drives](#make-room-for-an-update) · Preview a 24 GB move, see where a file went and restore all six sample files. |
+| **0:15** | [Wireless](#borrow-space-from-another-computer) · See the pairing screen, select **Trip notes.txt** and read it without restoring it. |
 
 ## Borrow space from another computer
 
@@ -67,7 +84,7 @@ optional software. Other apps can cache or download the entire file.
 ## Make room for an update
 
 Your laptop has **6 GB free**. An update needs **30 GB**. Enter **24 GB** in
-BorrowSpace and choose two drives with 12 GB of usable space each.
+Borrow Space and choose two drives with 12 GB of usable space each.
 
 ![Example showing 6 GB free, 12 GB moved to each spare drive and 30 GB free afterward](docs/images/space-plan.svg)
 
@@ -77,15 +94,8 @@ BorrowSpace and choose two drives with 12 GB of usable space each.
 | **Move** | Exclude files you need, then approve the list. | Wait for **Files on spare drives**. |
 | **Restore** | Finish the update and select **Restore files**. | Check the files before reusing the drives. |
 
-**Keep a separate backup.** BorrowSpace removes each original after verifying
+**Keep a separate backup.** Borrow Space removes each original after verifying
 the copy. Anyone who can read the spare drive can read its files.
-
-### Take a 14-second tour of local moves
-
-<p align="center">
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo"><img src="docs/images/walkthrough.gif" width="720" alt="The desktop sample shows six files moving across two drives and returning to their original folders."></a>
-  <br><a href="https://techvoyager-varun.github.io/BorrowSpace/#demo">Watch with controls</a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/demo.mp4">Download MP4</a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/">Try the interactive demo</a>
-</p>
 
 ## Use one file before restoring everything
 

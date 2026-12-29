@@ -1,5 +1,5 @@
 <p>
-  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
   &nbsp; / &nbsp; <a href="INSTALL.md">Install</a> &nbsp; · &nbsp; <a href="PRIVACY.md">Privacy</a> &nbsp; · &nbsp; <a href="../SUPPORT.md">Help</a>
 </p>
 
@@ -7,7 +7,7 @@
 
 Use a second computer as temporary storage. Keep a video on the desktop
 in the next room and read it from your laptop, or open one document from
-a large collection. Both computers need [BorrowSpace 0.2.0](INSTALL.md)
+a large collection. Both computers need [Borrow Space 0.2.0](INSTALL.md)
 and the same trusted private network. Ethernet works too.
 
 [Connect](#connect-the-computers) · [Store files](#store-files-and-free-space) · [Read directly](#read-without-restoring) · [Open as folder](#open-as-folder) · [Reconnect](#reconnect-or-change-computers) · [Recover](#when-something-goes-wrong)
@@ -65,7 +65,7 @@ before deciding whether to free space.
 4. Confirm you have an independent file backup. Select the originals
    you want to remove and choose **Free space**. Read the confirmation
    and check the number of files.
-5. BorrowSpace reads each wireless file in full, authenticates it and
+5. Borrow Space reads each wireless file in full, authenticates it and
    compares every byte with its local original before removing that
    original. A later failure leaves earlier successful removals in effect.
 
@@ -110,10 +110,10 @@ reader and browser option work without these components.
 1. Install a recent official [rclone build](https://rclone.org/install/)
    with [mount support](https://rclone.org/commands/rclone_mount/).
    It must be available on the borrowing computer’s executable search
-   path. BorrowSpace does not install drivers or configure cloud accounts.
+   path. Borrow Space does not install drivers or configure cloud accounts.
 2. Install the matching filesystem support below if needed. Follow the
    vendor’s instructions and your device’s software policy.
-3. Restart BorrowSpace, reconnect, select **Read → Open as folder** and
+3. Restart Borrow Space, reconnect, select **Read → Open as folder** and
    open the file in your usual app. If the app requires writes, use
    **Save a copy** instead.
 
@@ -141,11 +141,11 @@ host. Sharing does not restart automatically.
   Import restores names and keys. It cannot authorize removal of an original
   on the replacement computer. Old backups may list files already returned.
 - **Keep a local copy permanently** — Choose **Bring back**, select a folder
-  without a file of the same name and confirm. BorrowSpace verifies the local
+  without a file of the same name and confirm. Borrow Space verifies the local
   copy before removing the encrypted host copy. The saved bytes are preserved.
   Original permissions, timestamps and other metadata can differ.
 - **You already have an identical local file** — Choose **Return space**,
-  select that file and confirm. BorrowSpace checks the local checksum before
+  select that file and confirm. Borrow Space checks the local checksum before
   requesting removal of the matching encrypted object.
 
 ## When something goes wrong
@@ -158,6 +158,6 @@ host. Sharing does not restart automatically.
 | File list is empty | Check the host folder, borrowing account and library. Use **Import keys** if needed. Do not rename the host files or `vault-id`. |
 | File verification failed | Keep every copy and your keys. Recheck the host disk and independent backup. Never overwrite a conflicting file. |
 | Disconnect during return | Check whether a complete local copy exists before retrying. If the host already removed its copy, the library may still list it. Keep the local file. |
-| Lost keys or host disk | Recover the missing library, key backup or files from your independent backup. BorrowSpace has no central recovery service. |
+| Lost keys or host disk | Recover the missing library, key backup or files from your independent backup. Borrow Space has no central recovery service. |
 
 [Privacy and stored data](PRIVACY.md) · [Test coverage](PERFORMANCE.md) · [Private support](../SECURITY.md#report-a-problem-privately)
