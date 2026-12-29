@@ -51,11 +51,10 @@ var
   UpgradeLegacy: Boolean;
 
 function IsLegacyInstall: Boolean;
-const
-  Key = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#StableId}_is1';
 var
-  Folder, Name, Release, Version: String;
+  Key, Folder, Name, Release, Version: String;
 begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#StableId}_is1';
   Result :=
     RegQueryStringValue(HKCU, Key, 'DisplayName', Name) and (Name = 'BorrowSpace') and
     RegQueryStringValue(HKCU, Key, 'InstallLocation', Folder) and
