@@ -1,0 +1,68 @@
+name: Bug report
+description: Report an installation, planning, transfer or recovery problem.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public.** For possible data loss or exposure of private
+        information, [report privately](https://github.com/techvoyager-varun/BorrowSpace/security/advisories/new).
+
+        If a transfer stopped, keep both locations, the journal and recovery maps
+        intact. Start with the [recovery guide](https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/RECOVERY.md).
+
+        Replace real names, paths and drive IDs with invented examples. Keep
+        personal files, logs, journals, maps and partial copies out of this issue.
+  - type: dropdown
+    id: stage
+    attributes:
+      label: When did the problem occur?
+      options:
+        - Installation or launch
+        - Scanning or previewing a plan
+        - Moving files to a spare drive
+        - Pausing or resuming
+        - Restoring files
+        - Other or unsure
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe what you expected, what you saw and any error message with private details removed.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What steps led to the problem?
+      description: |
+        Use generated examples only. For a planning issue, include approximate file sizes,
+        available space and your goal. Skip any steps that could put files at risk.
+  - type: dropdown
+    id: interruption
+    attributes:
+      label: Was a transfer interrupted?
+      options:
+        - No transfer started
+        - The transfer ran without interruption
+        - It paused or stopped and has not resumed
+        - It paused or stopped and I tried to resume it
+        - Unsure
+  - type: input
+    id: copies
+    attributes:
+      label: Where are the affected files now?
+      description: If you already know, say which copies remain. Avoid names and paths.
+      placeholder: Originals and spare drive, spare drive only, or unknown
+  - type: input
+    id: environment
+    attributes:
+      label: BorrowSpace version, build type and operating system
+      placeholder: BorrowSpace 0.1.2, portable, Windows 11 x64
+  - type: input
+    id: drives
+    attributes:
+      label: Source and spare drive types and filesystems
+      description: Include each drive involved. Unknown is fine.
+      placeholder: Source on internal SSD (NTFS), spare on USB drive (exFAT)
