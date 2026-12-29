@@ -80,10 +80,17 @@ jobs:
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
             xvfb-run -a uv run --frozen python packaging/build.py
+          elif [[ "$RUNNER_OS" == Windows ]]; then
+            uv run --frozen python packaging/build.py --windows-setup
           else
             uv run --frozen python packaging/build.py
           fi
           test -f dist/BorrowSpace-*-${{ matrix.package }}.*
+      - name: Install, launch, reinstall and uninstall the Windows download
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/test_setup.ps1
+        timeout-minutes: 5
       - name: Verify 1,024 files across a temporary ext4 volume
         if: runner.os == 'Linux'
         timeout-minutes: 6

@@ -1,5 +1,6 @@
-"""Build, extract and smoke-test a portable BorrowSpace release on its target OS."""
+"""Build and test the desktop downloads on their target operating system."""
 
+import argparse
 import hashlib
 import os
 import platform
@@ -272,10 +273,40 @@ def smoke_test(archive: Path, work: Path) -> None:
         )
 
 
+def windows_setup(app: Path, version: str) -> Path:
+    """Compile the exact files already verified in the portable build."""
+    work = app.parent
+    compiler = Path(os.environ["ProgramFiles(x86)"]) / "Inno Setup 6" / "ISCC.exe"
+    if not compiler.is_file():
+        raise SystemExit("Install Inno Setup 6 in its default location to build Windows Setup.")
+    subprocess.run(
+        [
+            str(compiler),
+            "/Q",
+            f"/O{work}",
+            f"/DPayload={app}",
+            f"/DAppIcon={work / 'BorrowSpace.ico'}",
+            str(HERE / "BorrowSpace.iss"),
+        ],
+        check=True,
+    )
+    setup = work / f"BorrowSpace-{version}-windows-x64-setup.exe"
+    if not setup.is_file() or not setup.stat().st_size:
+        raise RuntimeError("Missing Windows installer. Check the app version resource.")
+    return setup
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--windows-setup", action="store_true", help="Also build the Windows per-user installer."
+    )
+    args = parser.parse_args()
     if sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 12):
         raise SystemExit("Use CPython 3.12 to build this release.")
     system, arch = target()
+    if args.windows_setup and system != "windows":
+        parser.error("--windows-setup requires Windows x64.")
 
     from borrowspace import __version__
 
@@ -293,11 +324,17 @@ def main() -> None:
         archive = work / f"BorrowSpace-{__version__}-{system}-{arch}.{suffix}"
         pack(app, archive)
         smoke_test(archive, work)
-        with archive.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        downloads = [archive]
+        if args.windows_setup:
+            downloads.append(windows_setup(app, __version__))
+        records = []
+        for file in sorted(downloads, key=lambda path: path.name):
+            with file.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            records.append(f"{digest}  {file.name}\n")
         sums = work / "SHA256SUMS.txt"
-        sums.write_text(f"{digest}  {archive.name}\n", encoding="ascii", newline="\n")
-        for file in (archive, sums):
+        sums.write_text("".join(records), encoding="ascii", newline="\n")
+        for file in (*downloads, sums):
             print(file.replace(DIST / file.name))
 
 
