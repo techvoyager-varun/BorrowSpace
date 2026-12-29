@@ -4,9 +4,11 @@ import json
 import os
 import time
 from collections import defaultdict
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
+from threading import Event, Lock
 from uuid import uuid4
 
 from . import storage
@@ -256,105 +258,13 @@ class Engine:
         if not restore and job.phase in {"restoring", "parked"}:
             raise ValueError("Only Restore is available for this session.")
         self.db.change(job.id, "restoring" if restore else "parking")
-        ready = set()
-        total = job.size
-        done = 0
-        last = 0.0
-        for i, initial in enumerate(job.moves):
-            m = initial
-            if m.state in {"home", "untouched"} or (not restore and m.state == "parked"):
-                done += m.size
-                continue
-
-            def save(**updates):
-                nonlocal m
-                m = replace(m, **updates)
-                self.db.record(job.id, i, m)
-
-            def tick(stage, n):
-                nonlocal last
-                _check(cancel)
-                now = time.monotonic()
-                if now - last > 0.075 or n == m.size:
-                    fraction = n // 2 if stage in ("Copying", "Comparing") else (m.size + n) // 2
-                    progress(
-                        Progress(
-                            stage,
-                            Path(m.src).name,
-                            done + fraction,
-                            total,
-                            i + 1,
-                            len(job.moves),
-                        )
-                    )
-                    last = now
-
-            try:
-                _check(cancel)
-                if restore and m.state == "pending" and not m.digest:
-                    # No final copy was ever published. No need to touch this file.
-                    save(state="untouched", issue="")
-                    done += m.size
-                    continue
-                src = _location(m.src, job.source_mount, job.source_volume)
-                dst = _location(m.dst, m.mount, m.volume)
-                if (
-                    job.source_volume == m.volume
-                    or dst.parent.parent.name != "BorrowSpace-" + job.id
-                ):
-                    raise Conflict("Invalid session paths.")
-                if (
-                    not Path(m.src).is_relative_to(job.folder)
-                    or dst.name != src.name
-                    or dst.parent.name != f"{i:05}"
-                ):
-                    raise Conflict("Inconsistent file record.")
-
-                def recheck():
-                    if (
-                        storage.volume_key(src.parent) != job.source_volume
-                        or storage.volume_key(dst.parent) != m.volume
-                    ):
-                        raise Conflict("A drive changed during transfer.")
-
-                if not restore and m.volume not in ready:
-                    _prepare(job, m.volume, dst.parent.parent)
-                    ready.add(m.volume)
-                a, b = (dst, src) if restore else (src, dst)
-                if not _stat(a):
-                    if not m.digest or not _stat(b):
-                        raise Conflict(f"Missing file. Check both locations for {src.name}.")
-                    inspect_copy(b, m.digest, lambda n: tick("Verifying", n))
-                else:
-                    if restore and not m.digest:
-                        raise Conflict("No verification record. Inspect the parked copy manually.")
-                    if not restore:
-                        b.parent.mkdir(mode=0o700, exist_ok=True)
-                    if not b.parent.is_dir():
-                        raise Conflict(
-                            f"Original folder unavailable. Recreate {b.parent} to resume."
-                        )
-                    if not _stat(b) and storage.volume(b.parent).free < m.size + (
-                        0 if restore else RESERVE
-                    ):
-                        raise Conflict(f"Free more space on {b.anchor} before retrying.")
-                    relocate(
-                        a,
-                        b,
-                        size=m.size,
-                        expected=m.digest,
-                        checkpoint=lambda h: save(digest=h, issue=""),
-                        original=None if restore else (m.inode, m.mtime),
-                        restore_mtime=m.mtime if restore else None,
-                        check_volumes=recheck,
-                        tick=tick,
-                    )
-                save(state="home" if restore else "parked", issue="")
-            except Halt:
-                break
-            except (ValueError, OSError) as exc:
-                save(issue=str(exc) or type(exc).__name__)
-            done += m.size
+        transfer = _Transfer(job, restore, cancel, progress)
+        with ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="copy") as pool:
+            for indices in transfer.groups():
+                if transfer.cancelled():
+                    break
+                changes = _run_group(pool, indices, transfer, self.db)
+                transfer.advance(changes)
         result = self.db.get(job.id)
         final = {"home", "untouched"} if restore else {"parked"}
         if all(m.state in final and not m.issue for m in result.moves):
@@ -364,3 +274,221 @@ class Engine:
             self.db.change(job.id, "parked")
             return replace(result, phase="parked")
         return result
+
+
+# Never queue a whole directory. One small group bounds open handles, queued
+# bytes, and the number of files to reconcile after an interruption.
+WORKERS = 8
+SMALL = 1024 * 1024
+
+
+def _run_group(pool, indices, transfer, db):
+    """Only the coordinator writes SQLite. Workers keep their file locks through commit."""
+    sid = transfer.job.id
+    if len(indices) == 1:
+        i = indices[0]
+        result = transfer.one(i, lambda m: db.record(sid, i, m))
+        db.record(sid, i, result)
+        return [result]
+
+    # Every worker either reaches the checkpoint with a flushed copy, or
+    # completes without staging anything (e.g. a conflict or a resumed file).
+    # The pool must be large enough for ALL participants to reach the gate.
+    if len(indices) > WORKERS:
+        raise ValueError("Transfer group exceeds the number of workers.")
+    release = Future()
+    arrivals = [Future() for _ in indices]
+
+    def work(i, arrival):
+        def checkpoint(move):
+            arrival.set_result((i, move))
+            if not release.result():
+                raise Halt("Checkpoint failed.")
+            _check(transfer.cancelled)
+
+        try:
+            return transfer.one(i, checkpoint)
+        finally:
+            if not arrival.done():
+                arrival.set_result(None)
+
+    committed = False
+    try:
+        jobs = [pool.submit(work, i, slot) for i, slot in zip(indices, arrivals, strict=True)]
+        staged = [entry for slot in arrivals if (entry := slot.result()) is not None]
+        db.record_many(sid, staged)
+        committed = True
+    finally:
+        # Even an I/O error or Ctrl+C in the journal must unblock all workers.
+        release.set_result(committed)
+    results = [j.result() for j in jobs]
+    db.record_many(sid, list(zip(indices, results, strict=True)))
+    return results
+
+
+class _Transfer:
+    def __init__(self, job, restore, cancel, progress):
+        self.job = job
+        self.restore = restore
+        self.cancel = cancel
+        self.progress = progress
+        self.total = job.size
+        self.done = 0
+        self.last = 0.0
+        self.partial = {}
+        self.maps = {}
+        self.budgets = {}
+        self.lock = Lock()
+        self.map_lock = Lock()
+        self.stopped = Event()
+
+    def cancelled(self):
+        if self.stopped.is_set() or self.cancel():
+            self.stopped.set()
+            return True
+        return False
+
+    def groups(self):
+        pending = []
+        for i, m in enumerate(self.job.moves):
+            if m.state in {"home", "untouched"} or (not self.restore and m.state == "parked"):
+                self.done += m.size
+                continue
+            if m.size > SMALL:
+                if pending:
+                    yield pending
+                    pending = []
+                yield [i]
+                continue
+            pending.append(i)
+            if len(pending) == WORKERS:
+                yield pending
+                pending = []
+        if pending:
+            yield pending
+
+    def advance(self, changes):
+        self.done += sum(
+            m.size
+            for m in changes
+            if m.state in ({"home", "untouched"} if self.restore else {"parked"})
+        )
+        self.partial.clear()
+        self.budgets.clear()
+
+    def _report(self, i, stage, n):
+        m = self.job.moves[i]
+        _check(self.cancelled)
+        with self.lock:
+            now = time.monotonic()
+            fraction = n // 2 if stage in ("Copying", "Comparing") else (m.size + n) // 2
+            self.partial[i] = max(self.partial.get(i, 0), fraction)
+            if now - self.last > 0.075 or n == m.size:
+                self.progress(
+                    Progress(
+                        stage,
+                        Path(m.src).name,
+                        self.done + sum(self.partial.values()),
+                        self.total,
+                        i + 1,
+                        len(self.job.moves),
+                    )
+                )
+                self.last = now
+        _check(self.cancelled)
+
+    def _ensure_map(self, key, home):
+        with self.map_lock:
+            if key not in self.maps:
+                try:
+                    _prepare(self.job, key, home)
+                    self.maps[key] = ""
+                except (OSError, ValueError) as exc:
+                    self.maps[key] = str(exc) or type(exc).__name__
+            if self.maps[key]:
+                raise Conflict(self.maps[key])
+
+    def _claim(self, target, size, key):
+        disk = storage.volume(target.parent)
+        if disk.key != key:
+            raise Conflict("The destination volume changed during transfer.")
+        free = disk.free - (0 if self.restore else RESERVE)
+        with self.lock:
+            # Multiple workers may observe the same free space. Cap all claims
+            # by the first observation as well as rechecking each new write.
+            budget = self.budgets.setdefault(key, free)
+            if min(budget, free) < size:
+                raise Conflict(f"Free more space on {target.anchor} before retrying.")
+            self.budgets[key] -= size
+
+    def one(self, i, checkpoint):
+        job = self.job
+        m = job.moves[i]
+        restore = self.restore
+
+        def tick(stage, n):
+            self._report(i, stage, n)
+
+        def save(digest):
+            nonlocal m
+            _check(self.cancelled)
+            changed = replace(m, digest=digest, issue="")
+            checkpoint(changed)
+            m = changed
+            _check(self.cancelled)
+
+        try:
+            _check(self.cancelled)
+            if restore and m.state == "pending" and not m.digest:
+                return replace(m, state="untouched", issue="")
+            src = _location(m.src, job.source_mount, job.source_volume)
+            dst = _location(m.dst, m.mount, m.volume)
+            if job.source_volume == m.volume or dst.parent.parent.name != "BorrowSpace-" + job.id:
+                raise Conflict("Invalid session paths.")
+            if (
+                not Path(m.src).is_relative_to(job.folder)
+                or dst.name != src.name
+                or dst.parent.name != f"{i:05}"
+            ):
+                raise Conflict("Inconsistent file record.")
+
+            def recheck():
+                if (
+                    storage.volume_key(src.parent) != job.source_volume
+                    or storage.volume_key(dst.parent) != m.volume
+                ):
+                    raise Conflict("A drive changed during transfer.")
+
+            if not restore:
+                self._ensure_map(m.volume, dst.parent.parent)
+            a, b = (dst, src) if restore else (src, dst)
+            if not _stat(a):
+                if not m.digest or not _stat(b):
+                    raise Conflict(f"Missing file. Check both locations for {src.name}.")
+                inspect_copy(b, m.digest, lambda n: tick("Verifying", n))
+            else:
+                if restore and not m.digest:
+                    raise Conflict("No verification record. Inspect the parked copy manually.")
+                if not restore:
+                    b.parent.mkdir(mode=0o700, exist_ok=True)
+                if not b.parent.is_dir():
+                    raise Conflict(f"Original folder unavailable. Recreate {b.parent} to resume.")
+                if not _stat(b):
+                    self._claim(b, m.size, job.source_volume if restore else m.volume)
+                relocate(
+                    a,
+                    b,
+                    size=m.size,
+                    expected=m.digest,
+                    checkpoint=save,
+                    original=None if restore else (m.inode, m.mtime),
+                    restore_mtime=m.mtime if restore else None,
+                    check_volumes=recheck,
+                    tick=tick,
+                )
+            return replace(m, state="home" if restore else "parked", issue="")
+        except Halt:
+            self.stopped.set()
+            return m
+        except (ValueError, OSError) as exc:
+            return replace(m, issue=str(exc) or type(exc).__name__)

@@ -162,14 +162,20 @@ class Journal:
                 raise ValueError("Unknown session")
 
     def record(self, sid: str, index: int, move: Move):
+        self.record_many(sid, [(index, move)])
+
+    def record_many(self, sid: str, changes: list[tuple[int, Move]]):
+        """Commit an entire group or roll it all back, including on missing rows."""
+        if not changes:
+            return
+        if len({i for i, _ in changes}) != len(changes):
+            raise ValueError("Duplicate file index in checkpoint")
         with self.connect() as db:
-            if (
-                db.execute(
-                    "UPDATE moves SET record=? WHERE job=? AND num=?",
-                    (json.dumps(asdict(move)), sid, index),
-                ).rowcount
-                != 1
-            ):
+            cursor = db.executemany(
+                "UPDATE moves SET record=? WHERE job=? AND num=?",
+                ((json.dumps(asdict(move)), sid, index) for index, move in changes),
+            )
+            if cursor.rowcount != len(changes):
                 raise ValueError("Unknown transfer")
 
     @staticmethod
