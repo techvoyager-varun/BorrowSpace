@@ -53,11 +53,26 @@ analysis = Analysis(
     [str(here / "launch.py")],
     pathex=[str(here.parent / "src")],
     datas=datas,
-    # PySide's optional QtNetwork import can pick up unrelated DLLs from PATH.
-    excludes=["PIL", "pytest", "tkinter", "PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick"],
+    # Include the wireless dependencies even when their imports are deferred until use.
+    hiddenimports=["PySide6.QtNetwork", "cryptography.x509", "_cffi_backend"],
+    excludes=["PIL", "pytest", "tkinter", "PySide6.QtQml", "PySide6.QtQuick"],
     # Keep the Python bindings replaceable alongside the Qt libraries.
     module_collection_mode={"PySide6": "py", "shiboken6": "py"},
 )
+
+if sys.platform == "darwin":
+    # Analysis sees the native wheel. Replace only its extension in the bundle
+    # before COLLECT performs architecture checks and code signing.
+    backend = Path(os.environ["BORROWSPACE_CFFI_BACKEND"])
+    matches = [
+        i
+        for i, (_, source, kind) in enumerate(analysis.binaries)
+        if kind == "EXTENSION" and Path(source).name == backend.name
+    ]
+    if len(matches) != 1:
+        raise RuntimeError("Expected one CFFI extension in the PyInstaller analysis.")
+    dest, _, kind = analysis.binaries[matches[0]]
+    analysis.binaries[matches[0]] = (dest, str(backend), kind)
 
 
 def keep_binary(entry):
@@ -68,7 +83,7 @@ def keep_binary(entry):
         if path.parent.name == "imageformats":
             return path.name.startswith(("libqico.", "libqicns.", "libqsvg."))
         return not path.name.startswith("libqtuiotouchplugin.")
-    if path.name.lower() in {"opengl32sw.dll", "qtuiotouchplugin.dll", "qt6network.dll"}:
+    if path.name.lower() in {"opengl32sw.dll", "qtuiotouchplugin.dll"}:
         return False
     if path.parent.name == "platforms":
         return path.name in {"qwindows.dll", "qoffscreen.dll"}

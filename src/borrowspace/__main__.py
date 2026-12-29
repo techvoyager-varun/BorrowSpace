@@ -36,8 +36,9 @@ def _check_round_trip(folder: Path) -> bool:
 
 
 def main():
-    smoke = "--smoke-test" in sys.argv or "--native-smoke-test" in sys.argv
-    if "--smoke-test" in sys.argv:
+    wireless_check = "--wireless-smoke-test" in sys.argv
+    smoke = wireless_check or "--smoke-test" in sys.argv or "--native-smoke-test" in sys.argv
+    if "--smoke-test" in sys.argv or wireless_check:
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
     app = QApplication([sys.argv[0]])
     app.setApplicationName("BorrowSpace")
@@ -64,6 +65,10 @@ def main():
         )
         w.show()
         if smoke:
+            if wireless_check:
+                from .wireless.smoke import check
+
+                return 0 if check(w, folder.resolve()) else 4
             app.processEvents()
             if w.windowIcon().isNull() or w.grab().isNull():
                 return 2

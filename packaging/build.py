@@ -5,7 +5,9 @@ import hashlib
 import os
 import platform
 import plistlib
+import re
 import shutil
+import ssl
 import struct
 import subprocess
 import sys
@@ -21,6 +23,11 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DIST = ROOT / "dist"
 ICON = ROOT / "src/borrowspace/assets/icon.png"
+WHEEL_LICENSES = {
+    "cryptography": ("LICENSE", "LICENSE.APACHE", "LICENSE.BSD"),
+    "cffi": ("LICENSE",),
+    "pycparser": ("LICENSE",),
+}
 
 
 def target() -> tuple[str, str]:
@@ -76,6 +83,59 @@ def write_mac_icon(path: Path) -> None:
     subprocess.run(["/usr/bin/iconutil", "-c", "icns", "-o", path, icons], check=True)
 
 
+def universal_cffi(work: Path) -> Path:
+    """Combine the two locked macOS wheels without changing the installed interpreter."""
+    packages = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]
+    version = metadata.version("cffi")
+    (cffi,) = [p for p in packages if p["name"] == "cffi" and p["version"] == version]
+    backend = "_cffi_backend.cpython-312-darwin.so"
+    slices = []
+    for arch in ("x86_64", "arm64"):
+        name = rf"cffi-{re.escape(version)}-cp312-cp312-macosx_\d+_\d+_{arch}\.whl"
+        matches = [
+            wheel
+            for wheel in cffi["wheels"]
+            if wheel["url"].startswith("https://files.pythonhosted.org/packages/")
+            and re.fullmatch(name, wheel["url"].rsplit("/", 1)[-1])
+        ]
+        if len(matches) != 1:
+            raise RuntimeError(f"Expected one locked macOS {arch} CFFI wheel for CPython 3.12.")
+        wheel = matches[0]
+        archive = work / f"cffi-{arch}.whl"
+        subprocess.run(
+            [
+                "/usr/bin/curl",
+                "-q",
+                "--proto",
+                "=https",
+                "--fail",
+                "--silent",
+                "--show-error",
+                "--retry",
+                "2",
+                "--max-time",
+                "60",
+                "--output",
+                archive,
+                wheel["url"],
+            ],
+            check=True,
+        )
+        with archive.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if archive.stat().st_size != wheel["size"] or f"sha256:{digest}" != wheel["hash"]:
+            raise RuntimeError(f"CFFI wheel for {arch} differs from uv.lock.")
+        binary = work / f"cffi-{arch}.so"
+        with zipfile.ZipFile(archive) as package:
+            binary.write_bytes(package.read(backend))
+        subprocess.run(["/usr/bin/lipo", binary, "-verify_arch", arch], check=True)
+        slices.append(binary)
+    combined = work / backend
+    subprocess.run(["/usr/bin/lipo", "-create", *slices, "-output", combined], check=True)
+    subprocess.run(["/usr/bin/lipo", combined, "-verify_arch", "x86_64", "arm64"], check=True)
+    return combined
+
+
 def freeze(work: Path) -> Path:
     env = {**os.environ, "PYINSTALLER_CONFIG_DIR": str(work / "cache")}
     if sys.platform == "win32":
@@ -86,6 +146,7 @@ def freeze(work: Path) -> Path:
         icon = work / "BorrowSpace.icns"
         write_mac_icon(icon)
         env["BORROWSPACE_BUILD_ICON"] = str(icon)
+        env["BORROWSPACE_CFFI_BACKEND"] = str(universal_cffi(work))
         # Include the notices in Contents/Resources before PyInstaller signs the bundle.
         notices = work / "notices"
         notices.mkdir()
@@ -110,6 +171,7 @@ def freeze(work: Path) -> Path:
 
 
 def add_notices(app: Path) -> None:
+    from cryptography.hazmat.backends.openssl.backend import backend
     from PySide6.QtCore import qVersion
 
     shutil.copyfile(ROOT / "LICENSE", app / "LICENSE.txt")
@@ -126,6 +188,15 @@ def add_notices(app: Path) -> None:
     pyinstaller = metadata.distribution("pyinstaller")
     copying = next(p for p in pyinstaller.files if p.name == "COPYING.txt")
     shutil.copyfile(copying.locate(), licenses / "PyInstaller.txt")
+    for name, filenames in WHEEL_LICENSES.items():
+        dist = metadata.distribution(name)
+        folder = licenses / name
+        folder.mkdir()
+        for filename in filenames:
+            (source,) = [
+                p for p in dist.files if p.name == filename and p.parent.name == "licenses"
+            ]
+            shutil.copyfile(source.locate(), folder / filename)
     system, arch = target()
     notices = (
         (HERE / "THIRD-PARTY-NOTICES.txt")
@@ -147,6 +218,11 @@ def add_notices(app: Path) -> None:
             pyside=metadata.version("PySide6-Essentials"),
             shiboken=metadata.version("shiboken6"),
             pyinstaller=pyinstaller.version,
+            cryptography=metadata.version("cryptography"),
+            cffi=metadata.version("cffi"),
+            pycparser=metadata.version("pycparser"),
+            python_openssl=ssl.OPENSSL_VERSION,
+            crypto_openssl=backend.openssl_version_text(),
         )
     )
     (app / "THIRD-PARTY-NOTICES.txt").write_text(notices.rstrip() + "\n", encoding="utf-8")
@@ -236,6 +312,11 @@ def smoke_test(archive: Path, work: Path) -> None:
         notices / "licenses/GPL-3.0.txt",
         notices / "licenses/Python.txt",
         notices / "licenses/PyInstaller.txt",
+        *(
+            notices / "licenses" / package / filename
+            for package, files in WHEEL_LICENSES.items()
+            for filename in files
+        ),
     ]
     for required in expected:
         if not required.is_file():
@@ -259,11 +340,11 @@ def smoke_test(archive: Path, work: Path) -> None:
         env["PATH"] = os.pathsep.join([str(windows / "System32"), str(windows)])
     else:
         env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
-    checks = [("offscreen", "--smoke-test")]
+    checks = [("offscreen", "--smoke-test"), ("offscreen", "--wireless-smoke-test")]
     if env.get("BORROWSPACE_NATIVE_TEST") == "1":
         checks.append((native, "--native-smoke-test"))
     for backend, flag in checks:
-        print(f"Testing extracted app with Qt {backend}", flush=True)
+        print(f"Testing extracted app with Qt {backend} {flag}", flush=True)
         subprocess.run(
             [str(exe), flag],
             cwd=destination,

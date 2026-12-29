@@ -50,6 +50,7 @@ foreach ($step in @('Install', 'Reinstall')) {
     }
     $env:QT_QPA_PLATFORM = 'windows'
     Invoke-BorrowSpaceCheck $link.TargetPath @('--native-smoke-test')
+    Invoke-BorrowSpaceCheck $link.TargetPath @('--wireless-smoke-test')
     Write-Host "$step verified $($files.Count) files, shortcut, version and native launch."
 }
 
