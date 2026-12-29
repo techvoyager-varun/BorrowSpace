@@ -201,7 +201,7 @@ def freeze(work: Path) -> Path:
         env=env,
         check=True,
     )
-    return work / ("BorrowSpace.app" if sys.platform == "darwin" else "BorrowSpace")
+    return work / ("Borrow Space.app" if sys.platform == "darwin" else "Borrow Space")
 
 
 def add_notices(app: Path) -> None:
@@ -243,7 +243,7 @@ def add_notices(app: Path) -> None:
                 "windows": "Microsoft Visual C++ runtime components\n"
                 "Copyright Microsoft Corporation. All rights reserved.",
                 "macos": "After replacing a library in a copy, re-sign that local copy with\n"
-                'codesign --force --deep --sign - "BorrowSpace.app".',
+                'codesign --force --deep --sign - "Borrow Space.app".',
                 "linux": "",
             }[system],
             python=sys.version.split()[0],
@@ -310,15 +310,15 @@ def smoke_test(archive: Path, work: Path) -> None:
     # Verify the actual release archive in a separate location with spaces in the path.
     destination = work / "unpacked app"
     destination.mkdir()
-    app = destination / "BorrowSpace"
+    app = destination / "Borrow Space"
     runtime = app / "_internal"
     notices = app
     plugins = runtime / "PySide6/Qt/plugins/platforms"
     if sys.platform == "darwin":
         subprocess.run(["/usr/bin/ditto", "-x", "-k", archive, destination], check=True)
-        contents = destination / "BorrowSpace.app/Contents"
+        contents = destination / "Borrow Space.app/Contents"
         check_mac_bundle(contents.parent)
-        exe = contents / "MacOS/BorrowSpace"
+        exe = contents / "MacOS/Borrow Space"
         runtime = contents / "Frameworks"
         notices = contents / "Resources"
         plugins = runtime / "PySide6/Qt/plugins/platforms"
@@ -326,18 +326,21 @@ def smoke_test(archive: Path, work: Path) -> None:
         info = plistlib.loads((contents / "Info.plist").read_bytes())
         if (
             info["CFBundleExecutable"] != exe.name
+            or info["CFBundleName"] != "Borrow Space"
+            or info["CFBundleDisplayName"] != "Borrow Space"
+            or info["CFBundleIdentifier"] != "io.github.techvoyager-varun.BorrowSpace"
             or not (notices / info["CFBundleIconFile"]).is_file()
         ):
-            raise RuntimeError("Invalid executable or icon in Info.plist.")
+            raise RuntimeError("Incorrect application name, identifier, executable or icon.")
     elif sys.platform == "linux":
         with tarfile.open(archive, "r:gz") as package:
             package.extractall(destination, filter="data")
-        exe = app / "BorrowSpace"
+        exe = app / "Borrow Space"
         native, pattern = "xcb", "libq{}.so"
     else:
         with zipfile.ZipFile(archive) as package:
             package.extractall(destination)
-        exe = app / "BorrowSpace.exe"
+        exe = app / "Borrow Space.exe"
         plugins = runtime / "PySide6/plugins/platforms"
         native, pattern = "windows", "q{}.dll"
     expected = [

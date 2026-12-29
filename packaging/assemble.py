@@ -1,4 +1,4 @@
-"""Verify three CI artifacts and assemble the four BorrowSpace downloads."""
+"""Verify three CI artifacts and assemble the four Borrow Space downloads."""
 
 import argparse
 import hashlib

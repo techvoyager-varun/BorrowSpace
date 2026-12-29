@@ -10,18 +10,26 @@ $zip = @(Get-ChildItem -LiteralPath $dist -Filter 'BorrowSpace-*-windows-x64.zip
 if ($setup.Count -ne 1 -or $zip.Count -ne 1) { throw 'Expected one installer and one ZIP.' }
 $app = Join-Path $env:LOCALAPPDATA 'Programs\BorrowSpace'
 $data = Join-Path $env:LOCALAPPDATA 'BorrowSpace'
-$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'BorrowSpace.lnk'
+$programs = [Environment]::GetFolderPath('Programs')
+$shortcut = Join-Path $programs 'Borrow Space.lnk'
+$oldShortcut = Join-Path $programs 'BorrowSpace.lnk'
 $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.techvoyager-varun.BorrowSpace_is1'
-foreach ($path in @($app, $shortcut, $entry)) {
+foreach ($path in @($app, $shortcut, $oldShortcut, $entry)) {
     if (Test-Path -LiteralPath $path) { throw "Refusing to replace existing installation $path" }
 }
 
 $unpack = Join-Path $env:RUNNER_TEMP ('test setup ' + [guid]::NewGuid())
 Expand-Archive -LiteralPath $zip[0].FullName -DestinationPath $unpack
-$payload = Join-Path $unpack 'BorrowSpace'
+$payload = Join-Path $unpack 'Borrow Space'
 $files = @(Get-ChildItem -LiteralPath $payload -File -Recurse)
 if ($files.Count -lt 2) { throw 'Missing portable files.' }
-$exe = Join-Path $app 'BorrowSpace.exe'
+$exe = Join-Path $app 'Borrow Space.exe'
+$oldExe = Join-Path $app 'BorrowSpace.exe'
+$shell = New-Object -ComObject WScript.Shell
+if ($setup[0].VersionInfo.ProductName -ne 'Borrow Space' -or
+    $setup[0].VersionInfo.FileDescription -ne 'Borrow Space Setup') {
+    throw 'Incorrect Windows installer name.'
+}
 if (!(Test-Path -LiteralPath $data)) {
     New-Item -ItemType Directory -Path $data | Out-Null
 }
@@ -33,13 +41,34 @@ function Invoke-BorrowSpaceCheck([string]$Program, [string[]]$Options) {
     if ($run.ExitCode -ne 0) { throw "$Program exited with $($run.ExitCode)" }
 }
 
+function New-TestShortcut([string]$Path, [string]$Target) {
+    $link = $shell.CreateShortcut($Path)
+    $link.TargetPath = $Target
+    $link.WorkingDirectory = Split-Path -Parent $Target
+    $link.Save()
+}
+
 $quiet = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
-foreach ($step in @('Install', 'Reinstall')) {
+foreach ($step in @('Install', 'Upgrade', 'Reinstall')) {
+    if ($step -eq 'Upgrade') {
+        # Recreate the old on-disk names and uninstall registration without a network download.
+        Rename-Item -LiteralPath $exe -NewName 'BorrowSpace.exe'
+        Remove-Item -LiteralPath $shortcut
+        New-TestShortcut $oldShortcut $oldExe
+        Set-ItemProperty -LiteralPath $entry -Name DisplayName -Value 'BorrowSpace'
+        Set-ItemProperty -LiteralPath $entry -Name DisplayIcon -Value $oldExe
+    }
     Invoke-BorrowSpaceCheck $setup[0].FullName $quiet
     $info = Get-ItemProperty -LiteralPath $entry
-    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
-    if ($link.TargetPath -ne $exe -or $info.DisplayVersion -ne (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion) {
-        throw 'Incorrect shortcut or installed version.'
+    $link = $shell.CreateShortcut($shortcut)
+    $version = (Get-Item -LiteralPath $exe).VersionInfo
+    if ($link.TargetPath -ne $exe -or $info.DisplayVersion -ne $version.ProductVersion -or
+        $info.DisplayName -ne 'Borrow Space' -or $version.ProductName -ne 'Borrow Space' -or
+        $info.DisplayIcon.Trim('"') -ne $exe) {
+        throw 'Incorrect shortcut, display name, icon or installed version.'
+    }
+    if ((Test-Path -LiteralPath $oldExe) -or (Test-Path -LiteralPath $oldShortcut)) {
+        throw 'Obsolete executable or shortcut remains.'
     }
     foreach ($file in $files) {
         $relative = [IO.Path]::GetRelativePath($payload, $file.FullName)
@@ -64,3 +93,24 @@ if ((Get-Content -Raw -LiteralPath $sentinel) -ne 'keep') {
     throw 'The installer or uninstaller changed app data.'
 }
 Write-Host 'Uninstall removed the app and kept the data folder fixture.'
+
+# A matching name alone never establishes ownership of a file or Start menu entry.
+New-Item -ItemType Directory -Path $app -Force | Out-Null
+Set-Content -LiteralPath $oldExe -Value 'unrelated' -NoNewline
+$other = Join-Path $env:WINDIR 'System32\notepad.exe'
+New-TestShortcut $shortcut $other
+New-TestShortcut $oldShortcut $other
+Invoke-BorrowSpaceCheck $setup[0].FullName $quiet
+if ($shell.CreateShortcut($shortcut).TargetPath -ne $other) {
+    throw 'Install replaced a custom shortcut.'
+}
+Invoke-BorrowSpaceCheck $uninstaller[0].FullName $quiet
+foreach ($path in @($shortcut, $oldShortcut)) {
+    if ($shell.CreateShortcut($path).TargetPath -ne $other) {
+        throw "Custom shortcut was changed: $path"
+    }
+}
+if ((Get-Content -Raw -LiteralPath $oldExe) -ne 'unrelated') {
+    throw 'An unrelated file with a legacy name was changed.'
+}
+Write-Host 'Installer and uninstaller preserved both custom shortcuts and unrelated file.'

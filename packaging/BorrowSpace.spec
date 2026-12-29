@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-from borrowspace import __version__
+from borrowspace import APP_ID, APP_NAME, __version__
 
 here = Path(SPECPATH)
 assets = here.parent / "src" / "borrowspace" / "assets"
@@ -30,12 +30,12 @@ if sys.platform == "win32":
                     StringTable(
                         "040904B0",
                         [
-                            StringStruct("CompanyName", "BorrowSpace contributors"),
-                            StringStruct("FileDescription", "BorrowSpace"),
+                            StringStruct("CompanyName", f"{APP_NAME} contributors"),
+                            StringStruct("FileDescription", APP_NAME),
                             StringStruct("FileVersion", __version__),
                             StringStruct("InternalName", "BorrowSpace"),
-                            StringStruct("OriginalFilename", "BorrowSpace.exe"),
-                            StringStruct("ProductName", "BorrowSpace"),
+                            StringStruct("OriginalFilename", f"{APP_NAME}.exe"),
+                            StringStruct("ProductName", APP_NAME),
                             StringStruct("ProductVersion", __version__),
                         ],
                     )
@@ -96,7 +96,7 @@ exe = EXE(
     PYZ(analysis.pure),
     analysis.scripts,
     [],
-    name="BorrowSpace",
+    name=APP_NAME,
     console=False,
     exclude_binaries=True,
     upx=False,
@@ -106,16 +106,21 @@ bundle = COLLECT(
     exe,
     [entry for entry in analysis.binaries if keep_binary(entry)],
     analysis.datas,
-    name="BorrowSpace",
+    name=APP_NAME,
     upx=False,
 )
 
 if sys.platform == "darwin":
     app = BUNDLE(
         bundle,
-        name="BorrowSpace.app",
+        name=f"{APP_NAME}.app",
         icon=os.environ["BORROWSPACE_BUILD_ICON"],
-        bundle_identifier="io.github.techvoyager-varun.BorrowSpace",
+        bundle_identifier=APP_ID,
         version=__version__,
-        info_plist={"CFBundleVersion": __version__, "NSHighResolutionCapable": True},
+        info_plist={
+            "CFBundleName": APP_NAME,
+            "CFBundleDisplayName": APP_NAME,
+            "CFBundleVersion": __version__,
+            "NSHighResolutionCapable": True,
+        },
     )

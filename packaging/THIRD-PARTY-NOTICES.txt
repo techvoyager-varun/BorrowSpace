@@ -1,4 +1,4 @@
-BorrowSpace for {system} {arch}
+Borrow Space for {system} {arch}
 =============================
 
 The application code is available under the MIT license in LICENSE.txt.
@@ -7,7 +7,7 @@ See docs/BUILD.md in the matching source release.
 
 Qt and Qt for Python
 --------------------
-BorrowSpace uses Qt {qt}, PySide6 Essentials {pyside} and Shiboken {shiboken}.
+Borrow Space uses Qt {qt}, PySide6 Essentials {pyside} and Shiboken {shiboken}.
 The Qt modules include Core, Gui, Widgets and Network. The optional wireless
 feature uses Qt Network to list local network interfaces.
 Copyright The Qt Company Ltd. and the respective contributors.
@@ -17,11 +17,11 @@ replace them with compatible builds and reverse engineer the application
 to debug your modifications. See licenses/LGPL-3.0.txt and licenses/GPL-3.0.txt
 for the full terms, including the disclaimer of warranty.
 
-To use a modified library, close BorrowSpace, copy the entire application
+To use a modified library, close Borrow Space, copy the entire application
 folder, then replace the corresponding files in {runtime}/PySide6 or
 {runtime}/shiboken6 in that copy. Keep the same names and directory layout.
 Use a compatible {arch} build for the same Python and Qt ABI. You can also
-rebuild BorrowSpace using your own builds of the Python packages.
+rebuild Borrow Space using your own builds of the Python packages.
 
 Corresponding upstream sources, including build scripts, are available at
 https://download.qt.io/official_releases/qt/{qt_series}/{qt}/single/qt-everywhere-src-{qt}.tar.xz
