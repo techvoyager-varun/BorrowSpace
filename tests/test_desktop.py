@@ -62,7 +62,7 @@ def test_sample_never_moves_files(desktop, qtbot):
     assert not list(root.iterdir())
 
 
-def prepare(w, root):
+def prepare(w, root, before_scan=lambda: None):
     folder = root / "inputs"
     folder.mkdir()
     originals = {
@@ -82,8 +82,28 @@ def prepare(w, root):
     for cb in drives:
         cb.setChecked(True)
     assert w.plan_button.isEnabled()
+    before_scan()
     w.plan_button.click()
     return originals
+
+
+def test_changed_spare_before_preview_requires_reselection(desktop, qtbot, monkeypatch):
+    from dataclasses import replace
+
+    w, root = desktop
+    previous = storage.volume
+
+    def swap():
+        def volume(path):
+            v = previous(path)
+            return replace(v, key="another") if v.key == "first" else v
+
+        monkeypatch.setattr(storage, "volume", volume)
+
+    originals = prepare(w, root, swap)
+    qtbot.waitUntil(lambda: not w.busy)
+    assert w.warnings and "drive changed" in w.warnings[0]
+    assert not w.db.get() and all(f.read_bytes() == data for f, data in originals.items())
 
 
 def test_approval_filter_and_restore_across_restart(desktop, qtbot):

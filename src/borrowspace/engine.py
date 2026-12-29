@@ -62,11 +62,19 @@ def _location(path, old, key):
 
 
 def preview(
-    folder: Path, files: list[Path], destinations: list[Path], target: int, cancel=lambda: False
+    folder: Path,
+    files: list[Path],
+    destinations: list[Path],
+    target: int,
+    cancel=lambda: False,
+    *,
+    additional=False,
 ) -> Session:
-    """Return a plan without creating files. Target is desired total free space."""
+    """Plan from one free-space snapshot. By default target is total free space."""
     storage.validate_path(folder)
     src = storage.volume(folder)
+    if additional:
+        target += src.free
     if not folder.is_dir() or folder == src.root:
         raise ValueError("Choose a source folder inside your drive.")
     if target <= src.free:

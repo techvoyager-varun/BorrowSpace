@@ -89,6 +89,7 @@ class Window(QMainWindow):
         self.animate = animate
         self.busy = False
         self.folder = None
+        self.source_key = None
         self.space = 10.0
         self.selected = {}
         self.excluded = set()
@@ -270,9 +271,11 @@ class Window(QMainWindow):
         try:
             p = Path(path)
             storage.validate_path(p)
-            if not p.is_dir() or p == storage.volume(p).root:
+            vol = storage.volume(p)
+            if not p.is_dir() or p == vol.root:
                 raise ValueError("Choose a folder inside a drive.")
             self.folder = p
+            self.source_key = vol.key
             self.excluded.clear()
             self.refresh()
         except (OSError, ValueError) as err:
@@ -305,6 +308,8 @@ class Window(QMainWindow):
                 if not self.folder.is_dir():
                     raise ValueError("Folder unavailable. Please select it again.")
                 self.origin = storage.volume(self.folder)
+                if self.origin.key != self.source_key:
+                    raise ValueError("The source drive changed. Choose your folder again.")
                 self.choose.name.setText(short(self.folder.name, 27))
                 self.choose.hint.setText(short(str(self.folder), 34))
                 self.choose.setToolTip(str(self.folder))
@@ -322,7 +327,7 @@ class Window(QMainWindow):
         for key, p in list(self.selected.items()):
             try:
                 v = storage.volume(p)
-                if not p.is_dir() or v.key != key:
+                if not p.is_dir() or v.key != key or v.free <= RESERVE:
                     raise ValueError
                 self.volumes[key] = v
             except (ValueError, OSError):
@@ -387,25 +392,35 @@ class Window(QMainWindow):
 
     def build_plan(self):
         folder = self.folder
-        choices = list(self.selected.values())
+        source_key = self.source_key
+        spares = dict(self.selected)
         space = round(self.space * GB)
         ignored = set(self.excluded)
 
         def scan(cancel, report):
+            if storage.volume(folder).key != source_key or any(
+                storage.volume(path).key != key for key, path in spares.items()
+            ):
+                raise ValueError("A selected drive changed. Check the drives and try again.")
             result = storage.scan(folder, cancel)
             files = [f for f in result.files if f not in ignored and f.stat().st_size > 0]
             if not files:
                 raise ValueError(
                     "No eligible files remain. Choose a different folder or reset exclusions."
                 )
-            job = preview(folder, files, choices, storage.volume(folder).free + space, cancel)
+            job = preview(folder, files, list(spares.values()), space, cancel, additional=True)
+            if job.source_volume != source_key or any(
+                m.volume not in spares or Path(m.dst).parents[2] != spares[m.volume]
+                for m in job.moves
+            ):
+                raise ValueError("A drive changed during the scan. Review your selection.")
             return job, result
 
         self.task("Scanning your folder", scan, self.review_result, scanning=True)
 
     def review_result(self, value):
         plan, result = value
-        note = f"{result.skipped:,} items skipped"
+        note = f"{short(plan.folder, 48)} · {result.skipped:,} skipped"
         if self.excluded:
             note += f" · {len(self.excluded):,} excluded"
         if result.truncated:
