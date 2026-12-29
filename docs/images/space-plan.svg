@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="218" viewBox="0 0 960 218" role="img" aria-labelledby="title desc">
+  <title id="title">A 24 GB move across two drives</title>
+  <desc id="desc">The laptop starts with 6 GB free. Two drives each receive 12 GB. The laptop now has 30 GB free for an update.</desc>
+  <rect width="960" height="218" rx="18" fill="#20211f"/>
+  <g fill="none" stroke="#42433f">
+    <path d="M290 32v154M665 32v154"/>
+  </g>
+  <g font-family="Inter,Segoe UI,Arial,sans-serif">
+    <g font-size="15" letter-spacing="2" font-weight="600" fill="#c4c5bc">
+      <text x="34" y="47">BEFORE</text>
+      <text x="329" y="47">MOVE 24 GB</text>
+      <text x="703" y="47">AFTER</text>
+    </g>
+    <g font-size="44" font-weight="700" fill="#faf9f0" letter-spacing="-1">
+      <text x="32" y="109">6 GB</text>
+      <text x="701" y="109">30 GB</text>
+    </g>
+    <g font-size="18" fill="#d2d3ca">
+      <text x="34" y="139">free on your laptop</text>
+      <text x="703" y="139">free for the update</text>
+    </g>
+    <g stroke-linecap="round" stroke-width="11">
+      <path d="M40 172h208" stroke="#474843"/><path d="M40 172h38M709 172h38" stroke="#ff6939"/>
+      <path d="M758 172h161" stroke="#b7daac"/>
+    </g>
+    <g stroke="#a6a69c" fill="none" stroke-width="2" stroke-linejoin="round">
+      <rect x="329" y="76" width="50" height="27" rx="5"/>
+      <rect x="329" y="136" width="50" height="27" rx="5"/>
+      <path d="M336 93h18m-18 60h18"/>
+    </g>
+    <g fill="#ff6939"><circle cx="368" cy="93" r="3"/><circle cx="368" cy="153" r="3"/></g>
+    <g fill="#faf9f0" font-size="20" font-weight="500">
+      <text x="396" y="97">Spare A</text><text x="396" y="157">Spare B</text>
+    </g>
+    <g fill="#b7daac" font-size="21" text-anchor="end" font-weight="600">
+      <text x="625" y="97">+12 GB</text><text x="625" y="157">+12 GB</text>
+    </g>
+  </g>
+</svg>

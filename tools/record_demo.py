@@ -15,7 +15,7 @@ from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QApplication, QPushButton
 
 from borrowspace import storage
-from borrowspace.journal import Journal
+from borrowspace.journal import Journal, Move, Session
 from borrowspace.views import GB, MoveTable
 from borrowspace.window import Window
 
@@ -55,6 +55,49 @@ def render_header():
     painter.end()
     if not image.save(str(PREVIEW.with_name("header.png"))):
         raise OSError("Failed to save header")
+
+
+def render_working_copy():
+    """Show a sorted selection using invented filenames and disconnected data."""
+    fixtures = [
+        ("Events/Poster.pdf", 3, "D"),
+        ("School/Poster.pdf", 8, "E"),
+        ("Summer/Trip.mp4", 2400, "D"),
+        ("School/Photos/Class.jpg", 6, "E"),
+        ("Events/Budget.xlsx", 1, "D"),
+    ]
+    moves = tuple(
+        Move(
+            str(Path("C:/Projects") / name),
+            str(Path(f"{drive}:/BorrowSpace-example/{i:05}") / Path(name).name),
+            drive,
+            f"{drive}:/",
+            size * 10**6,
+            0,
+            "demo",
+            "sample",
+            "parked",
+        )
+        for i, (name, size, drive) in enumerate(fixtures)
+    )
+    job = Session("example", 0, "C:/Projects", "C", "C:/", 30 * GB, moves, phase="parked")
+    disk = storage.Volume(Path("C:/"), "C", "Laptop", 30 * GB, 128 * GB, "NTFS")
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        patch.object(storage, "list_volumes", return_value=[]),
+        patch.object(storage, "volume", return_value=disk),
+    ):
+        window = Window(Journal(Path(directory) / "example.sqlite"), animate=False)
+        window.resize(1080, 744)
+        window.session(job)
+        window.ensurePolished()
+        window.grab()
+        table = window.current.findChild(MoveTable)
+        table.selectRow(table.entries.rows.index(1))
+        QApplication.processEvents()
+        if not window.grab().save(str(PREVIEW.with_name("working-copy.png"))):
+            raise OSError("Failed to save working copy illustration.")
+        window.close()
 
 
 def cursor(p, x, y, click):
@@ -208,6 +251,7 @@ def main():
     render_header()
     if os.name == "nt":
         app.setFont(QFont("Segoe UI", 10))
+        render_working_copy()
     drives = [
         storage.Volume(Path(letter + ":/"), letter, name, space * GB, 128 * GB, "NTFS")
         for letter, name, space in [("D", "Travel SSD", 14), ("E", "USB drive", 13)]

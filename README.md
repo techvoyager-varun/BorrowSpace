@@ -1,88 +1,86 @@
 <p align="center">
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/"><img src="docs/images/header.png" alt="BorrowSpace — Make room for an update. Get your files back." width="100%"></a>
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/"><img src="docs/images/header.png" width="100%" alt="BorrowSpace — Make room for an update. Get your files back."></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip"><strong>Download for Windows x64 ↓</strong></a> &nbsp; · &nbsp;
-  <a href="docs/INSTALL.md">Install</a> &nbsp; · &nbsp;
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/">Try it in 3D</a> &nbsp; · &nbsp;
-  <a href="docs/RECOVERY.md">Recover files</a> &nbsp; · &nbsp;
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <strong>Temporarily move files to spare drives and restore them to their original folders.</strong><br>
+  Free and open source for Windows, macOS and Linux. Works offline without an account.
 </p>
-<p align="center">
-  <a href="https://github.com/techvoyager-varun/BorrowSpace/actions/workflows/ci.yml"><img src="https://github.com/techvoyager-varun/BorrowSpace/actions/workflows/ci.yml/badge.svg?branch=main" alt="Desktop test and packaging status"></a>
-  &nbsp; <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2">v0.1.2</a> &nbsp; · &nbsp; Portable ZIP &nbsp; · &nbsp; <a href="LICENSE">MIT license</a>
-</p>
-
-**BorrowSpace temporarily moves files to spare drives and puts them back in their original folders.**
-Choose how much room you need, review every proposed move and restore the files
-when the update is finished. The desktop app works offline, with no account,
-uploads or telemetry.
 
 <p align="center">
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo"><img src="docs/images/walkthrough.gif" width="760" alt="BorrowSpace sample showing a plan for six files, a simulated move to two drives and a restore"></a>
-  <br>
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo"><strong>Watch with playback controls</strong></a> &nbsp; · &nbsp; 14 seconds &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/demo.mp4">MP4</a>
+  <a href="#downloads"><strong>Download</strong></a> &nbsp; / &nbsp;
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo">Watch demo</a> &nbsp; / &nbsp;
+  <a href="docs/INSTALL.md">Install</a> &nbsp; / &nbsp;
+  <a href="docs/USING-FILES.md">Use a file</a> &nbsp; / &nbsp;
+  <a href="docs/RECOVERY.md">Recover files</a>
 </p>
 
-## An update needs 30 GB. You have 6 GB free.
+## Downloads
 
-Enter **24 GB** in BorrowSpace. Two spare drives with 12 GB of usable space
-each can hold the six files in the sample. Each file stays in one piece.
+| Platform | Processor | Package | Instructions |
+| :--- | :--- | :--- | :--- |
+| **Windows** | Intel / AMD 64-bit | [Download ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip) | [Windows setup](docs/INSTALL.md#windows) |
+| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip) | [Mac setup](docs/INSTALL.md#macos) |
+| **Ubuntu / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz) | [Linux setup](docs/INSTALL.md#ubuntu) |
 
-| Drive | Files in one possible plan | Space |
-| :--- | :--- | ---: |
-| Spare A | City walk (7 GB), Exhibition (3 GB), Take 01 (2 GB) | 12 GB |
-| Spare B | Interview (6 GB), Field notes (4 GB), Take 02 (2 GB) | 12 GB |
-| **Main drive** | **6 GB already free + 24 GB moved** | **30 GB free** |
+[Release 0.1.2](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
 
-Try it without connecting a drive. Open **Try a sample → Simulate move → Simulate restore**.
-The sample uses invented files. [See the sample plan](docs/images/sample-move.png).
+Windows and Linux builds are unsigned. The Mac build is ad hoc signed and has no Apple notarization.
 
-## Start on Windows
+## Make room for an update
 
-1. **[Download the ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip)** and [verify its checksum](docs/INSTALL.md#verify-the-download).
-   Extract the entire folder and open `BorrowSpace.exe`. The Windows x64 build is unsigned.
-2. **Preview moves.** Choose a local folder, enter the additional space you
-   need and select trusted spare drives. Exclude anything you want to keep in place.
-3. **Move and restore.** Approve the plan. After the update, make sure the
-   original drive has room again. Open **Restore → Restore files**.
+Your laptop has **6 GB free**. An update needs **30 GB**. Enter **24 GB** in
+BorrowSpace and choose two drives with 12 GB of usable space each.
 
-> [!IMPORTANT]
-> **Keep a separate backup.** BorrowSpace removes each source file after
-> verifying its copy. The spare drive may then hold your only working copy.
-> Files and recovery maps are readable by anyone with access to that drive.
+![Example showing 6 GB free, 12 GB moved to each spare drive and 30 GB free afterward](docs/images/space-plan.svg)
 
-If a transfer stops, **keep every copy and reconnect the original drives**.
-Follow the [recovery guide](docs/RECOVERY.md) before renaming or deleting anything.
+| Step | What you do | What to check |
+| :--- | :--- | :--- |
+| **01 &nbsp; Plan** | Choose a folder and select **Preview moves**. | Each file fits on one drive. |
+| **02 &nbsp; Move** | Exclude anything you need, then approve the list. | Wait for **Files on spare drives**. |
+| **03 &nbsp; Restore** | Finish the update, then choose **Restore files**. | Check the returned files before reusing the drives. |
 
-## What happens to your files?
+**Keep a separate backup.** BorrowSpace removes each original after verifying
+the copy. Anyone who can read the spare drive can read its files.
 
-- **Before the move** you see the proposed files and destinations. The planner
-  leaves 64 MiB free per spare. A file must fit on one drive.
-- **During the move** the app flushes each copy, saves its SHA-256 checksum in
-  a local journal and reads the destination back before removing the source.
-  Up to eight small files can move together. [See the benchmarks](docs/PERFORMANCE.md).
-- **After restore** the app removes completed file records. History keeps at
-  most 20 summaries, which you can clear. [See what stays on disk](docs/PRIVACY.md).
+### Take a 14-second tour
 
-Use ordinary, backed-up files such as exported videos. Avoid synced folders,
-installed programs, databases and anything other apps are changing. Permissions
-and other metadata can change. See [safety and limits](SECURITY.md).
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo"><img src="docs/images/walkthrough.gif" width="720" alt="The desktop sample shows six files moving across two drives and returning to their original folders."></a>
+  <br><a href="https://techvoyager-varun.github.io/BorrowSpace/#demo">Watch with controls</a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/demo.mp4">Download MP4</a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/">Try the interactive demo</a>
+</p>
 
-## Guides and support
+## Use one file before restoring everything
 
-| I want to… | Start here |
+Choose **Restore → select one file → Save a copy**. Pick a private folder
+and open the verified copy in your usual app. Your edits stay separate.
+
+<details>
+<summary><strong>See where to find “Save a copy”</strong></summary>
+
+![Select a PDF on a spare drive and save a separate verified copy](docs/images/working-copy.png)
+
+</details>
+
+| If you need to… | Follow this guide |
 | :--- | :--- |
-| Install or update the desktop app | [Windows guide](docs/INSTALL.md) · [Release notes](CHANGELOG.md) |
-| Resume, undo or recover without the app | [Recovery guide](docs/RECOVERY.md) · [Common problems](SUPPORT.md) |
-| Understand the transfer process | [How it works](docs/HOW-IT-WORKS.md) · [Privacy](docs/PRIVACY.md) |
-| Ask a question or report a problem | [Discussions](https://github.com/techvoyager-varun/BorrowSpace/discussions) · [Issues](https://github.com/techvoyager-varun/BorrowSpace/issues/new/choose) · [Private reporting](SECURITY.md) |
+| Find a file when your folder spans several drives | [Read the map on each drive](docs/USING-FILES.md#read-the-map-on-each-drive) |
+| Use a document, photo or project on another computer | [Copy by USB or Wi-Fi](docs/USING-FILES.md#copy-it-to-another-computer) |
+| Watch a video or use a game save | [Movies](docs/USING-FILES.md#watch-a-movie) · [Games and saved progress](docs/USING-FILES.md#games-and-saved-progress) |
+| Resume an interrupted transfer | [Resume or undo](docs/RECOVERY.md#resume-or-undo-a-transfer) · [Manual recovery](docs/RECOVERY.md#manual-recovery) |
 
-## Run from source
+## How files are protected
 
-Use Python 3.12 and [uv](https://docs.astral.sh/uv/). Linux and macOS are
-experimental source builds. The downloadable app targets Windows x64.
+- **Local transfers.** No uploads, accounts or app telemetry. Spare drives are unencrypted.
+- **Verified copies.** Every move includes a flush and a SHA-256 read-back.
+- **Recovery.** A local journal tracks progress. Each drive carries its own readable map.
+
+Use trusted, private drives. Keep synced folders, installed games, applications
+and live databases out of the move.
+
+[How it works](docs/HOW-IT-WORKS.md) &nbsp; · &nbsp; [Privacy](docs/PRIVACY.md) &nbsp; · &nbsp; [Safety and limits](SECURITY.md) &nbsp; · &nbsp; [2,048-file benchmark](docs/PERFORMANCE.md)
+
+## Build and contribute
 
 ```sh
 git clone https://github.com/techvoyager-varun/BorrowSpace.git
@@ -91,7 +89,11 @@ uv sync --frozen --python 3.12
 uv run --frozen python -m borrowspace
 ```
 
-[Build the Windows package](docs/BUILD.md) · [Run tests and contribute](CONTRIBUTING.md) · [Website source](site)
+[Build instructions](docs/BUILD.md) &nbsp; · &nbsp; [Contributing](CONTRIBUTING.md) &nbsp; · &nbsp; [Get help](SUPPORT.md) &nbsp; · &nbsp; [Private reports](SECURITY.md#report-a-problem-privately)
 
-BorrowSpace is [MIT licensed](LICENSE). The Windows package includes
-[third-party licenses and notices](packaging/THIRD-PARTY-NOTICES.txt).
+---
+
+<p align="center">
+  <a href="https://github.com/techvoyager-varun/BorrowSpace/actions/workflows/ci.yml"><img src="https://github.com/techvoyager-varun/BorrowSpace/actions/workflows/ci.yml/badge.svg?branch=main" alt="Desktop build and test status"></a>
+  &nbsp; <a href="LICENSE">MIT license</a> &nbsp; · &nbsp; <a href="packaging/THIRD-PARTY-NOTICES.txt">Third-party notices</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Changelog</a>
+</p>

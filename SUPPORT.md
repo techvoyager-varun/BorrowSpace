@@ -15,6 +15,9 @@
 | What you see | What to do |
 | --- | --- |
 | Windows cannot start the app | Check the [ZIP checksum](docs/INSTALL.md#verify-the-download). Extract the entire archive to a new folder. Keep `_internal` beside the executable. Leave Windows protections enabled. |
+| The Mac download will not open | Check Apple silicon versus Intel in **About This Mac**. The bundle is not notarized. Keep Gatekeeper enabled. See [installation options](docs/INSTALL.md#open-the-app). |
+| Linux reports a missing Qt platform plugin | Check [Ubuntu dependencies](docs/BUILD.md#ubuntu-dependencies). Extract the entire TAR.GZ on a local filesystem with permissions and links intact. |
+| You need one parked file on another computer | [Find it on the right drive](docs/USING-FILES.md), copy it to a working folder and leave the parked version in place. |
 | A drive is missing | Reconnect it, open it in File Explorer and choose **Refresh**. A spare must be on a different local volume from the source. Two folders on C: share the same free space. |
 | **Preview moves** is disabled | Choose a source folder. Check the additional GB you entered against usable space on the selected drives. Each spare reserves 64 MiB. |
 | A folder has fewer eligible files than expected | Empty files, hidden items, links and many system or cloud files are skipped. Select a smaller folder if the scan limit was reached. [See limits](SECURITY.md#before-your-first-move). |

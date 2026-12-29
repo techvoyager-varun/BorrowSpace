@@ -3,7 +3,7 @@
   &nbsp; / &nbsp; <a href="../SUPPORT.md">Get help</a> &nbsp; · &nbsp; <a href="PRIVACY.md">Privacy</a>
 </p>
 
-# Recover your files on Windows
+# Recover your files
 
 > [!WARNING]
 > **Keep every copy until you know which one is complete.** A spare drive may
@@ -17,7 +17,7 @@
 1. If the transfer is still running, choose **Pause** and wait for it to stop.
    Keep the drives connected.
 2. After a shutdown, reconnect the original drives. Reopen BorrowSpace on the
-   same computer under the same Windows account.
+   same computer under the same user account.
 3. Open **Restore**. Select a row marked **Needs attention** to see the
    original path, temporary path and error.
 
@@ -27,7 +27,7 @@
 | **Files on spare drives** | Check free space on the original drive, then choose **Restore files**. |
 | **Restore paused** | [Resolve the conflict](#resolve-a-conflict) and choose **Resume restore**. |
 | **Resume to verify** in a file row | The saved status may be behind the file operation. Reconnect the drives and resume to let BorrowSpace check both locations. |
-| **Nothing to restore** while files remain parked | Check your Windows account. If the journal is unavailable, use [manual recovery](#manual-recovery). |
+| **Nothing to restore** while files remain parked | Check your computer and account. If the journal is unavailable, use [manual recovery](#manual-recovery). |
 
 Wait for **Files back in place** or **Move undone**. Check your files before
 reusing any spare drive. BorrowSpace leaves entries marked **Never moved**
@@ -45,7 +45,7 @@ untouched, so check their original locations yourself.
 
 If another window or transfer is open, return to it. After a crash, wait for
 the process to exit and check that the local data folder is writable. Leave
-`app.lock` and `sessions.run.lock` alone. Windows releases the transfer lock
+`app.lock` and `sessions.run.lock` alone. The operating system releases the transfer lock
 when the process exits.
 
 ## After a crash or power loss
@@ -60,9 +60,9 @@ you have verified the restored files against your backup.
 
 ## Manual recovery
 
-The active journal normally lives at `%LOCALAPPDATA%\BorrowSpace\sessions.sqlite`.
+Find the active journal in your [platform’s local data folder](INSTALL.md#upgrade).
 Keep that folder intact. If you cannot use the journal or app, open each
-trusted spare drive in File Explorer.
+trusted spare drive in File Explorer, Finder or your Linux file manager.
 
 1. Find `BorrowSpace-<session ID>` in the drive or folder you selected. Open
    `RESTORE.json` in a text editor. Each map covers only that drive.
