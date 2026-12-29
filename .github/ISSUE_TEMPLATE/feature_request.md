@@ -1,19 +1,19 @@
 ---
 name: Feature request
-about: Explain a storage problem or suggest a safer workflow
+about: Suggest an easier or safer way to make space or restore files
 title: ""
 ---
 
 ## What are you trying to do?
 
-<!-- Tell us where the current workflow gets in your way. Use invented file
-names and sizes, drive capacities and a free-space goal if relevant. -->
+<!-- Where does the current workflow get in your way? An example with invented
+file sizes, drive capacities and a free-space goal can help. -->
 
-## What should happen?
+## What would help?
 
-<!-- Describe the result that would solve the problem. If it changes how files
-move, what should the user see or be able to recover after an interruption? -->
+<!-- Describe the result you want. If it changes how files move, what should
+happen if the transfer stops halfway through? -->
 
 ## What do you do today?
 
-<!-- Optional. Include any workaround and its limits. Keep personal details out. -->
+<!-- Optional. Describe any workaround and its limits. Omit personal details. -->

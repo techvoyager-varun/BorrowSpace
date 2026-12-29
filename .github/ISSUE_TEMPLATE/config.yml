@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Recover files after a stopped transfer
+    url: https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/RECOVERY.md
+    about: Find your files, reconnect drives and resume or undo a move.
+  - name: Report possible data loss or private information exposure
+    url: https://github.com/techvoyager-varun/BorrowSpace/security/advisories/new
+    about: Send a private report without publishing file names, paths or drive IDs.
+  - name: Ask a question
+    url: https://github.com/techvoyager-varun/BorrowSpace/discussions
+    about: Ask about installation, choosing drives or planning a move.

@@ -1,32 +1,43 @@
-# Building BorrowSpace
+<p>
+  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  &nbsp; / &nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp; · &nbsp; <a href="PERFORMANCE.md">Benchmarks</a>
+</p>
 
-The first portable build targets **64-bit Windows on x86-64**. Linux and macOS run
-the source tests in CI. Build Windows binaries on Windows with a standard CPython
-3.12 x64 installation from [python.org](https://www.python.org/downloads/windows/)
-and [uv](https://docs.astral.sh/uv/getting-started/installation/).
-The Python installation must include its `LICENSE.txt`.
+# Build BorrowSpace on Windows
 
-## Check the source
+BorrowSpace 0.1.2 ships as a portable Windows x64 ZIP. For a local build, use
+[CPython 3.12 x64](https://www.python.org/downloads/windows/) with its
+`LICENSE.txt` and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+The [CI workflow](../.github/workflows/ci.yml) also tests the source on Linux
+and macOS.
 
-Run these commands from the repository root in PowerShell. The environment
-variables apply to the current shell. CI uses uv 0.12.20.
+## Run from source
+
+Open PowerShell in the repository root. These settings tell uv to use your
+installed Python for this shell. The first sync creates `.venv` from the lockfile.
 
 ```powershell
 $env:UV_PYTHON = "3.12"
-$env:UV_PYTHON_DOWNLOADS = "never"
 $env:UV_PYTHON_PREFERENCE = "only-system"
 uv sync --frozen
-uv run --frozen ruff check .
-uv run --frozen ruff format --check .
-$previousQtPlatform = $env:QT_QPA_PLATFORM
-$env:QT_QPA_PLATFORM = "offscreen"
-uv run --frozen pytest -q
-uv run --frozen python -m borrowspace --smoke-test
-$env:QT_QPA_PLATFORM = $previousQtPlatform
+uv run --frozen python -m borrowspace
 ```
 
-To open the desktop application interactively, run
-`uv run --frozen python -m borrowspace` without the offscreen setting.
+Choose **Try a sample** to explore a simulated move and restore. Close the
+window before continuing.
+
+## Check the build
+
+```powershell
+uv run --frozen ruff check .
+uv run --frozen ruff format --check .
+uv run --frozen pytest -q
+uv run --frozen python -m borrowspace --smoke-test
+```
+
+The smoke test renders the sample screen offscreen and moves a generated file
+out and back within one temporary folder. For tests across separate drives,
+see [Contributing](../CONTRIBUTING.md#test-file-transfers).
 
 ## Create the portable ZIP
 
@@ -34,48 +45,64 @@ To open the desktop application interactively, run
 uv run --frozen python packaging/build.py
 ```
 
-The build checks the version in `pyproject.toml` against `borrowspace.__version__`.
-Use an `X.Y.Z` release version in both places. PyInstaller embeds the application
-icon and Windows file version, then collects the Qt libraries, assets and notices
-in one folder. The script extracts its ZIP to a second location and runs
-`BorrowSpace.exe --smoke-test` offscreen with a minimal search path and a
-60-second timeout. Only a successful run replaces the output files.
+The [build script](../packaging/build.py) checks that `pyproject.toml` and
+`borrowspace.__version__` agree. It packages the app, icon, Qt libraries
+and notices, then extracts the ZIP and runs the bundled executable's smoke
+test with a minimal search path. A successful build writes two files.
 
-For version 0.1.1 the outputs are `dist/BorrowSpace-0.1.1-windows-x64.zip` and
-`dist/SHA256SUMS.txt`. The checksum file covers the ZIP from the most recent
-successful build. Verify the pair together in PowerShell.
+- `dist/BorrowSpace-0.1.2-windows-x64.zip`
+- `dist/SHA256SUMS.txt`
+
+## Verify the ZIP
+
+Run this from the repository root. For a downloaded ZIP, put the matching
+`SHA256SUMS.txt` in the same folder and set `$folder` to that folder instead.
 
 ```powershell
-$expected, $name = (Get-Content -Raw dist/SHA256SUMS.txt).Trim() -split '  ', 2
-$actual = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path dist $name)).Hash
+$folder = ".\dist"
+$record = Get-Content -LiteralPath (Join-Path $folder "SHA256SUMS.txt") -Raw -ErrorAction Stop
+$expected, $name = $record.Trim() -split '  ', 2
+$zip = Join-Path $folder $name
+$actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop).Hash
 if ($actual -ne $expected) { throw "The ZIP checksum does not match." }
+"Verified $name"
 ```
 
-Extract the whole ZIP before opening `BorrowSpace\BorrowSpace.exe`. Keep the
-`_internal` directory beside the executable. The target computer does not need
-Python, uv or a separate Qt installation.
+Extract the entire ZIP and open `BorrowSpace\BorrowSpace.exe`. Keep `_internal`
+beside the executable. The app is unsigned and runs without a separate Python
+or Qt installation.
 
-## Before distributing a build
+## Recreate the walkthrough
 
-1. Download the `BorrowSpace-windows-x64` artifact from a successful
-   [CI run](../.github/workflows/ci.yml). Unpack the Actions wrapper to get the
-   original ZIP and checksum. CI retains the artifact for 14 days and never
-   creates a release. The executable is unsigned.
-2. Verify the checksum and open the extracted program on a clean Windows x64
-   system. Check the icon, layout, file picker and drive list. Move and restore
-   disposable test files on two volumes and compare their contents. The offscreen
-   test opens the sample screen and moves a generated file out and back within
-   one temporary folder. The multi-volume test is separate.
-3. Keep the notices and licenses in the ZIP. Provide the matching application
-   source, build instructions and corresponding Qt, PySide and Shiboken sources
-   alongside the release. Review [Qt's LGPL guidance](https://www.qt.io/development/open-source-lgpl-obligations)
-   and [third-party attributions](https://doc.qt.io/qt-6/licenses-used-in-qt.html)
-   for the actual modules included. Check the versioned source links in
-   `THIRD-PARTY-NOTICES.txt` and retain a copy of those archives. Include any
-   modifications and additional asset licenses when applicable.
+On Windows, install FFmpeg with the `libx264` encoder and put `ffmpeg` on
+your path. From the repository root, render the sample with Windows fonts.
 
-The package keeps the Qt, PySide and Shiboken files replaceable under
-`_internal`. To rebuild with modified bindings, install compatible wheels in
-the project environment after syncing, then run
-`.\.venv\Scripts\python.exe packaging/build.py` directly so uv will leave
-the replacements in place. Update the accompanying source and notices to match.
+```powershell
+$env:QT_QPA_PLATFORM = "windows"
+uv run --frozen python tools/record_demo.py
+```
+
+The [recorder](../tools/record_demo.py) renders the Qt window with simulated
+drives and a temporary journal. It captures only the app's own widgets.
+It replaces the README header and GIF under [docs/images](images) and the
+[silent website video](../site/public/demo.mp4). Watch the complete loop
+and check the final restore before committing updated media.
+
+## Release checks
+
+- The Windows CI job uploads `BorrowSpace-windows-x64` for 14 days. Extract
+  that artifact to find the original ZIP and checksum. Publishing a release
+  is a separate step.
+- On a clean Windows x64 computer, check the icon, layout, folder picker and
+  drive list. Move and restore disposable files across two volumes, then
+  compare their contents.
+- Keep the notices and licenses in the ZIP. Provide matching application
+  sources, build instructions and Qt, PySide and Shiboken sources alongside
+  the release. Check the links in `THIRD-PARTY-NOTICES.txt`, keep copies of
+  those archives and review [Qt's LGPL guidance](https://www.qt.io/development/open-source-lgpl-obligations)
+  and [third-party credits](https://doc.qt.io/qt-6/licenses-used-in-qt.html).
+
+Qt and its bindings are replaceable under `_internal`. To build with modified
+bindings, install compatible wheels into `.venv` after syncing and run
+`.\.venv\Scripts\python.exe packaging/build.py` directly. Include the matching
+changes and notices when distributing that build.
