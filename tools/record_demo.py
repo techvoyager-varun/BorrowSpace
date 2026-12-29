@@ -1,12 +1,14 @@
 """Render the built-in simulation using real Qt widgets, fictional drives and FFmpeg.
 
 Run on Windows with the usual Qt platform plugin. The window is never shown.
-No desktop pixels, microphone, user profile, disk inventory or real files are captured.
+The wireless example uses loopback and generated files in a temporary folder.
+No desktop pixels, microphone, user profile, network settings or personal files are captured.
 """
 
 import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,10 +16,12 @@ from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QApplication, QPushButton
 
-from borrowspace import storage
+from borrowspace import APP_NAME, storage
 from borrowspace.journal import Journal, Move, Session
 from borrowspace.views import GB, MoveTable
 from borrowspace.window import Window
+from borrowspace.wireless.dialog import Wireless
+from borrowspace.wireless.peer import Host, Peer
 
 ROOT = Path(__file__).resolve().parents[1]
 MOVIE = ROOT / "site/public/demo.mp4"
@@ -48,7 +52,7 @@ def render_header():
     title.setLetterSpacing(QFont.AbsoluteSpacing, -5)
     painter.setFont(title)
     painter.setPen(QColor(INK))
-    painter.drawText(QPointF(258, 205), "BorrowSpace")
+    painter.drawText(QPointF(258, 205), APP_NAME)
     painter.setFont(font(46, QFont.DemiBold))
     painter.drawText(QPointF(96, 314), "Make room for an update. Get your files back.")
     painter.drawImage(QRectF(1360, -8, 534, 463), QImage(str(ASSETS / "stack.png")))
@@ -97,6 +101,35 @@ def render_working_copy():
         QApplication.processEvents()
         if not window.grab().save(str(PREVIEW.with_name("working-copy.png"))):
             raise OSError("Failed to save working copy illustration.")
+        window.close()
+
+
+def still(window, filename):
+    window.ensurePolished()
+    QApplication.processEvents()
+    if not window.grab().save(str(PREVIEW.with_name(filename))):
+        raise OSError(f"Failed to render {filename}")
+
+
+def render_examples(drives):
+    system = storage.Volume(Path("C:/"), "C", "Laptop", 6 * GB, 128 * GB, "NTFS")
+    volumes = {v.key: v for v in [system, *drives]}
+    with (
+        tempfile.TemporaryDirectory() as scratch,
+        patch.object(storage, "volume", side_effect=lambda path: volumes[path.drive[0]]),
+        patch.object(storage, "validate_path"),
+    ):
+        window = Window(Journal(Path(scratch) / "example.sqlite"), animate=False)
+        window.resize(1040, 740)
+        window.folder = Path("C:/Media/Film projects")
+        window.source_key = system.key
+        window.space = 24
+        window.selected = {v.key: v.root for v in drives}
+        with patch.object(Path, "is_dir", return_value=True):
+            window.home()
+        still(window, "make-space.png")
+        window.start_demo()
+        still(window, "sample-move.png")
         window.close()
 
 
@@ -161,9 +194,9 @@ class Film:
         p.setFont(font(32, QFont.Bold))
         p.drawText(QPointF(151, 66), self.title)
         p.setPen(Qt.NoPen)
-        for i in range(4):
+        for i in range(7):
             p.setBrush(QColor(ORANGE if i < self.step else "#c6c8bf"))
-            p.drawRoundedRect(QRectF(1141 + i * 63, 51, 55, 8), 4, 4)
+            p.drawRoundedRect(QRectF(1113 + i * 40, 51, 32, 8), 4, 4)
         frame = QPainterPath()
         frame.addRoundedRect(APP, 20, 20)
         p.setClipPath(frame)
@@ -198,6 +231,9 @@ class Film:
 
     def press(self, label, seconds=0.85):
         widget = next(b for b in self.window.current.findChildren(QPushButton) if b.text() == label)
+        self.click(widget, seconds)
+
+    def click(self, widget, seconds):
         self.move(self.point(widget), seconds)
         self.hold(0.24)
         widget.setDown(True)
@@ -241,6 +277,68 @@ class Film:
         self.press("Simulate restore", 1.05)
         self.simulate()
         self.hold(1.8)
+        wireless = next(b for b in self.window.findChildren(QPushButton) if b.text() == "Wireless")
+        self.move(self.point(wireless), 0.75)
+        for i in range(7):
+            self.draw((i + 1) / 7)
+        with (
+            tempfile.TemporaryDirectory() as scratch,
+            patch(
+                "borrowspace.wireless.dialog.interfaces", return_value={"192.168.1.5": "Home Wi-Fi"}
+            ),
+        ):
+            self.wireless(Path(scratch).resolve())
+
+    def wireless(self, folder):
+        # Never display a real invitation, local path, adapter or device capacity.
+        dialog = Wireless(self.window)
+        self.window = dialog
+        still(dialog, "wireless.png")
+        self.scene(5, "Pair two computers on your private Wi-Fi")
+        self.move(self.point(dialog.share), 0.8)
+        self.hold(0.6)
+        self.move(self.point(dialog.code), 0.85)
+        self.hold(0.65)
+        host = Host(folder, "127.0.0.1", loopback=True, limit=10 * GB).start()
+        try:
+            peer = Peer.connect(host.invite, loopback=True)
+            dialog.connected(peer)
+            notes = (
+                b"Coastal walk  /  Saturday\n\n"
+                b"08:30    Meet at the station\n"
+                b"09:00    Take the bus to Harbor Road\n"
+                b"10:15    Walk to the lighthouse\n"
+                b"12:30    Picnic at the cove\n\n"
+                b"Pack water, a jacket and the trail map."
+            )
+            for name in ("Trail map.pdf", "Lighthouse.jpg", "Route.gpx", "Trip notes.txt"):
+                file = folder / name
+                file.write_bytes(notes if name.endswith(".txt") else bytes(2**20))
+                dialog.library.store(peer, file)
+            dialog.refresh("Back up your keys before freeing space on this computer.")
+            row = next(i for i, item in enumerate(dialog.items) if item.name == "Trip notes.txt")
+            dialog.table.selectRow(row)
+            dialog.detail.setText("Coastal walk / Trip notes.txt")
+            dialog.summary.setText("4 files  ·  10 GB available")
+            self.scene(6, "Select a stored file on the connected computer")
+            cell = dialog.table.visualItemRect(dialog.table.item(row, 0))
+            self.move(self.point(dialog.table.viewport(), cell.center()), 0.8)
+            self.hold(0.8)
+            self.click(dialog.open_button, 0.9)
+            deadline = time.monotonic() + 10
+            while dialog.job is not None and time.monotonic() < deadline:
+                QApplication.processEvents()
+                time.sleep(0.005)
+            if dialog.job is not None or dialog.body.toPlainText() != notes.decode():
+                raise RuntimeError("Wireless demo could not verify the stored notes.")
+            still(dialog, "wireless-read.png")
+            self.scene(7, "Read it without restoring the file")
+            self.move(self.point(dialog.body, QPoint(390, 188)), 0.9)
+            self.hold(2.2)
+            dialog.close_file()
+        finally:
+            dialog.reject()
+            host.close()
 
 
 def main():
@@ -260,6 +358,8 @@ def main():
         tempfile.TemporaryDirectory() as scratch,
         patch.object(storage, "list_volumes", return_value=drives),
     ):
+        if os.name == "nt":
+            render_examples(drives)
         w = Window(Journal(Path(scratch) / "demo.sqlite"))
         w.resize(1064, 742)
         w.ensurePolished()
