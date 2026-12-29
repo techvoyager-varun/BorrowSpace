@@ -24,7 +24,7 @@ def test_drop_requires_one_local_path_before_filesystem_access(tmp_path):
         assert dropped_path(inputs) is None
 
 
-def test_no_network_libraries_in_desktop_source():
+def test_no_network_libraries_in_offline_core():
     banned = {
         "socket",
         "urllib",
@@ -42,7 +42,11 @@ def test_no_network_libraries_in_desktop_source():
     }
     source = Path(__file__).parents[1] / "src" / "borrowspace"
     for file in source.rglob("*.py"):
+        if file.parent == source / "wireless":
+            continue
         for node in ast.walk(ast.parse(file.read_text(encoding="utf8"))):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("wireless"):
+                assert file.name in {"window.py", "__main__.py"}
             if isinstance(node, ast.Import):
                 names = [m.name for m in node.names]
             elif isinstance(node, ast.ImportFrom):
@@ -66,6 +70,8 @@ def observe(event, args):
 sys.addaudithook(observe)
 from borrowspace.__main__ import main
 assert main() == 0
+assert 'borrowspace.wireless.peer' not in sys.modules
+assert 'borrowspace.wireless.access' not in sys.modules
 assert events == [], events
 """
     root = Path(__file__).parents[1]

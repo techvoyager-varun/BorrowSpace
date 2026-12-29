@@ -584,7 +584,7 @@ def scan(folder: Path, cancel: Callable[[], bool] | None = None) -> ScanResult:
         raise ValueError("Select a folder inside a drive, not the entire drive.")
     if not folder.is_dir():
         raise NotADirectoryError(str(folder))
-    if any(p.casefold().startswith(("borrowspace-", ".borrowspace")) for p in folder.parts):
+    if in_storage(folder):
         raise ValueError("Choose a folder outside BorrowSpace storage.")
     root_info = _entry_info(folder)
     if folder.name.startswith(".") or getattr(root_info, "st_file_attributes", 0) & (
@@ -629,16 +629,25 @@ def scan(folder: Path, cancel: Callable[[], bool] | None = None) -> ScanResult:
                     ):
                         result.skipped += 1
                     elif stat.S_ISDIR(info.st_mode):
-                        if item.name.casefold().startswith("borrowspace-") or path.is_mount():
+                        if _storage_name(item.name) or path.is_mount():
                             result.skipped += 1
                         else:
                             pending.append(path)
                     else:
                         _check_file(path, info)
-                        if info.st_size:
+                        if info.st_size and path.suffix.casefold() not in {".bsw", ".bskeys"}:
                             result.files.append(path)
                         else:
                             result.skipped += 1
                 except (OSError, ValueError):
                     result.skipped += 1
     return result
+
+
+def _storage_name(name):
+    folded = name.casefold()
+    return folded == "borrowspace wireless" or folded.startswith(("borrowspace-", ".borrowspace"))
+
+
+def in_storage(path):
+    return any(_storage_name(part) for part in path.parts)
