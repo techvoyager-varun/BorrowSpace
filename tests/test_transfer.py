@@ -29,6 +29,53 @@ def test_roundtrip(pair):
     assert a.stat().st_mtime_ns == timestamp
 
 
+def test_restore_uses_recorded_mtime_when_spare_loses_precision(pair):
+    a, b = pair
+    timestamp = a.stat().st_mtime_ns
+    digest = move(a, b)
+    # Simulate a spare filesystem that stores modification times in two-second steps.
+    rounded = timestamp - timestamp % 2_000_000_000
+    if rounded == timestamp:
+        rounded -= 2_000_000_000
+    os.utime(b, ns=(b.stat().st_atime_ns, rounded))
+    assert b.stat().st_mtime_ns != timestamp
+
+    move(b, a, digest, restore_mtime=timestamp)
+    assert a.stat().st_mtime_ns == timestamp
+    assert not b.exists()
+
+
+def test_restore_leaves_existing_identical_file_metadata_alone(pair):
+    a, b = pair
+    timestamp = a.stat().st_mtime_ns
+    digest = move(a, b)
+    a.write_bytes(b.read_bytes())
+    os.utime(a, ns=(timestamp, timestamp - 10_000_000_000))
+    existing = a.stat().st_mtime_ns
+
+    move(b, a, digest, restore_mtime=timestamp)
+    assert a.stat().st_mtime_ns == existing
+
+
+def test_unsupported_staging_file_is_discarded_before_checkpoint(pair, monkeypatch):
+    a, b = pair
+    original = a.read_bytes()
+    recorded = []
+    validate = transfer.validate_file
+
+    def reject_staged_copy(path):
+        if path.suffix == ".partial":
+            raise ValueError("Inherited compression")
+        return validate(path)
+
+    monkeypatch.setattr(transfer, "validate_file", reject_staged_copy)
+    with pytest.raises(ValueError, match="Inherited compression"):
+        move(a, b, checkpoint=recorded.append)
+    assert not recorded
+    assert a.read_bytes() == original
+    assert list(a.parent.iterdir()) == [a]
+
+
 def test_cancel_during_copy(pair):
     a, b = pair
 

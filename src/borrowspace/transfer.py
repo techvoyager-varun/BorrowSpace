@@ -135,7 +135,7 @@ def inspect_copy(path, expected, tick=lambda n: None):
         return digest
 
 
-def _stage(reader, info, target, expected, checkpoint, tick):
+def _stage(reader, info, target, expected, checkpoint, tick, restore_mtime):
     validate_path(target)
     tmp = target.with_name(f".bs-{uuid4().hex}.partial")
     created = None
@@ -149,8 +149,11 @@ def _stage(reader, info, target, expected, checkpoint, tick):
                 raise Conflict("The stored file has changed. The original path was left untouched.")
             out.flush()
             os.fsync(out.fileno())
-        validate_path(tmp)
-        os.utime(tmp, ns=(info.st_atime_ns, info.st_mtime_ns), follow_symlinks=os.name == "nt")
+        # A new file can inherit unsupported attributes such as NTFS compression.
+        # Reject it while it is still disposable and before recording its digest.
+        validate_file(tmp)
+        mtime = info.st_mtime_ns if restore_mtime is None else restore_mtime
+        os.utime(tmp, ns=(info.st_atime_ns, mtime), follow_symlinks=os.name == "nt")
         checkpoint(digest)
         publish(tmp, target)
         return digest
@@ -172,6 +175,7 @@ def relocate(
     checkpoint,
     tick,
     original=None,
+    restore_mtime: int | None = None,
     check_volumes=lambda: None,
 ):
     """Verified copy then release, or reconcile a copy already published by this job."""
@@ -187,7 +191,7 @@ def relocate(
                 raise Conflict(f"The contents of {source.name} have changed.")
             digest = expected
         else:
-            digest = _stage(src, info, target, expected, checkpoint, tick)
+            digest = _stage(src, info, target, expected, checkpoint, tick, restore_mtime)
         with _read(target) as (dest, final):
             if final.st_size != size or _stream(dest, lambda n: tick("Verifying", n)) != digest:
                 raise Conflict(f"Different contents at {target}. No file was overwritten.")
