@@ -79,6 +79,15 @@ def test_parked_and_staging_files_are_valid_but_never_rediscovered(tmp_path):
         storage.scan(parked.parent)
 
 
+def test_empty_files_do_not_consume_the_scan_limit(tmp_path, monkeypatch):
+    (tmp_path / "empty.dat").touch()
+    useful = sample(tmp_path / "movie.mp4")
+    monkeypatch.setattr(storage, "MAX_FILES", 2)
+    result = storage.scan(tmp_path)
+    assert result.files == [useful]
+    assert result.skipped == 1 and not result.truncated
+
+
 def test_scan_is_bounded_and_cancellable(tmp_path, monkeypatch):
     for i in range(5):
         sample(tmp_path / f"{i}.txt")
@@ -170,10 +179,29 @@ def test_explicit_hidden_folder_not_scanned(tmp_path):
 @pytest.mark.skipif(os.name != "nt", reason="Windows only")
 def test_nonstandard_cloud_folder(tmp_path, monkeypatch):
     synced = sample(tmp_path / "CustomSyncFolder" / "item.dat")
-    monkeypatch.setenv("OneDrive", str(synced.parent))
+    sibling = sample(tmp_path / "CustomSyncFolder-old" / "item.dat")
+    storage.validate_file(synced)
+    monkeypatch.setenv("OneDrive", str(synced.parent).upper())
     with pytest.raises(ValueError):
         storage.validate_file(synced)
-    assert storage.scan(tmp_path).files == []
+    assert storage.scan(tmp_path).files == [sibling]
+    monkeypatch.setenv("OneDrive", str(sibling.parent))
+    assert storage.scan(tmp_path).files == [synced]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows only")
+def test_drive_root_identity_is_queried_on_every_use(tmp_path, monkeypatch):
+    root = Path(tmp_path.anchor)
+    ids = iter(["first", "second"])
+
+    def read_id(name, buf, size):
+        assert name == str(root)
+        buf.value = next(ids)
+        return True
+
+    monkeypatch.setattr(storage._kernel, "GetVolumeNameForVolumeMountPointW", read_id)
+    assert storage.volume_key(root) == "first"
+    assert storage.volume_key(root) == "second"
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows only")

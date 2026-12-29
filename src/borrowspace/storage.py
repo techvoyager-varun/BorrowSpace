@@ -9,6 +9,7 @@ import stat
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -130,14 +131,18 @@ def _local_drive(root: str) -> None:
 
 def _windows_identity(path: Path) -> tuple[str, str]:
     _local_drive(path.anchor)
-    mount = ctypes.create_unicode_buffer(32768)
-    if not _kernel.GetVolumePathNameW(str(path), mount, len(mount)):
-        raise ctypes.WinError(ctypes.get_last_error())
-    _local_drive(mount.value)
+    name = path.anchor
+    if str(path) != name:
+        mount = ctypes.create_unicode_buffer(32768)
+        if not _kernel.GetVolumePathNameW(str(path), mount, len(mount)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if mount.value != name:
+            _local_drive(mount.value)
+        name = mount.value
     guid = ctypes.create_unicode_buffer(64)
-    if not _kernel.GetVolumeNameForVolumeMountPointW(mount.value, guid, len(guid)):
+    if not _kernel.GetVolumeNameForVolumeMountPointW(name, guid, len(guid)):
         raise ctypes.WinError(ctypes.get_last_error())
-    return mount.value, guid.value
+    return name, guid.value
 
 
 def volume_key(path: Path) -> str:
@@ -272,30 +277,43 @@ def _unsafe_name(name: str) -> bool:
     )
 
 
+_ROOT_KEYS = (
+    "OneDrive",
+    "OneDriveCommercial",
+    "OneDriveConsumer",
+    "SystemRoot",
+    "ProgramData",
+    "ProgramFiles",
+    "ProgramFiles(x86)",
+    "APPDATA",
+    "LOCALAPPDATA",
+)
+
+
+@lru_cache(maxsize=1)
+def _environment_roots(values):
+    """Only normalize environment configuration. Never cache selected paths or disk state."""
+    return [
+        (key, tuple(part.lower() for part in Path(value).parts))
+        for key, value in zip(_ROOT_KEYS, values, strict=True)
+        if value
+    ]
+
+
 def _check_roots(path: Path) -> None:
     if _WINDOWS:
         temp = os.getenv("TEMP") or os.getenv("TMP")
-        for key in (
-            "OneDrive",
-            "OneDriveCommercial",
-            "OneDriveConsumer",
-            "SystemRoot",
-            "ProgramData",
-            "ProgramFiles",
-            "ProgramFiles(x86)",
-            "APPDATA",
-            "LOCALAPPDATA",
-        ):
-            value = os.getenv(key)
-            if value and path.is_relative_to(Path(value)):
-                if key == "LOCALAPPDATA" and path.is_relative_to(Path(value) / "Temp"):
+        parts = tuple(part.lower() for part in path.parts)
+        for key, root in _environment_roots(tuple(map(os.getenv, _ROOT_KEYS))):
+            if parts[: len(root)] == root:
+                if key == "LOCALAPPDATA" and parts[len(root) : len(root) + 1] == ("temp",):
                     # TEMP can use an 8.3 alias while the selected path uses long names.
-                    temp = str(Path(value) / "Temp")
+                    temp = str(Path(*path.parts[: len(root) + 1]))
                     continue
                 raise ValueError(f"System or synced folder: {path}")
         # Keep ordinary temp directories usable, including sandboxed Windows temp paths.
-        for i, part in enumerate(path.parts):
-            if part.casefold() != "appdata":
+        for i, part in enumerate(parts):
+            if part != "appdata":
                 continue
             appdata = Path(*path.parts[: i + 1])
             if not temp or not Path(temp).is_relative_to(appdata) or not path.is_relative_to(temp):
@@ -321,7 +339,7 @@ def _check_roots(path: Path) -> None:
         raise ValueError(f"System folder: {path}")
 
 
-def _windows_attributes(path: Path) -> int:
+def _windows_attributes(path: Path | str) -> int:
     # lstat can follow non-name-surrogate reparse tags on Windows.
     attrs = _kernel.GetFileAttributesW(str(path))
     if attrs == 0xFFFFFFFF:
@@ -346,24 +364,24 @@ def validate_path(path: Path) -> None:
     _check_roots(path)
     if _WINDOWS:
         _local_drive(path.anchor)
-    current = Path(path.anchor)
+    current = path.anchor
     missing = False
-    for name in path.parts[1:]:
-        current /= name
+    for depth, name in enumerate(path.parts[1:], start=1):
+        current += name
         if _unsafe_name(name):
             raise ValueError(f"System, application or synced folder: {current}")
-        if missing:
-            continue
-        try:
-            if _WINDOWS:
-                is_dir = _windows_attributes(current) & stat.FILE_ATTRIBUTE_DIRECTORY
+        if not missing:
+            try:
+                if _WINDOWS:
+                    is_dir = _windows_attributes(current) & stat.FILE_ATTRIBUTE_DIRECTORY
+                else:
+                    is_dir = stat.S_ISDIR(_entry_info(Path(current)).st_mode)
+            except FileNotFoundError:
+                missing = True
             else:
-                is_dir = stat.S_ISDIR(_entry_info(current).st_mode)
-        except FileNotFoundError:
-            missing = True
-            continue
-        if current != path and not is_dir:
-            raise NotADirectoryError(str(current))
+                if depth + 1 < len(path.parts) and not is_dir:
+                    raise NotADirectoryError(current)
+        current += os.sep
 
 
 def _check_streams(path: Path) -> None:
