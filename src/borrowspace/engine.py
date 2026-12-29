@@ -304,7 +304,7 @@ def _run_group(pool, indices, transfer, db):
             arrival.set_result((i, move))
             if not release.result():
                 raise Halt("Checkpoint failed.")
-            _check(transfer.cancelled)
+            # save() must adopt the committed digest before honoring Pause.
 
         try:
             return transfer.one(i, checkpoint)
@@ -334,6 +334,7 @@ class _Transfer:
         self.progress = progress
         self.total = job.size
         self.done = 0
+        self.reported = 0
         self.last = 0.0
         self.partial = {}
         self.maps = {}
@@ -384,11 +385,14 @@ class _Transfer:
             fraction = n // 2 if stage in ("Copying", "Comparing") else (m.size + n) // 2
             self.partial[i] = max(self.partial.get(i, 0), fraction)
             if now - self.last > 0.075 or n == m.size:
+                # A late error can leave verified bytes out of the next
+                # group's success total. Keep the display monotonic only.
+                self.reported = max(self.reported, self.done + sum(self.partial.values()))
                 self.progress(
                     Progress(
                         stage,
                         Path(m.src).name,
-                        self.done + sum(self.partial.values()),
+                        self.reported,
                         self.total,
                         i + 1,
                         len(self.job.moves),

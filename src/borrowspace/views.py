@@ -130,16 +130,20 @@ class MoveModel(QAbstractTableModel):
             return amount(m.size)
         if index.column() == 2:
             return m.mount
-        return (
-            "Needs attention"
-            if m.issue
-            else {
-                "home": "Restored",
-                "untouched": "Never moved",
-                "pending": "Ready" if self.review else "Waiting",
-                "parked": "On spare drive",
-            }[m.state]
-        )
+        if m.issue:
+            return "Needs attention"
+        # A crash can occur after publishing a copy and before updating
+        # its row. The saved digest lets Resume reconcile both locations.
+        if (m.state == "pending" and m.digest) or (
+            m.state == "parked" and self.job.phase == "restoring"
+        ):
+            return "Resume to verify"
+        return {
+            "home": "Restored",
+            "untouched": "Never moved",
+            "pending": "Ready" if self.review else "Waiting",
+            "parked": "On spare drive",
+        }[m.state]
 
 
 class MoveTable(QTableView):

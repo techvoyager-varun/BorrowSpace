@@ -602,7 +602,9 @@ class Window(QMainWindow):
                 )
             )
             return
-        buttons = [text(f"{amount(job.parked)} on spare drives", "strong"), None]
+        buttons = [None]
+        if ready:
+            buttons.insert(0, text(f"{amount(job.parked)} on spare drives", "strong"))
         if job.phase == "parking":
             buttons.extend(
                 (

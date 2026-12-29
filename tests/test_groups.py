@@ -191,3 +191,41 @@ def test_group_reserves_shared_capacity_once(batch):
     assert len(result.errors) == engine.WORKERS - 2
     assert_intact(batch)
     finish(batch)
+
+
+def test_pause_during_checkpoint_keeps_committed_digests(batch, monkeypatch):
+    stop = Event()
+    record = batch.db.record_many
+
+    def pause(sid, changes):
+        record(sid, changes)
+        stop.set()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(batch.db, "record_many", pause)
+        result = batch.app.run(cancel=stop.is_set)
+    assert all(m.digest and m.state == "pending" for m in result.moves)
+    assert all(Path(m.src).exists() and not Path(m.dst).exists() for m in result.moves)
+    assert batch.app.run().phase == "parked"
+    finish(batch)
+
+
+def test_progress_does_not_go_back_after_a_late_error(batch, monkeypatch):
+    events = []
+    retire = transfer._retire
+    failed = batch.job.moves[0]
+
+    def reject_one(path, stream):
+        if str(path) == failed.src:
+            raise PermissionError("Busy file")
+        retire(path, stream)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(engine, "WORKERS", 2)
+        patch.setattr(transfer, "_retire", reject_one)
+        result = batch.app.run(progress=events.append)
+    assert len(result.errors) == 1 and result.parked == result.size - failed.size
+    assert Path(failed.src).exists() and Path(failed.dst).exists()
+    assert [e.completed for e in events] == sorted(e.completed for e in events)
+    assert batch.app.run().phase == "parked"
+    finish(batch)

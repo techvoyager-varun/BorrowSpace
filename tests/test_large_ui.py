@@ -9,7 +9,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLineEdit, QPushButton
+from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton
 
 from borrowspace import storage
 from borrowspace.engine import Progress
@@ -31,6 +31,15 @@ def window(qtbot, monkeypatch, tmp_path):
 
 def progress(n):
     return Progress("Verifying", f"{n}.bin", n, COUNT, n, COUNT)
+
+
+@pytest.mark.parametrize("phase,state", [("parking", "pending"), ("restoring", "parked")])
+def test_incomplete_checkpoints_do_not_claim_a_location(window, phase, state):
+    move = Move("Folder/A", "Disk/A", "spare", "Disk", 1234, 0, "1", "abc", state)
+    window.session(Session("test", 0, "Folder", "source", "Laptop", 0, (move,), phase))
+    table = window.current.findChild(MoveTable)
+    assert table.model().index(0, 3).data() == "Resume to verify"
+    assert not any("on spare drives" in w.text() for w in window.current.findChildren(QLabel))
 
 
 def test_worker_keeps_only_latest_event_when_ui_is_busy(qapp):
