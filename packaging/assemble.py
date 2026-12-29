@@ -1,4 +1,4 @@
-"""Verify the three artifacts from gh run download and assemble a local release."""
+"""Verify three CI artifacts and assemble the four BorrowSpace downloads."""
 
 import argparse
 import hashlib
@@ -9,9 +9,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = {
-    "linux-x64": "tar.gz",
-    "macos-universal2": "zip",
-    "windows-x64": "zip",
+    "linux-x64": (".tar.gz",),
+    "macos-universal2": (".zip",),
+    "windows-x64": ("-setup.exe", ".zip"),
 }
 SUMS = "SHA256SUMS.txt"
 
@@ -31,50 +31,57 @@ def sha256(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def manifest(files: dict[Path, str]) -> str:
+    ordered = sorted(files, key=lambda path: path.name)
+    return "".join(f"{files[path]}  {path.name}\n" for path in ordered)
+
+
 def verify(source: Path) -> dict[Path, str]:
     with (ROOT / "pyproject.toml").open("rb") as project:
         version = tomllib.load(project)["project"]["version"]
     check_directory(source, {f"BorrowSpace-{target}" for target in TARGETS})
-    archives = {}
-    for target, suffix in sorted(TARGETS.items()):
+    downloads = {}
+    for target, suffixes in TARGETS.items():
         folder = source / f"BorrowSpace-{target}"
-        name = f"BorrowSpace-{version}-{target}.{suffix}"
-        check_directory(folder, {name, SUMS})
-        archive, sums = folder / name, folder / SUMS
-        for file in (archive, sums):
+        files = [folder / f"BorrowSpace-{version}-{target}{suffix}" for suffix in suffixes]
+        sums = folder / SUMS
+        check_directory(folder, {file.name for file in files} | {SUMS})
+        for file in [*files, sums]:
             if file.is_symlink() or not file.is_file() or not file.stat().st_size:
                 raise ValueError(f"Expected a nonempty regular file at {file}")
-        digest = sha256(archive)
-        if sums.read_text(encoding="ascii") != f"{digest}  {name}\n":
-            raise ValueError(f"{folder.name}/{SUMS} must contain exactly the checksum for {name}")
-        if digest in archives.values():
-            raise ValueError(f"Duplicate archive contents for {name}")
-        archives[archive] = digest
-    return archives
+        checksums = {file: sha256(file) for file in files}
+        if sums.read_text(encoding="ascii") != manifest(checksums):
+            raise ValueError(
+                f"{folder.name}/{SUMS} must list the exact checksums in filename order"
+            )
+        for file, digest in checksums.items():
+            if digest in downloads.values():
+                raise ValueError(f"Duplicate download contents for {file.name}")
+            downloads[file] = digest
+    return downloads
 
 
-def assemble(source: Path, output: Path) -> None:
+def assemble(source: Path, output: Path) -> int:
     if output.resolve().is_relative_to(source.resolve()):
         raise ValueError("Choose an output directory outside the downloaded artifacts.")
-    archives = verify(source)
+    downloads = verify(source)
     # Create exclusively and clean up only files we created if a copy fails.
     with ExitStack() as cleanup:
         output.mkdir()
         cleanup.callback(output.rmdir)
-        records = []
-        for archive, digest in archives.items():
-            copy = output / archive.name
-            with archive.open("rb") as src, copy.open("xb") as dst:
+        for file, digest in downloads.items():
+            copy = output / file.name
+            with file.open("rb") as src, copy.open("xb") as dst:
                 cleanup.callback(copy.unlink, missing_ok=True)
                 shutil.copyfileobj(src, dst)
             if sha256(copy) != digest:
-                raise ValueError(f"Copy verification failed for {archive.name}")
-            records.append(f"{digest}  {archive.name}\n")
+                raise ValueError(f"Copy verification failed for {file.name}")
         sums = output / SUMS
         with sums.open("x", encoding="ascii", newline="\n") as stream:
             cleanup.callback(sums.unlink, missing_ok=True)
-            stream.writelines(records)
+            stream.write(manifest(downloads))
         cleanup.pop_all()
+    return len(downloads)
 
 
 def main(argv=None) -> None:
@@ -83,10 +90,10 @@ def main(argv=None) -> None:
     parser.add_argument("--output", type=Path, required=True, help="new release directory")
     args = parser.parse_args(argv)
     try:
-        assemble(args.input, args.output)
+        count = assemble(args.input, args.output)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    print(f"Verified {len(TARGETS)} archives and wrote {args.output / SUMS}")
+    print(f"Verified {count} downloads and wrote {args.output / SUMS}")
 
 
 if __name__ == "__main__":

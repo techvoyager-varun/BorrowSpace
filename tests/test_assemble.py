@@ -8,7 +8,11 @@ import pytest
 
 from borrowspace import __version__
 
-TARGETS = ["windows-x64.zip", "macos-universal2.zip", "linux-x64.tar.gz"]
+TARGETS = {
+    "windows-x64": ["windows-x64-setup.exe", "windows-x64.zip"],
+    "macos-universal2": ["macos-universal2.zip"],
+    "linux-x64": ["linux-x64.tar.gz"],
+}
 
 
 @pytest.fixture(scope="module")
@@ -20,20 +24,23 @@ def script():
     return module
 
 
-def record(archive):
-    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    return f"{digest}  {archive.name}\n".encode("ascii")
+def record(file):
+    digest = hashlib.sha256(file.read_bytes()).hexdigest()
+    return f"{digest}  {file.name}\n".encode("ascii")
 
 
 @pytest.fixture
 def downloads(tmp_path_factory):
     source = tmp_path_factory.mktemp("ci run")
-    for target in TARGETS:
-        directory = source / f"BorrowSpace-{target.split('.')[0]}"
-        directory.mkdir(parents=True)
-        archive = directory / f"BorrowSpace-{__version__}-{target}"
-        archive.write_bytes(target.encode("ascii"))
-        (directory / "SHA256SUMS.txt").write_bytes(record(archive))
+    for target, names in TARGETS.items():
+        directory = source / f"BorrowSpace-{target}"
+        directory.mkdir()
+        records = []
+        for name in names:
+            file = directory / f"BorrowSpace-{__version__}-{name}"
+            file.write_bytes(name.encode("ascii"))
+            records.append(record(file))
+        (directory / "SHA256SUMS.txt").write_bytes(b"".join(records))
     return source
 
 
@@ -41,13 +48,14 @@ def snapshot(folder):
     return {f.relative_to(folder): f.read_bytes() for f in folder.rglob("*") if f.is_file()}
 
 
-def test_command_assembles_verified_copies_and_sorted_manifest(script, downloads, tmp_path):
+def test_command_assembles_verified_copies_and_sorted_manifest(script, downloads, tmp_path, capsys):
     output = tmp_path / "release files"
     before = snapshot(downloads)
     script.main([str(downloads), "--output", str(output)])
-    archives = sorted(downloads.glob("*/BorrowSpace-*"))
-    expected = {Path(archive.name): archive.read_bytes() for archive in archives}
-    expected[Path("SHA256SUMS.txt")] = b"".join(record(archive) for archive in archives)
+    assert "Verified 4 downloads" in capsys.readouterr().out
+    files = sorted(downloads.glob("*/BorrowSpace-*"), key=lambda file: file.name)
+    expected = {Path(file.name): file.read_bytes() for file in files}
+    expected[Path("SHA256SUMS.txt")] = b"".join(record(file) for file in files)
     assert snapshot(output) == expected
     assert snapshot(downloads) == before
 
@@ -72,6 +80,7 @@ def test_invalid_downloads_leave_no_output(script, downloads, tmp_path, defect):
     output = tmp_path / "release"
     folder = downloads / "BorrowSpace-windows-x64"
     archive = next(folder.glob("*.zip"))
+    setup = next(folder.glob("*.exe"))
     sums = folder / "SHA256SUMS.txt"
     if defect == "missing-platform":
         folder.rename(tmp_path / "missing")
@@ -83,22 +92,71 @@ def test_invalid_downloads_leave_no_output(script, downloads, tmp_path, defect):
         (folder / "other.zip").write_bytes(b"extra")
     elif defect == "wrong-version":
         old = archive.rename(folder / "BorrowSpace-0.0.0-windows-x64.zip")
-        sums.write_bytes(record(old))
+        sums.write_bytes(record(old) + record(setup))
     elif defect == "tampered":
         archive.write_bytes(b"unexpected")
     elif defect == "empty":
         archive.write_bytes(b"")
-        sums.write_bytes(record(archive))
+        sums.write_bytes(record(setup) + record(archive))
     elif defect == "duplicate-archive":
         mac = next(downloads.glob("BorrowSpace-macos-universal2/*.zip"))
         archive.write_bytes(mac.read_bytes())
-        sums.write_bytes(record(archive))
+        sums.write_bytes(record(setup) + record(archive))
     elif defect == "missing-checksum":
         sums.unlink()
     elif defect == "duplicate-record":
-        sums.write_bytes(record(archive) * 2)
+        sums.write_bytes(record(setup) + record(archive) * 2)
     elif defect == "wrong-filename":
-        sums.write_bytes(record(archive).replace(b"windows", b"macos"))
+        sums.write_bytes(record(setup) + record(archive).replace(b"windows", b"macos"))
+    before = snapshot(downloads)
+    with pytest.raises(ValueError):
+        script.assemble(downloads, output)
+    assert not output.exists()
+    assert snapshot(downloads) == before
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [
+        "zip-only",
+        "unnamed-installer",
+        "tampered-installer",
+        "empty-installer",
+        "duplicate-content",
+        "bad-setup-hash",
+        "missing-setup-record",
+        "missing-zip-record",
+        "reversed-order",
+    ],
+)
+def test_setup_and_portable_zip_must_both_be_verified(script, downloads, tmp_path, defect):
+    output = tmp_path / "release"
+    folder = downloads / "BorrowSpace-windows-x64"
+    setup = next(folder.glob("*.exe"))
+    portable = next(folder.glob("*.zip"))
+    sums = folder / "SHA256SUMS.txt"
+    if defect == "zip-only":
+        setup.unlink()
+        sums.write_bytes(record(portable))
+    elif defect == "unnamed-installer":
+        setup = setup.rename(folder / "setup.exe")
+        sums.write_bytes(record(portable) + record(setup))
+    elif defect == "tampered-installer":
+        setup.write_bytes(b"unexpected")
+    elif defect == "empty-installer":
+        setup.write_bytes(b"")
+        sums.write_bytes(record(setup) + record(portable))
+    elif defect == "duplicate-content":
+        setup.write_bytes(portable.read_bytes())
+        sums.write_bytes(record(setup) + record(portable))
+    elif defect == "bad-setup-hash":
+        sums.write_bytes(b"0" * 64 + sums.read_bytes()[64:])
+    elif defect == "missing-setup-record":
+        sums.write_bytes(record(portable))
+    elif defect == "missing-zip-record":
+        sums.write_bytes(record(setup))
+    elif defect == "reversed-order":
+        sums.write_bytes(record(portable) + record(setup))
     before = snapshot(downloads)
     with pytest.raises(ValueError):
         script.assemble(downloads, output)
@@ -130,14 +188,15 @@ def test_command_refuses_existing_and_nested_output(script, downloads, tmp_path,
     assert not (downloads / "nested").exists()
 
 
-def test_corrupt_copy_removes_only_new_output(script, downloads, tmp_path, monkeypatch):
+@pytest.mark.parametrize("suffix", ["windows-x64.zip", "windows-x64-setup.exe"])
+def test_corrupt_copy_removes_only_new_output(script, downloads, tmp_path, monkeypatch, suffix):
     output = tmp_path / "release"
     before = snapshot(downloads)
     copy = script.shutil.copyfileobj
 
     def corrupt(src, dst):
         copy(src, dst)
-        if src.name.endswith("windows-x64.zip"):
+        if src.name.endswith(suffix):
             dst.write(b"extra")
 
     monkeypatch.setattr(script.shutil, "copyfileobj", corrupt)
