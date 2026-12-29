@@ -1,0 +1,200 @@
+"""Transfer primitives. Keep a readable copy through every interruption point."""
+
+import hashlib
+import os
+import stat
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+from uuid import uuid4
+
+from .storage import validate_file, validate_path
+
+CHUNK = 2 * 1024 * 1024
+
+
+class Halt(Exception):
+    """The user requested a pause."""
+
+
+class Conflict(ValueError):
+    """Something changed or a transfer failed integrity checks."""
+
+
+def _guarded_reader(path, retire):
+    if sys.platform != "win32":
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        return os.fdopen(fd, "rb")
+
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes as w
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    create = kernel.CreateFileW
+    create.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE]
+    create.restype = w.HANDLE
+    # Withhold write and delete sharing until the verified transfer ends.
+    access = 0x80000000 | (0x10000 if retire else 0)  # GENERIC_READ | DELETE
+    handle = create(str(path), access, 1, None, 3, 0x00200000, None)
+    if handle == w.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    except Exception:
+        kernel.CloseHandle(w.HANDLE(handle))
+        raise
+    return os.fdopen(fd, "rb")
+
+
+def _identity(st):
+    return st.st_ino, st.st_size, st.st_mtime_ns
+
+
+def _unchanged(path, f, start):
+    current = path.lstat()
+    if _identity(current) != _identity(start) or _identity(os.fstat(f.fileno())) != _identity(
+        start
+    ):
+        raise Conflict(f"File changed during transfer: {path.name}")
+    if current.st_nlink != 1 or not stat.S_ISREG(current.st_mode):
+        raise Conflict(f"Unexpected link at {path.name}")
+
+
+@contextmanager
+def _read(path, retire=False):
+    info = validate_file(path)
+    with _guarded_reader(path, retire) as f:
+        _unchanged(path, f, info)
+        yield f, info
+
+
+def _retire(path, stream):
+    if sys.platform == "win32":
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes as w
+
+        # FileDispositionInfo operates on the open file, never a replacement at the old path.
+        fn = ctypes.WinDLL("kernel32", use_last_error=True).SetFileInformationByHandle
+        fn.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
+        flag = w.BOOL(True)
+        if not fn(
+            msvcrt.get_osfhandle(stream.fileno()), 4, ctypes.byref(flag), ctypes.sizeof(flag)
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+    else:
+        path.unlink()
+
+
+def _sync_dir(directory):
+    if os.name != "nt":
+        fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def publish(staging: Path, target: Path):
+    """Publish on the same volume. Never replace another file."""
+    validate_path(target)
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes as w
+
+        move = ctypes.WinDLL("kernel32", use_last_error=True).MoveFileExW
+        move.argtypes = [w.LPCWSTR, w.LPCWSTR, w.DWORD]
+        if not move(str(staging), str(target), 8):  # MOVEFILE_WRITE_THROUGH, no replacement
+            raise ctypes.WinError(ctypes.get_last_error())
+    else:
+        os.link(staging, target, follow_symlinks=False)
+        staging.unlink()
+    _sync_dir(target.parent)
+
+
+def _stream(reader, tick, writer=None):
+    h = hashlib.sha256()
+    size = 0
+    while chunk := reader.read(CHUNK):
+        if writer is not None:
+            if writer.write(chunk) != len(chunk):
+                raise OSError("Incomplete write")
+        h.update(chunk)
+        size += len(chunk)
+        tick(size)
+    return h.hexdigest()
+
+
+def inspect_copy(path, expected, tick=lambda n: None):
+    with _read(path) as (f, start):
+        digest = _stream(f, tick)
+        _unchanged(path, f, start)
+        if not expected or expected != digest:
+            raise Conflict(f"Verification failed for {path.name}. Both locations were left alone.")
+        return digest
+
+
+def _stage(reader, info, target, expected, checkpoint, tick):
+    validate_path(target)
+    tmp = target.with_name(f".bs-{uuid4().hex}.partial")
+    created = None
+    try:
+        with tmp.open("xb") as out:
+            created = os.fstat(out.fileno()).st_ino
+            if os.name != "nt":
+                os.fchmod(out.fileno(), stat.S_IMODE(info.st_mode) & 0o777)
+            digest = _stream(reader, lambda n: tick("Copying", n), out)
+            if expected and expected != digest:
+                raise Conflict("The stored file has changed. The original path was left untouched.")
+            out.flush()
+            os.fsync(out.fileno())
+        validate_path(tmp)
+        os.utime(tmp, ns=(info.st_atime_ns, info.st_mtime_ns), follow_symlinks=os.name == "nt")
+        checkpoint(digest)
+        publish(tmp, target)
+        return digest
+    finally:
+        if created is not None:
+            try:
+                if tmp.lstat().st_ino == created:
+                    tmp.unlink()
+            except OSError:
+                pass
+
+
+def relocate(
+    source: Path,
+    target: Path,
+    *,
+    size: int,
+    expected: str,
+    checkpoint,
+    tick,
+    original=None,
+    check_volumes=lambda: None,
+):
+    """Verified copy then release, or reconcile a copy already published by this job."""
+    check_volumes()
+    validate_path(target)
+    with _read(source, retire=True) as (src, info):
+        if info.st_size != size or (original and (str(info.st_ino), info.st_mtime_ns) != original):
+            raise Conflict(f"{source.name} changed after planning. Refresh the plan.")
+        if target.exists():
+            if not expected:
+                raise Conflict(f"Name already taken: {target}")
+            if _stream(src, lambda n: tick("Comparing", n)) != expected:
+                raise Conflict(f"The contents of {source.name} have changed.")
+            digest = expected
+        else:
+            digest = _stage(src, info, target, expected, checkpoint, tick)
+        with _read(target) as (dest, final):
+            if final.st_size != size or _stream(dest, lambda n: tick("Verifying", n)) != digest:
+                raise Conflict(f"Different contents at {target}. No file was overwritten.")
+            check_volumes()
+            _unchanged(source, src, info)
+            _unchanged(target, dest, final)
+            tick("Verified", size)
+            _retire(source, src)
+    _sync_dir(source.parent)
+    return digest
