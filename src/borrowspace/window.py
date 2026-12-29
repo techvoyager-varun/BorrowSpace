@@ -131,6 +131,7 @@ class Window(QMainWindow):
             self.tabs.append(b)
             bar.addWidget(b)
         bar.addStretch()
+        bar.addWidget(button("Wireless", self.wireless, "outline"))
         bar.addWidget(button("Guide", self.guide, "ghost", "help"))
         self.layout_root.addWidget(self.nav)
         if db.has_active():
@@ -867,14 +868,30 @@ class Window(QMainWindow):
             self.body.addWidget(text("No completed sessions yet.", "section"))
             self.body.addStretch()
 
+    def wireless(self):
+        from .wireless.dialog import Wireless
+
+        dialog = Wireless(self)
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
+
     def guide(self):
         self.page(-1)
         self.heading(
             "How it works",
-            f"BorrowSpace {__version__}   /   Offline desktop edition",
+            f"BorrowSpace {__version__}   /   Local drives and optional wireless storage",
             button("Back", self.home, "outline", "back"),
         )
         for title, copy in [
+            (
+                "Two computers on one private network",
+                "Open Wireless on both computers. Choose Share space on the host and enter "
+                "its private invitation on the borrower. Store files, back up your keys and "
+                "choose Free space only after making a separate backup. Use Read to open "
+                "a wireless file while connected.",
+            ),
             (
                 "1    Choose a folder",
                 "Use backed-up, replaceable personal files. Close other apps using them. Some system folders, links, cloud content and files with extra data streams are skipped.",

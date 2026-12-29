@@ -1,0 +1,826 @@
+"""Wireless storage is an explicit, modal task separate from local move sessions."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QTimer, QUrl, Slot
+from PySide6.QtGui import QDesktopServices, QFontDatabase
+from PySide6.QtNetwork import QNetworkInterface
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QComboBox,
+    QDialog,
+    QFileDialog,
+    QHeaderView,
+    QInputDialog,
+    QLineEdit,
+    QMessageBox,
+    QPlainTextEdit,
+    QProgressBar,
+    QPushButton,
+    QSpinBox,
+    QStackedWidget,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+)
+
+from ..widgets import amount, box, button, line, row, text
+from ..window import Worker, short
+from .access import _INLINE, Access
+from .library import Library, Reader
+from .peer import Host, Peer, _address
+
+
+def interfaces():
+    """Consult only the local interface table. No probes or lookup service."""
+    found = {}
+    flags = QNetworkInterface.InterfaceFlag
+    for device in QNetworkInterface.allInterfaces():
+        if not device.flags() & flags.IsUp or device.flags() & flags.IsLoopBack:
+            continue
+        for entry in device.addressEntries():
+            addr = entry.ip().toString()
+            try:
+                _address(addr, False)
+            except ValueError:
+                continue
+            found[addr] = device.humanReadableName()
+    return found
+
+
+def confirm(owner, title, body):
+    msg = QMessageBox(owner)
+    msg.setTextFormat(Qt.PlainText)
+    msg.setWindowTitle(title)
+    msg.setText(body)
+    msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+    msg.setDefaultButton(QMessageBox.No)
+    return msg.exec() == QMessageBox.Yes
+
+
+def password(owner, repeat=False):
+    value, ok = QInputDialog.getText(
+        owner, "Wireless keys", "Recovery password · at least 12 characters", QLineEdit.Password
+    )
+    if not ok:
+        return None
+    if repeat:
+        other, ok = QInputDialog.getText(
+            owner, "Wireless keys", "Repeat your recovery password", QLineEdit.Password
+        )
+        if not ok:
+            return None
+        if value != other or len(value) < 12:
+            owner.parent().warn("Enter the same password twice, with at least 12 characters.")
+            return None
+    return value
+
+
+class Wireless(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setObjectName("wireless")
+        self.setStyleSheet("""
+            QDialog#wireless { background:#f6f6f2; }
+            QComboBox, QSpinBox, QPlainTextEdit {
+                background:white; color:#22241f; border:1px solid #d6d9d2;
+                border-radius:8px; padding:7px; selection-background-color:#ab310b;
+            }
+            QComboBox QAbstractItemView { background:white; color:#22241f; }
+            QPlainTextEdit { font-family:Consolas, Menlo, monospace; }
+        """)
+        self.setWindowTitle("Wireless storage · BorrowSpace")
+        self.resize(938, 656)
+        self.setMinimumSize(756, 555)
+        self.peer = self.host = self.job = self.library = None
+        self.bridge = self.mount = self.reader = None
+        self.items = []
+        self.clock = QTimer(self)
+        self.clock.timeout.connect(self.poll)
+        self.clock.start(100)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(26, 18, 26, 18)
+        layout.setSpacing(12)
+        self.badge = text("Not connected", "pill")
+        layout.addWidget(row(text("Wireless", "title"), None, self.badge))
+        self.pages = QStackedWidget()
+        layout.addWidget(self.pages, 1)
+        self.start_page()
+        self.host_page()
+        self.library_page()
+        self.read_page()
+        layout.addWidget(line())
+        self.note = text("Use two trusted computers on the same private network.", "muted", True)
+        self.stop = button("Close", self.stop_or_close)
+        self.bar = QProgressBar()
+        self.bar.setTextVisible(False)
+        self.bar.hide()
+        layout.addWidget(self.bar)
+        layout.addWidget(row((self.note, 1), self.stop))
+        for action in self.findChildren(QPushButton):
+            action.setAutoDefault(False)
+        self.refresh_interfaces()
+
+    def start_page(self):
+        page, content = box(gap=16)
+        self.pages.addWidget(page)
+        content.addWidget(
+            text(
+                "Lend unused space on this computer or borrow space from another one. "
+                "Keep both apps open while connected.",
+                "muted",
+                True,
+            )
+        )
+        host, offer = box(role="panel", pad=21, gap=12)
+        offer.addWidget(text("This computer has space", "section"))
+        offer.addWidget(
+            text(
+                "Choose a private folder on a local drive. BorrowSpace creates an encrypted "
+                "storage folder inside it. Existing files stay private.",
+                "body",
+                True,
+            )
+        )
+        self.network = QComboBox()
+        self.network.setMinimumHeight(36)
+        self.network.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.network.setAccessibleName("Private network adapter")
+        offer.addWidget(text("Local network adapter", "strong"))
+        offer.addWidget(row((self.network, 1), button("Refresh", self.refresh_interfaces, "mini")))
+        self.limit = QSpinBox()
+        self.limit.setRange(1, 1_000_000)
+        self.limit.setSuffix(" GB")
+        self.limit.setValue(10)
+        self.limit.setAccessibleName("Storage limit in GB")
+        offer.addWidget(row(text("Storage limit", "strong"), None, self.limit))
+        offer.addWidget(
+            text(
+                "Existing wireless files count toward this limit. Only give the code to "
+                "your other computer.",
+                "muted",
+                True,
+            )
+        )
+        offer.addStretch()
+        self.share = button("Share space", self.choose_host, "dark")
+        offer.addWidget(self.share)
+        guest, take = box(role="panel", pad=21, gap=12)
+        take.addWidget(text("This computer needs space", "section"))
+        take.addWidget(
+            text(
+                "Get an invitation from the other computer. Your files are encrypted here "
+                "before they travel over the network.",
+                "body",
+                True,
+            )
+        )
+        self.code = QLineEdit()
+        self.code.setEchoMode(QLineEdit.Password)
+        self.code.setMaxLength(160)
+        self.code.setAccessibleName("Private invitation")
+        self.code.setPlaceholderText("Paste the BS1 invitation")
+        self.code.textChanged.connect(lambda value: self.join.setEnabled(bool(value.strip())))
+        take.addWidget(text("Private invitation", "strong"))
+        take.addWidget(self.code)
+        take.addWidget(
+            text(
+                "You keep the file names and keys. Make a separate backup before freeing "
+                "space on this computer.",
+                "muted",
+                True,
+            )
+        )
+        take.addStretch()
+        self.join = button("Connect", self.connect_peer, "main")
+        self.join.setEnabled(False)
+        self.code.returnPressed.connect(self.join.click)
+        take.addWidget(self.join)
+        content.addWidget(row((host, 1), (guest, 1), gap=16), 1)
+        content.addWidget(
+            text(
+                "No account or discovery service. Sharing starts only when you choose a folder. "
+                "Closing this window ends access.",
+                "tiny",
+                True,
+            )
+        )
+
+    def host_page(self):
+        page, layout = box(role="panel", pad=24, gap=14)
+        self.pages.addWidget(page)
+        layout.addWidget(text("Share space", "section"))
+        self.host_folder = text("", "strong", True)
+        layout.addWidget(self.host_folder)
+        layout.addWidget(line())
+        self.host_info = text("", "body", True)
+        layout.addWidget(self.host_info)
+        self.invite = QLineEdit()
+        self.invite.setReadOnly(True)
+        self.invite.setAccessibleName("Single-use invitation")
+        self.invite.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        layout.addWidget(self.invite)
+        layout.addWidget(
+            text(
+                "Keep the code private. Use a trusted way to transfer it. Clipboard managers "
+                "and synced clipboards can keep a copy. Never post it in a report.",
+                "muted",
+                True,
+            )
+        )
+        layout.addStretch()
+        layout.addWidget(
+            text(
+                "The storage limit includes existing files. The drive keeps a 64 MiB reserve. "
+                "Keep this computer awake. Stopping sharing leaves stored files in place.",
+                "body",
+                True,
+            )
+        )
+
+    def library_page(self):
+        page, layout = box(gap=10)
+        self.pages.addWidget(page)
+        self.summary = text("", "section")
+        layout.addWidget(
+            row(
+                self.summary,
+                None,
+                button("Import keys", self.import_keys, "mini"),
+                button("Back up keys", self.export_keys, "outline"),
+                button("Store files", self.choose_files, "dark"),
+            )
+        )
+        self.table = QTableWidget(0, 3)
+        self.table.setAccessibleName("Stored wireless files")
+        self.table.setHorizontalHeaderLabels(["File", "Size", "Local original"])
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setShowGrid(False)
+        self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(38)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.table.setColumnWidth(2, 210)
+        self.table.itemSelectionChanged.connect(self.select)
+        self.table.cellDoubleClicked.connect(lambda *_: self.open_reader())
+        layout.addWidget(self.table, 1)
+        self.detail = text("", "muted", True)
+        layout.addWidget(self.detail)
+        self.open_button = button("Read", self.open_reader, "dark")
+        self.free_button = button("Free space", self.free_space)
+        self.save_button = button("Save a copy", lambda: self.save(False))
+        self.finish_button = button("Bring back", lambda: self.save(True))
+        self.remove_button = button("Return space", self.release)
+        layout.addWidget(
+            row(
+                self.open_button,
+                self.free_button,
+                None,
+                self.save_button,
+                self.finish_button,
+                self.remove_button,
+                gap=6,
+            )
+        )
+
+    def read_page(self):
+        page, layout = box(gap=9)
+        self.pages.addWidget(page)
+        self.title = text("", "section")
+        layout.addWidget(row((self.title, 1), button("Close file", self.close_file, "outline")))
+        self.body = QPlainTextEdit()
+        self.body.setReadOnly(True)
+        self.body.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        self.body.setLineWrapMode(QPlainTextEdit.NoWrap)
+        layout.addWidget(self.body, 1)
+        self.position = QLineEdit()
+        self.position.setAccessibleName("Go to byte offset")
+        self.position.setMaxLength(19)
+        self.position.setMaximumWidth(153)
+        self.position.returnPressed.connect(self.go)
+        self.mode = button("Show text", self.toggle_mode, "mini")
+        self.location = text("", "muted")
+        layout.addWidget(
+            row(
+                button("Previous", lambda: self.read_at(self.offset - 4096), "mini"),
+                self.position,
+                button("Go", self.go, "mini"),
+                button("Next", lambda: self.read_at(self.offset + 4096), "mini"),
+                None,
+                self.location,
+                self.mode,
+                gap=5,
+            )
+        )
+        self.external = button("Open in browser", self.open_browser, "dark")
+        self.folder_button = button("Open as folder", self.open_folder)
+        layout.addWidget(
+            row(
+                self.external,
+                self.folder_button,
+                None,
+                text("Read only  /  4 KiB per page", "tiny"),
+            )
+        )
+        layout.addWidget(
+            text(
+                "Open as folder uses rclone and a filesystem driver. Other apps may read "
+                "or cache the full file. Close those apps before closing this file.",
+                "muted",
+                True,
+            )
+        )
+
+    def refresh_interfaces(self):
+        self.network.clear()
+        for address, label in interfaces().items():
+            self.network.addItem(f"{short(label, 22)} · {address}", address)
+        self.share.setEnabled(self.network.count() > 0)
+        if not self.network.count():
+            self.network.addItem("No private IPv4 adapter")
+
+    def choose_host(self):
+        path = QFileDialog.getExistingDirectory(
+            self, "Choose a private local folder", "", QFileDialog.DontResolveSymlinks
+        )
+        if not path:
+            return
+        address = self.network.currentData()
+        limit = self.limit.value() * 10**9
+        self.host_folder.setText(str(Path(path) / "BorrowSpace Wireless"))
+        self.work(
+            "Starting private invitation",
+            lambda tick: Host(Path(path), address, limit=limit).start(),
+            self.host_started,
+        )
+
+    def host_started(self, host):
+        self.host = host
+        self.invite.setText(host.invite)
+        self.pages.setCurrentIndex(1)
+        self.stop.setText("Stop sharing")
+        self.code.clear()
+        self.poll()
+
+    def connect_peer(self):
+        code = self.code.text()
+        self.code.clear()
+        self.work("Connecting to host", lambda tick: Peer.connect(code), self.connected)
+
+    def connected(self, peer):
+        try:
+            self.library = Library(self.parent().db.path.with_name("wireless.sqlite"))
+        except Exception:
+            peer.close()
+            raise
+        self.peer = peer
+        self.badge.setText("Encrypted connection")
+        self.stop.setText("Disconnect")
+        self.refresh(
+            "Choose Store files to send encrypted copies. Originals stay here until Free space."
+        )
+
+    def refresh(self, message):
+        self.pages.setCurrentIndex(2)
+        self.items = self.library.items(self.peer.vault_id)
+        self.table.setRowCount(0)
+        self.table.setRowCount(len(self.items))
+        for i, item in enumerate(self.items):
+            for col, value in enumerate(
+                [
+                    item.name,
+                    amount(item.size),
+                    "Linked"
+                    if item.source and item.backed_up
+                    else "Back up keys"
+                    if item.source
+                    else "No link",
+                ]
+            ):
+                self.table.setItem(i, col, QTableWidgetItem(value))
+        unit = "file" if len(self.items) == 1 else "files"
+        self.summary.setText(f"{len(self.items):,} {unit}  ·  {amount(self.peer.free)} available")
+        if self.items:
+            self.table.selectRow(0)
+        self.select()
+        self.note.setText(message)
+
+    def selected(self):
+        return [
+            self.items[i.row()]
+            for i in self.table.selectionModel().selectedRows()
+            if i.row() < len(self.items)
+        ]
+
+    def select(self):
+        items = self.selected()
+        single = len(items) == 1
+        self.open_button.setEnabled(single)
+        self.finish_button.setEnabled(single)
+        self.save_button.setEnabled(single)
+        self.remove_button.setEnabled(single)
+        self.free_button.setEnabled(
+            bool(items)
+            and all(it.source and it.backed_up for it in items)
+            and not self.parent().db.has_active()
+        )
+        if single:
+            item = items[0]
+            status = item.source or "Stored wirelessly · no linked local path"
+            self.detail.setText(f"{short(status, 76)}   /   ID {item.oid[:8]}")
+        elif items:
+            self.detail.setText(
+                f"{len(items)} files selected  ·  {amount(sum(i.size for i in items))}"
+            )
+        else:
+            self.detail.setText(
+                "Your file list is local. If you changed computers, choose Import keys."
+            )
+
+    def choose_files(self):
+        paths, _ = QFileDialog.getOpenFileNames(
+            self,
+            "Choose ordinary, backed-up files",
+            "",
+            "Files (*)",
+            options=QFileDialog.DontResolveSymlinks,
+        )
+        if not paths:
+            return
+
+        def copy(tick):
+            for i, path in enumerate(paths, 1):
+                self.library.store(
+                    self.peer, Path(path), lambda n, total: tick(n, total, i, len(paths))
+                )
+
+        self.work(
+            "Storing encrypted copies",
+            copy,
+            lambda _: self.refresh(
+                "Copies checked. Back up keys to a separate private drive before freeing local space."
+            ),
+        )
+
+    def export_keys(self):
+        if not self.items:
+            return self.note.setText("Store files first.")
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Save keys to a separate private drive",
+            "Wireless recovery.bskeys",
+            "BorrowSpace keys (*.bskeys)",
+            options=QFileDialog.DontResolveSymlinks,
+        )
+        if not path:
+            return
+        key = password(self, True)
+        if key:
+            vault = self.peer.vault_id
+            self.work(
+                "Protecting recovery keys",
+                lambda tick: self.library.backup(vault, Path(path), key),
+                lambda _: self.refresh(
+                    "Keep this backup and its password safe. New files need a new backup."
+                ),
+            )
+
+    def import_keys(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Choose a trusted key backup",
+            "",
+            "BorrowSpace keys (*.bskeys)",
+            options=QFileDialog.DontResolveSymlinks,
+        )
+        if path and (key := password(self)):
+            vault = self.peer.vault_id
+            self.work(
+                "Recovering file records",
+                lambda tick: self.library.recover(vault, Path(path), key),
+                lambda n: self.refresh(
+                    f"Recovered {n} records. Old backups can list files already returned."
+                ),
+            )
+
+    def free_space(self):
+        items = self.selected()
+        if not items or self.parent().db.has_active():
+            return
+        if confirm(
+            self,
+            "Remove local originals?",
+            f"Remove {len(items)} local file(s) after checking every byte against the host? "
+            "Each original is removed as soon as its own check passes. Confirm you have "
+            "a separate file backup, the protected keys and their password.",
+        ):
+
+            def free(tick):
+                for i, item in enumerate(items, 1):
+                    self.library.free_local(
+                        self.peer, item, lambda n, total: tick(n, total, i, len(items))
+                    )
+
+            self.work(
+                "Verifying before local removal",
+                free,
+                lambda _: self.refresh(
+                    "Local originals removed. Reconnect this host folder to read or bring files back."
+                ),
+            )
+
+    def save(self, finish):
+        (item,) = self.selected()
+        folder = QFileDialog.getExistingDirectory(
+            self,
+            "Choose a folder with no file of the same name",
+            "",
+            QFileDialog.DontResolveSymlinks,
+        )
+        if not folder:
+            return
+        if finish and not confirm(
+            self,
+            "Bring back this file?",
+            "After verifying the local file, remove the encrypted copy from the host?",
+        ):
+            return
+        self.work(
+            "Bringing back" if finish else "Saving a copy",
+            lambda tick: self.library.save(self.peer, item, Path(folder), finish=finish, tick=tick),
+            lambda path: self.refresh("Verified local file · " + short(str(path), 80)),
+        )
+
+    def release(self):
+        (item,) = self.selected()
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Choose a matching local copy",
+            item.source,
+            "Files (*)",
+            options=QFileDialog.DontResolveSymlinks,
+        )
+        if path and confirm(
+            self,
+            "Return space to the host?",
+            "Remove the wireless copy only if this local file matches exactly?",
+        ):
+            self.work(
+                "Checking local copy",
+                lambda tick: self.library.release(self.peer, item, Path(path)),
+                lambda _: self.refresh("The local copy was kept. Host space returned."),
+            )
+
+    def open_reader(self):
+        if len(self.selected()) != 1:
+            return
+        (item,) = self.selected()
+        self.reader = Reader(self.peer, item)
+        suffix = Path(item.name).suffix.lower()[1:]
+        self.external.setEnabled(suffix in _INLINE)
+        self.plain = suffix in {"md", "txt", "csv", "json", "log", "xml", "yaml", "toml", "py"}
+        self.title.setText(short(item.name, 54) + "  ·  " + amount(item.size))
+        self.pages.setCurrentIndex(3)
+        self.read_at(0)
+
+    def go(self):
+        if self.position.text().isascii() and self.position.text().isdigit():
+            self.read_at(int(self.position.text()))
+
+    def read_at(self, offset):
+        if self.job:
+            return
+        if offset >= self.reader.item.size:
+            self.note.setText("Enter a byte offset inside the file.")
+            self.position.setText(str(self.offset))
+            return
+        self.offset = max(0, offset)
+        size = min(4096, self.reader.item.size - self.offset)
+        self.position.setText(str(self.offset))
+        self.work("Reading", lambda tick: self.reader.read(self.offset, size), self.show_bytes)
+
+    def toggle_mode(self):
+        self.plain = not self.plain
+        self.show_bytes(self.data)
+
+    def show_bytes(self, data):
+        self.data = data
+        self.location.setText(f"Bytes {self.offset:,} – {self.offset + len(data) - 1:,}")
+        self.mode.setText("Show bytes" if self.plain else "Show text")
+        if self.plain:
+            view = data.decode(errors="replace")
+        else:
+            lines = []
+            for n in range(0, len(data), 16):
+                group = data[n : n + 16]
+                chars = "".join(chr(c) if 32 <= c < 127 else "." for c in group)
+                lines.append(f"{self.offset + n:08x}   {group.hex(' '):47}   {chars}")
+            view = "\n".join(lines)
+        self.body.setPlainText(view)
+        self.note.setText(
+            "Verified on demand. Go to a byte offset or open the file in a compatible viewer."
+        )
+
+    def start_bridge(self):
+        if not self.bridge:
+            item = self.reader.item
+            self.bridge = Access(item.name, item.size, self.reader.read).start()
+
+    def open_browser(self):
+        if not confirm(
+            self,
+            "Open in your default browser?",
+            "The browser receives a temporary local link. It may keep the name or link "
+            "in history and cache or download the file. Close the tab before closing this file.",
+        ):
+            return
+        try:
+            self.start_bridge()
+            if not QDesktopServices.openUrl(QUrl.fromEncoded(self.bridge.url.encode())):
+                raise OSError("No browser could open this file.")
+            self.note.setText("Keep this window open. Close file ends the temporary local link.")
+        except (OSError, ValueError) as exc:
+            self.parent().warn(exc)
+
+    def open_folder(self):
+        from .mount import Mount
+
+        if self.mount:
+            self.folder_ready(self.mount)
+            return
+        try:
+            self.start_bridge()
+        except (OSError, ValueError) as exc:
+            self.parent().warn(exc)
+            return
+        url = self.bridge.root_url
+        self.work(
+            "Opening the read-only folder", lambda tick: Mount(url).start(), self.folder_ready
+        )
+
+    def folder_ready(self, mount):
+        self.mount = mount
+        self.note.setText(
+            "The folder is read only. Close other apps using it before you disconnect."
+        )
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(mount.path))):
+            self.note.setText("Open this folder in your file manager · " + str(mount.path))
+
+    def end_read(self):
+        if self.mount:
+            self.mount.close()
+            self.mount = None
+        if self.bridge:
+            self.bridge.close()
+            self.bridge = None
+        # A read in progress has a bounded transport timeout. Stop the bridge first.
+        self.reader = None
+        self.data = b""
+        self.body.clear()
+
+    def close_file(self):
+        self.end_read()
+        self.refresh("File closed.")
+
+    def work(self, title, fn, done):
+        if self.job:
+            return
+        self.note.setText(title + "…")
+        self.started = time.monotonic()
+        self.operation = title
+        self.after = done
+        self.pages.setEnabled(False)
+        self.stop.setText("Stop")
+        self.bar.show()
+        self.bar.setRange(0, 0)
+
+        def run(cancel, report):
+            def tick(n, total, index=1, count=1):
+                if cancel():
+                    raise InterruptedError("Stopped. Check the library before trying again.")
+                report((n, total, index, count))
+
+            return fn(tick)
+
+        self.job = Worker(run)
+        self.job.finished.connect(self.finished_job, Qt.QueuedConnection)
+        self.job.start()
+
+    @Slot()
+    def finished_job(self):
+        job, self.job = self.job, None
+        callback, self.after = self.after, None
+        self.bar.hide()
+        self.pages.setEnabled(True)
+        self.stop.setEnabled(True)
+        self.stop.setText("Disconnect" if self.peer else "Close")
+        job.deleteLater()
+        try:
+            if job.stop.is_set() and hasattr(job.result, "close"):
+                job.result.close()
+                self.note.setText("Stopped.")
+                return
+            if job.error:
+                raise job.error
+            callback(job.result)
+        except Exception as exc:
+            if self.peer and self.peer.closed:
+                self.disconnect_peer()
+            elif self.peer and self.pages.currentIndex() == 2:
+                self.refresh(
+                    "Check completed files before continuing. Reconnect if the host is offline."
+                )
+            elif self.reader:
+                if not hasattr(self, "data") or not self.data:
+                    self.close_file()
+                self.note.setText("Could not finish. Check the connection and retry.")
+            else:
+                self.note.setText("Check the folder and private invitation, then try again.")
+            # Never render exception text as rich text or expose invites.
+            self.parent().warn(
+                str(exc)
+                if isinstance(exc, (OSError, ValueError))
+                else "Operation failed. Reconnect and try again."
+            )
+
+    def poll(self):
+        if self.job:
+            event = self.job.take_progress()
+            if event:
+                n, total, index, count = event
+                self.bar.setRange(0, 1000)
+                self.bar.setValue(1000 * n // max(total, 1))
+                speed = amount(int(n / max(0.1, time.monotonic() - self.started)))
+                self.note.setText(
+                    f"{self.operation} · {index}/{count} · {amount(n)} of {amount(total)} · {speed}/s"
+                )
+        elif self.peer and self.peer.closed:
+            self.disconnect_peer()
+            self.note.setText(
+                "Connection ended. Reconnect with a new invitation from the same host folder."
+            )
+        elif self.host:
+            self.badge.setText(self.host.status)
+            if self.invite.text() and not self.host.invite:
+                self.invite.clear()
+            self.invite.setVisible(bool(self.host.invite))
+            if self.host.invite:
+                self.host_info.setText(
+                    "Enter this single-use invitation on the borrowing computer within 10 minutes."
+                )
+                self.note.setText("Waiting for one borrower. Use a trusted private network.")
+            elif self.host.status == "Connected":
+                self.host_info.setText(
+                    "A borrower is connected. Keep this folder and computer available."
+                )
+                self.note.setText("Sharing now. Stop sharing ends the connection.")
+            else:
+                self.host_info.setText(
+                    "Sharing ended. Use the same folder and a new invitation to reconnect."
+                )
+                self.note.setText("Files stay encrypted on this computer.")
+
+    def stop_or_close(self):
+        if self.job:
+            self.job.stop.set()
+            self.stop.setEnabled(False)
+            self.note.setText("Stopping after the current step…")
+            return
+        if self.host or self.peer:
+            self.disconnect_peer()
+        else:
+            self.reject()
+
+    def disconnect_peer(self):
+        if self.host:
+            self.host.close()
+            self.host = None
+        if self.peer:
+            self.peer.close()
+            self.peer = None
+        self.end_read()
+        self.items = []
+        self.table.setRowCount(0)
+        self.library = None
+        self.invite.clear()
+        self.code.clear()
+        self.pages.setCurrentIndex(0)
+        self.badge.setText("Not connected")
+        self.stop.setText("Close")
+        self.note.setText(
+            "Disconnected. Use the same host folder and a new invitation to reconnect."
+        )
+
+    def done(self, result):
+        if self.job:
+            self.stop_or_close()
+            return
+        self.clock.stop()
+        self.disconnect_peer()
+        super().done(result)
