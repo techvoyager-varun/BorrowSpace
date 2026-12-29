@@ -1,5 +1,6 @@
 """Windows desktop bundle. Run through packaging/build.py."""
 
+import os
 from pathlib import Path
 
 from PyInstaller.utils.win32.versioninfo import (
@@ -71,7 +72,7 @@ exe = EXE(
     console=False,
     exclude_binaries=True,
     upx=False,
-    icon=str(assets / "icon.png"),
+    icon=os.environ["BORROWSPACE_BUILD_ICON"],
     version=file_info,
 )
 bundle = COLLECT(

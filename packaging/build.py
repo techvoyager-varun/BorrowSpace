@@ -3,6 +3,7 @@
 import hashlib
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import sysconfig
@@ -17,7 +18,33 @@ ROOT = HERE.parent
 DIST = ROOT / "dist"
 
 
+def write_icon(path: Path) -> None:
+    """Build a multi-resolution ICO from the app PNG using Qt's PNG encoder."""
+    from PySide6.QtCore import QBuffer, QIODevice, Qt
+    from PySide6.QtGui import QImage
+
+    image = QImage(str(ROOT / "src/borrowspace/assets/icon.png"))
+    if image.isNull() or image.width() != image.height():
+        raise ValueError("Expected a square app icon.")
+    sizes = (16, 24, 32, 48, 64, 128, 256)
+    directory = bytearray(struct.pack("<HHH", 0, 1, len(sizes)))
+    pixels = bytearray()
+    for side in sizes:
+        scaled = image.scaledToWidth(side, Qt.SmoothTransformation)
+        buffer = QBuffer()
+        if not buffer.open(QIODevice.WriteOnly) or not scaled.save(buffer, "PNG"):
+            raise RuntimeError("Failed to encode the app icon.")
+        data = bytes(buffer.data())
+        offset = 6 + 16 * len(sizes) + len(pixels)
+        size = side % 256  # ICO encodes a 256-pixel dimension with zero.
+        directory.extend(struct.pack("<BBBBHHII", size, size, 0, 0, 1, 32, len(data), offset))
+        pixels.extend(data)
+    path.write_bytes(directory + pixels)
+
+
 def freeze(work: Path) -> Path:
+    icon = work / "BorrowSpace.ico"
+    write_icon(icon)
     subprocess.run(
         [
             sys.executable,
@@ -30,7 +57,11 @@ def freeze(work: Path) -> Path:
             str(HERE / "BorrowSpace.spec"),
         ],
         cwd=ROOT,
-        env={**os.environ, "PYINSTALLER_CONFIG_DIR": str(work / "cache")},
+        env={
+            **os.environ,
+            "PYINSTALLER_CONFIG_DIR": str(work / "cache"),
+            "BORROWSPACE_BUILD_ICON": str(icon),
+        },
         check=True,
     )
     return work / "BorrowSpace"
