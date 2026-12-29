@@ -183,7 +183,7 @@ def check_mac_bundle(app: Path) -> None:
         with path.open("rb") as stream:
             if stream.read(4) not in headers:
                 continue
-        subprocess.run(["lipo", "-verify_arch", "x86_64", "arm64", path], check=True)
+        subprocess.run(["lipo", path, "-verify_arch", "x86_64", "arm64"], check=True)
         checked += 1
     if checked < 2:
         raise RuntimeError("Expected an executable and bundled libraries.")

@@ -48,7 +48,7 @@ jobs:
           pkgutil --check-signature python.pkg
           sudo installer -pkg python.pkg -target /
           framework=/Library/Frameworks/Python.framework/Versions/3.12
-          lipo -verify_arch x86_64 arm64 "$framework/Python"
+          lipo "$framework/Python" -verify_arch x86_64 arm64
           echo "UV_PYTHON=$framework/bin/python3.12" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
