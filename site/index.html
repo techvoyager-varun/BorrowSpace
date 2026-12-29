@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f5ef">
+    <link rel="canonical" href="https://techvoyager-varun.github.io/BorrowSpace/">
+    <meta property="og:title" content="BorrowSpace — Make room. Get it back.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://techvoyager-varun.github.io/BorrowSpace/">
+    <meta property="og:description" content="Move files to spare drives for a big update. Restore them to their original folders afterwards. Free and open source for Windows.">
+    <meta property="og:image" content="https://techvoyager-varun.github.io/BorrowSpace/stack.png">
+    <meta property="og:image:alt" content="Three BorrowSpace drives stacked in orange, ivory and graphite">
+    <link rel="license" href="./third-party.txt">
+    <meta name="description" content="Free up space for an update by temporarily moving files to spare drives. BorrowSpace verifies each copy and restores files to their original folders. Free, open source and offline for Windows.">
+    <title>BorrowSpace — Temporary disk space for Windows</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./src/style.css">
+    <script type="module" src="./src/main.js"></script>
+  </head>
+  <body id="top">
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="external" viewBox="0 0 16 16">
+        <path d="M3 13 13 3M3 3h10v10" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      </symbol>
+      <symbol id="windows" viewBox="0 0 20 20" fill="currentColor">
+        <path d="M0 0h9.3v9.3H0zM10.7 0H20v9.3h-9.3zM0 10.7h9.3V20H0zM10.7 10.7H20V20h-9.3z"/>
+      </symbol>
+      <symbol id="github" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 .68A11.6 11.6 0 0 0 8.34 23.3c.58.1.79-.25.79-.56v-2.16c-3.23.71-3.91-1.38-3.91-1.38-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.75.4-1.26.74-1.55-2.58-.29-5.29-1.29-5.29-5.74 0-1.27.45-2.31 1.2-3.12-.12-.29-.52-1.47.11-3.07 0 0 .98-.31 3.19 1.19a11 11 0 0 1 5.82 0c2.21-1.5 3.18-1.19 3.18-1.19.64 1.6.24 2.78.12 3.07.75.81 1.19 1.85 1.19 3.12 0 4.46-2.72 5.44-5.3 5.73.42.36.79 1.07.79 2.15v3.19c0 .31.21.67.8.56A11.61 11.61 0 0 0 12 .68Z"/>
+      </symbol>
+    </svg>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="wrap masthead">
+      <a class="brand" href="#top">
+        <img src="./icon.svg" width="38" height="38" alt=""> BorrowSpace
+      </a>
+      <nav aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#faq">FAQ</a>
+        <a class="source" href="https://github.com/techvoyager-varun/BorrowSpace" aria-label="BorrowSpace on GitHub">
+          <svg aria-hidden="true"><use href="#github"/></svg>
+          <span>GitHub</span>
+          <svg aria-hidden="true" class="arrow"><use href="#external"/></svg>
+        </a>
+      </nav>
+    </header>
+
+    <main id="main" class="wrap">
+      <section class="product" aria-labelledby="title">
+        <div class="intro">
+          <h1 id="title">Make room.<br>Get it back<span>.</span></h1>
+          <p class="lede">Free up space for a big update. BorrowSpace moves files to spare drives and puts them back in their original folders when you’re done.</p>
+          <div class="actions">
+            <a class="button download" href="https://github.com/techvoyager-varun/BorrowSpace/releases/latest/download/BorrowSpace-0.1.0-windows-x64.zip">
+              <svg aria-hidden="true"><use href="#windows"/></svg>
+              Download for Windows
+            </a>
+            <button class="button demo" type="button" aria-controls="stack simulation" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 7h17m-4-4 4 4-4 4m5 6H4m4 4-4-4 4-4"/>
+              </svg>
+              <span>Try a move</span>
+            </button>
+          </div>
+          <div class="meta">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/latest" aria-label="Release notes for version 0.1.0">v0.1.0 <svg aria-hidden="true" class="arrow"><use href="#external"/></svg></a>
+            <span>Windows x64</span>
+            <span>Unsigned portable ZIP</span>
+          </div>
+        </div>
+        <figure class="model" id="stack" aria-label="Three stacked drives. The orange drive moves files to the white and graphite drives in this simulation.">
+          <div class="registration" aria-hidden="true"></div>
+          <img class="still" src="./stack.png" width="1050" height="910" alt="" fetchpriority="high">
+          <canvas aria-hidden="true"></canvas>
+        </figure>
+
+        <div class="console" id="simulation" aria-label="Example of moving 24 GB of files" role="group">
+          <div class="state">
+            <span class="micro">Simulation</span>
+            <strong id="status">24 GB to move</strong>
+          </div>
+          <div class="meter primary">
+            <div><span><b>01</b> Main drive</span><strong><span>6</span> GB free</strong></div>
+            <div class="track" aria-hidden="true" style="--free:20%"></div>
+          </div>
+          <div class="meter">
+            <div><span><b>02</b> Spare A</span><strong><span>12</span> GB free</strong></div>
+            <div class="track" aria-hidden="true" style="--free:40%"></div>
+          </div>
+          <div class="meter">
+            <div><span><b>03</b> Spare B</span><strong><span>12</span> GB free</strong></div>
+            <div class="track" aria-hidden="true" style="--free:40%"></div>
+          </div>
+          <div class="sr-only" role="status" aria-live="polite" aria-atomic="true" id="announcement"></div>
+        </div>
+      </section>
+
+      <section class="guide" id="how" aria-labelledby="how-title">
+        <h2 id="how-title">How it works</h2>
+        <ol class="steps">
+          <li>
+            <svg viewBox="0 0 132 88" class="diagram" aria-hidden="true">
+              <path d="M7 64V15a4 4 0 0 1 4-4h30l11 11h44a4 4 0 0 1 4 4v14"/>
+              <path class="accent" d="M23 41V30h55v11M31 30v-9h45l10 9v11"/>
+              <path d="M8 67 2 41h102l-6 26a5 5 0 0 1-5 4H13a5 5 0 0 1-5-4Z"/>
+              <path class="solid" d="m75 48 33 14-14 4-5 14Z"/>
+            </svg>
+            <h3>Choose a folder</h3>
+            <p>Scan a folder of replaceable files you’ve backed up elsewhere. Enter the extra GB you need under <strong>Space to free</strong> and choose your spare drives.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 132 88" class="diagram" aria-hidden="true">
+              <rect x="2" y="30" width="42" height="29" rx="5"/>
+              <path d="M3 48h40M11 54h5M25 54h10"/>
+              <rect x="86" y="8" width="42" height="28" rx="5"/>
+              <rect x="86" y="52" width="42" height="28" rx="5"/>
+              <path d="M87 26h40M94 31h5M109 31h10M87 70h40M94 75h5M109 75h10"/>
+              <path class="accent" d="M44 44h16V22h17m-5-5 5 5-5 5M60 44v22h17m-5-5 5 5-5 5"/>
+              <path class="solid" d="M56 40h8v8h-8Z"/>
+            </svg>
+            <h3>Approve the move</h3>
+            <p>Review which files will go to each drive. Once you approve, BorrowSpace copies each file, verifies its contents and only then removes the original.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 132 88" class="diagram" aria-hidden="true">
+              <path d="M8 65V24a4 4 0 0 1 4-4h24L46 30h31a4 4 0 0 1 4 4v31a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4Z"/>
+              <path d="M9 38h71M35 53l6 6 12-13"/>
+              <path class="accent" d="M82 54h10a21 21 0 0 0 0-42H59m9-8-9 8 9 8"/>
+            </svg>
+            <h3>Bring your files back</h3>
+            <p>Finish your update. Once there’s room again, connect the same drives, open <strong>Restore</strong> and choose <strong>Restore files</strong> to return them to their original folders.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="faq" id="faq" aria-labelledby="faq-title">
+        <div>
+          <h2 id="faq-title">FAQ</h2>
+          <a class="guide-link" href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/RECOVERY.md">
+            Recovery guide <svg class="arrow" aria-hidden="true"><use href="#external"/></svg>
+          </a>
+        </div>
+        <div class="questions">
+          <details>
+            <summary>How do I run BorrowSpace?</summary>
+            <p>Download the portable ZIP for Windows x64, extract the entire folder and open <code>BorrowSpace.exe</code>. Keep the <code>_internal</code> folder beside it. You don’t need an installer or Python.</p>
+            <p>This first release is unsigned. You can check the download against <code>SHA256SUMS.txt</code> in the <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/latest">release notes</a> or <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/BUILD.md">build from source</a>.</p>
+          </details>
+          <details>
+            <summary>Which drives and files can I use?</summary>
+            <p>Choose one or more local volumes separate from your source, such as a USB drive or a second internal drive. Two folders on the same volume share the same free space. Network drives, remote devices and cloud storage aren’t supported.</p>
+            <p>Stick to ordinary, replaceable files you’ve backed up separately. Close them first. Leave system files, installed apps and synced folders alone.</p>
+          </details>
+          <details>
+            <summary>Can one file span two drives?</summary>
+            <p>Each file must fit on one spare drive. Two drives with 12 GB of usable space each can hold two 12 GB files, but neither can take a single 24 GB file. File system size limits also apply.</p>
+            <p>The simulation shows usable space. The app leaves a small reserve on each spare drive. Whole files may free a little more than you requested.</p>
+          </details>
+          <details>
+            <summary>What happens to my originals?</summary>
+            <p>BorrowSpace compares each copy with its source using SHA-256. After verification, it removes the source file to free space. Keep a separate backup and leave the moved files untouched until you restore them.</p>
+            <p>If the update uses more space permanently, you’ll need to free enough space on the original drive before everything can return.</p>
+          </details>
+          <details>
+            <summary>What if a drive disconnects?</summary>
+            <p>Reconnect the original drives and reopen BorrowSpace under the same Windows account. Check the saved session under <strong>Restore</strong>. Keep the BorrowSpace folders on the spare drives intact.</p>
+            <p>If the session is unavailable, each drive’s <code>RESTORE.json</code> map lists the original paths for its planned moves. Follow the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/RECOVERY.md#manual-recovery">manual recovery guide</a> and avoid overwriting newer files.</p>
+          </details>
+          <details>
+            <summary>Does it work offline?</summary>
+            <p>Yes. The desktop app works locally, with no sign-in or file uploads. BorrowSpace is free and open source under the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/LICENSE">MIT license</a>.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a class="brand" href="#top"><img src="./icon.svg" width="31" height="31" alt=""> BorrowSpace</a>
+      <div class="foot-links">
+        <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/LICENSE">MIT license</a>
+        <a href="./third-party.txt">Credits</a>
+        <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/latest">Release notes</a>
+        <a href="https://github.com/techvoyager-varun/BorrowSpace/issues">Report an issue <svg aria-hidden="true" class="arrow"><use href="#external"/></svg></a>
+      </div>
+    </footer>
+  </body>
+</html>
