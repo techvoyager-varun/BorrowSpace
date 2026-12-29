@@ -108,6 +108,15 @@ def test_source_replaced_after_preview(rig):
     assert rig.src.read_bytes() == OTHER
 
 
+def test_undo_does_not_claim_a_missing_unstarted_source_was_restored(rig):
+    renamed = rig.src.rename(rig.src.with_name("other.mp4"))
+    assert rig.restart().run().errors
+    result = rig.restart().run(restore=True)
+    assert result.phase == "done"
+    assert result.moves[0].state == "untouched"
+    assert not rig.src.exists() and renamed.read_bytes() == DATA
+
+
 def test_spare_fills_after_preview(rig):
     original = rig.disks[rig.spare]
     rig.disks[rig.spare] = replace(original, free=engine.RESERVE + len(DATA) - 1)

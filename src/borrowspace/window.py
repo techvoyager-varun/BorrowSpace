@@ -599,6 +599,14 @@ class Window(QMainWindow):
     def after(self, job):
         if job.phase == "done":
             self.excluded.clear()
+            untouched = sum(m.state == "untouched" for m in job.moves)
+            if untouched:
+                self.empty(
+                    "Move undone",
+                    f"Restored {len(job.moves) - untouched:,} of {len(job.moves):,} planned files. "
+                    f"BorrowSpace never moved or verified the other {untouched:,}. Check your original folder.",
+                )
+                return
             self.empty(
                 "Files back in place",
                 "The session is complete. Your original files are in their folders.",

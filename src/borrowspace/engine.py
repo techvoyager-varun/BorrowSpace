@@ -233,7 +233,7 @@ class Engine:
         last = 0.0
         for i, initial in enumerate(job.moves):
             m = initial
-            if m.state == "home" or (not restore and m.state == "parked"):
+            if m.state in {"home", "untouched"} or (not restore and m.state == "parked"):
                 done += m.size
                 continue
 
@@ -264,7 +264,7 @@ class Engine:
                 _check(cancel)
                 if restore and m.state == "pending" and not m.digest:
                     # No final copy was ever published. No need to touch this file.
-                    save(state="home", issue="")
+                    save(state="untouched", issue="")
                     done += m.size
                     continue
                 src = _location(m.src, job.source_mount, job.source_volume)
@@ -316,6 +316,7 @@ class Engine:
                         expected=m.digest,
                         checkpoint=lambda h: save(digest=h, issue=""),
                         original=None if restore else (m.inode, m.mtime),
+                        restore_mtime=m.mtime if restore else None,
                         check_volumes=recheck,
                         tick=tick,
                     )
@@ -326,8 +327,8 @@ class Engine:
                 save(issue=str(exc) or type(exc).__name__)
             done += m.size
         result = self.db.get(job.id)
-        final = "home" if restore else "parked"
-        if all(m.state == final and not m.issue for m in result.moves):
+        final = {"home", "untouched"} if restore else {"parked"}
+        if all(m.state in final and not m.issue for m in result.moves):
             if restore:
                 _cleanup(job)
             self.db.change(job.id, "done" if restore else "parked")

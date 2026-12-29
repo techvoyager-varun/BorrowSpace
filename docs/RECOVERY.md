@@ -18,8 +18,10 @@ error. A move can finish for some files while another file needs attention.
 | **Needs attention** | Select the file, read the message below the table and use the checks below. |
 | **Nothing to restore** when files are still parked | Check the Windows account and local journal. If the journal is unavailable, use [manual recovery](#manual-recovery). |
 
-Only one session can be active at a time. Wait for **Files back in place** and
-check the restored files before reusing a spare drive.
+Only one session can be active at a time. Wait for **Files back in place** or
+**Move undone** and check the restored files before reusing a spare drive.
+Files marked **Never moved** stayed outside the transfer. Check their original
+locations yourself if you renamed or edited them after making the plan.
 
 ## Resolve a conflict
 

@@ -102,6 +102,7 @@ class MoveModel(QAbstractTableModel):
             if m.issue
             else {
                 "home": "Restored",
+                "untouched": "Never moved",
                 "pending": "Ready" if self.review else "Waiting",
                 "parked": "On spare drive",
             }[m.state]
