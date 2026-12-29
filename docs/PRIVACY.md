@@ -1,79 +1,81 @@
-# BorrowSpace privacy guide
+<p>
+  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  &nbsp; / &nbsp; <a href="../SECURITY.md">Safety</a> &nbsp; · &nbsp; <a href="RECOVERY.md">Recovery</a>
+</p>
 
-**Desktop 0.1.1 works offline.** BorrowSpace has no file server, account
-system, analytics service, remote model or automatic crash uploader. Scanning,
-planning, copying, verification and restoration run on your computer.
+# Privacy in BorrowSpace
 
-## What gets stored
+**The Windows app works offline.** Version 0.1.2 scans, plans, moves and
+verifies files on your computer. It has no sign-in, file uploads, analytics
+or automatic crash reporting.
 
-| Location | Contents | Retention |
+**Choose private local drives.** BorrowSpace adds no encryption. Anyone with
+read access to a spare folder can read its files, names and recovery map.
+
+## What stays on disk
+
+| Location | Contents | How long it stays |
 | --- | --- | --- |
-| Local app data | Source and destination paths, volume IDs, file metadata, SHA-256 checksums, progress and error details | While a session is active, including while paused |
-| Selected spare drives | Ordinary readable files and a `RESTORE.json` map for each drive | Until restored and cleaned up, subject to the exceptions below |
-| History on the computer | Start time, byte total and file count | Up to 20 completed sessions, or until **Clear history** |
-| Website | A simulation using fixed example numbers | No files selected or uploaded. Reloading resets the simulation |
+| Windows journal | Full paths, volume IDs, file metadata, SHA-256 checksums, progress and errors | While a session is active, including while paused or parked |
+| Each spare drive | Readable files and a `RESTORE.json` map with a session ID, file sizes and paths | Until restore and cleanup succeed |
+| **History** | Session start time, total bytes and number of files moved | Up to 20 completed sessions, or until you clear history |
 
-### Active sessions
+The journal normally lives at `%LOCALAPPDATA%\BorrowSpace\sessions.sqlite`.
+Keep it intact until recovery finishes. The app needs the full paths to
+restore your files automatically.
 
-On Windows the journal is in `%LOCALAPPDATA%\BorrowSpace\sessions.sqlite`.
-Keep it intact until you have restored your files. **Clear history** leaves
-active records alone. Each spare drive contains an ordinary folder named
-`BorrowSpace-<session ID>` with numbered subfolders.
+### What someone can see on a spare drive
 
-- New maps use paths relative to the selected folder. Names and subfolder
-  structure remain visible to anyone who can read that drive.
-- A session started in 0.1.0 keeps its original map format, including absolute
-  paths and the source volume ID. Finish it with the same Windows account.
-- A crash or disconnected drive can leave copies, maps or `.partial` files.
-  Follow the [recovery steps](RECOVERY.md) before removing anything.
+- **Sessions started in 0.1.1 or 0.1.2** use map version 2. It omits the
+  source drive ID and top-level folder path. File names and subfolder names
+  remain visible. A map may list planned files that have yet to arrive.
+- **Sessions started in 0.1.0** keep version 1 maps after an upgrade. These
+  contain full original paths and the source volume ID.
+- **Interrupted transfers** can leave several copies, partial files or maps.
+  Follow the [recovery guide](RECOVERY.md) before removing anything.
 
-### After restoration
+### After a restore or undo
 
-Version 0.1.1 removes file records when the transfer is complete. Opening
-0.1.1 also converts completed 0.1.0 records to totals. Only the latest 20
-summaries remain. **History → Clear history** removes those summaries.
+BorrowSpace removes the session's file records and keeps totals only.
+Files marked **Never moved** are excluded. An undo with no moved files
+leaves no summary. Opening an older journal converts completed 0.1.0 records
+to summaries while preserving active recovery data.
 
-The journal uses [SQLite secure deletion](https://www.sqlite.org/pragma.html#pragma_secure_delete).
-This reduces remnants in the database. It cannot guarantee erasure from an SSD,
-a filesystem snapshot, a system backup or a previously copied journal.
+Choose **History → Clear history** to remove those summaries. Active sessions
+and files on your drives stay in place. The app uses
+[SQLite secure deletion](https://www.sqlite.org/pragma.html#pragma_secure_delete)
+to reduce remnants in the database. It cannot guarantee erasure from an SSD,
+snapshots, backups or previous copies of the journal.
 
-## Where you still have control
+## Windows and other apps
 
-1. Choose private local volumes. Use drive encryption if someone else could
-   get physical access. BorrowSpace does not add file encryption.
-2. Avoid shared and synced folders. BorrowSpace skips many common cloud locations
-   and offline placeholders. It cannot detect every third-party sync configuration.
-3. Keep a separate backup. The operation removes each verified source copy to
-   make room. A failing spare drive can still lose the file.
-4. Share only invented examples when reporting a problem. Never attach your
-   journal, maps, private filenames or screenshots showing personal paths.
-   [Report sensitive issues privately](../SECURITY.md).
-
-Windows, the file picker, indexing, antivirus and backup software can maintain
-their own records or connect to services independently of BorrowSpace.
+Keep selected folders outside shared or synced locations. BorrowSpace skips
+many known cloud folders and offline placeholders. Custom sync locations can
+still appear. Windows, file pickers, indexing, antivirus and backup software
+may maintain their own records or contact their own services.
 
 ## Website and downloads
 
-The public demo is a static site. It loads its own fonts, scripts and images.
-It has no upload form, tracking pixel, third-party analytics or app cookies.
-The production page uses a [content security policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/connect-src)
-that disallows script connections. Clicking a GitHub link or downloading a
-release contacts GitHub.
+The [website demo](https://techvoyager-varun.github.io/BorrowSpace/) uses
+fixed examples. It never opens your files. Reloading resets the simulation.
+Opening **Watch demo** or following a direct video link loads a silent MP4
+from the same site. The homepage does not preload the recording.
+The site serves its own assets and uses no analytics, tracking pixels or app
+cookies. Its production policy blocks script connections with `connect-src 'none'`.
 
-[GitHub Pages documents IP logging](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)
-for visits to hosted pages. GitHub also handles downloads, issues and discussions
-under its [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
-You can use the extracted desktop app without opening the website.
+[GitHub Pages logs visitor IP addresses](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
+Downloads, issues and discussions are covered by
+[GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+You can use the extracted app without visiting the site.
 
-## Verify the behavior
+## How we check this
 
-- [Desktop tests](../tests/test_privacy.py) check the desktop imports, reject remote
-  file drops and observe Python socket events during startup, the sample and a
-  generated file round trip.
-- [Browser tests](../site/tests/landing.mjs) check requests and browser storage
-  during the hosted-style simulation, including with reduced motion.
-- [Journal tests](../tests/test_journal.py) verify migration, deletion and recovery
-  when a transaction is interrupted.
+[Desktop tests](../tests/test_privacy.py) check imports, remote file drops
+and Python socket events during startup and a generated file transfer.
+[Browser tests](../site/tests/landing.mjs) inspect requests and browser
+storage. [Journal tests](../tests/test_journal.py) cover migration, record
+deletion and interrupted transactions. These checks cover specific behaviors
+and cannot guarantee how every system is configured.
 
-These checks cover specific behaviors. They are not an independent security
-audit, an operating-system sandbox or a guarantee about every device.
+[Report sensitive issues privately](../SECURITY.md). Share invented examples
+and leave out personal paths, real files, journals and recovery maps.

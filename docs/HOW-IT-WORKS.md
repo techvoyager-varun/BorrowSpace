@@ -1,0 +1,90 @@
+<p>
+  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  &nbsp; / &nbsp; <a href="../SECURITY.md">Safety</a> &nbsp; · &nbsp; <a href="PERFORMANCE.md">Benchmarks</a>
+</p>
+
+# How BorrowSpace moves a file
+
+Follow a single file, `Summer/Trip.mp4`, from the selected folder to a
+spare drive and back. The app can track one active session at a time.
+
+## 1. Find a fit
+
+The [scanner](../src/borrowspace/storage.py) looks for ordinary local files.
+It skips empty files, links and many special folders. The preview checks
+file identity, size and volume again before asking the
+[planner](../src/borrowspace/planner.py) to assign whole files to drives.
+
+The planner works with byte counts. It subtracts 64 MiB from each spare's
+available space and respects the filesystem's per-file limit. It favors
+less excess space, then fewer files. For many files of the same size, it
+counts how many fit on each drive. More complex searches have a work limit,
+so the preview may overshoot or miss a possible fit.
+
+**A preview does not move data.** Change the goal or exclude any files
+you want to keep. Recheck the entire plan before approving.
+
+## 2. Record the plan
+
+When you confirm, the [journal](../src/borrowspace/journal.py) records original
+and temporary paths, file identities, drive IDs and sizes in a local SQLite
+database. Before using a spare, the app writes and checks its recovery map.
+
+```text
+Selected folder                     Spare drive
+└── Summer/                         └── BorrowSpace-<session ID>/
+    └── Trip.mp4                        ├── RESTORE.json
+                                        └── 00000/
+                                            └── Trip.mp4
+```
+
+Numbered folders keep files with identical names separate. In this example,
+the version 2 map contains this entry under `files`.
+
+```json
+{
+  "relative": "Summer/Trip.mp4",
+  "stored": "00000/Trip.mp4",
+  "bytes": 24000000
+}
+```
+
+The map describes **planned** locations. A file listed there may still be
+at home. The local journal tracks progress and checksums.
+
+## 3. Copy, verify and release
+
+The [transfer engine](../src/borrowspace/engine.py) handles up to eight files
+of 1 MiB or less together. It handles larger files individually. Each
+[file operation](../src/borrowspace/transfer.py) follows the same order.
+
+| Step | What happens to `Trip.mp4` | If work stops here |
+| --- | --- | --- |
+| Stage | Read the source, hash the bytes and flush a new temporary copy. | The original remains. A partial copy may exist. |
+| Save | Commit the staged SHA-256 checksums in one durable journal transaction. | The original remains. The journal can hold a checksum even before publication. |
+| Publish | Give the staged file its final name without replacing an existing file. | Both copies may exist. |
+| Verify | Reopen the destination and compare its size and SHA-256. Check both file identities and volumes again. | A mismatch stops removal of that source. |
+| Release | Remove that source and record the outcome of the group. | The verified copy can be on the spare before the status changes. |
+
+A group shares journal writes. Each file has its own checksum and outcome.
+One file can need attention while others finish. On Windows the app removes
+the source through the open file handle.
+
+## 4. Restore or undo
+
+**Restore files** runs the copy checks in reverse. **Undo moves** returns
+files already moved and leaves untouched originals alone. On retry, the app
+uses saved checksums to reconcile duplicate or surviving copies. A different
+file at an original location requires your attention.
+
+When the session finishes, the app tries to remove matching recovery maps
+and empty numbered folders. It leaves unrelated files in place. The journal
+keeps a limited summary and removes completed file records.
+
+> [!CAUTION]
+> A checksum can detect changed bytes. It cannot recover data from a lost
+> or failed drive. Keep a separate backup and use trusted local storage.
+
+[Interrupted transfer tests](../tests/test_groups.py) ·
+[Recovery tests](../tests/test_recovery.py) ·
+[Storage and privacy](PRIVACY.md)

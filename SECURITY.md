@@ -1,49 +1,55 @@
+<p>
+  <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  &nbsp; / &nbsp; <a href="docs/PRIVACY.md">Privacy</a> &nbsp; · &nbsp; <a href="docs/RECOVERY.md">Recovery</a>
+</p>
+
 # Safety and security
 
-**Use only trusted local drives you control.** BorrowSpace moves ordinary,
-readable files. It adds no encryption to files, recovery maps or its local
-journal. A spare drive can hold your only working copy after verification.
+> [!IMPORTANT]
+> **Use private local drives and keep a separate backup.** After verification,
+> the spare drive may hold your only working copy. Anyone with read access can
+> see the files and recovery map. BorrowSpace adds no encryption.
 
 ## Report a problem privately
 
-For unintended file removal, private information exposure or a suspected
-security flaw, use [Report a vulnerability](https://github.com/techvoyager-varun/BorrowSpace/security/advisories/new).
-If a transfer is affected, choose **Pause** and follow the
+If a file disappears unexpectedly, personal information is exposed or you
+suspect a security flaw, [send a private report on GitHub](https://github.com/techvoyager-varun/BorrowSpace/security/advisories/new).
+For a running transfer, choose **Pause** and follow the
 [recovery guide](docs/RECOVERY.md).
 
-Include the app version, operating system, filesystem types and last action.
-Use generated files for any reproduction. Omit real files, paths, journals,
-recovery maps, screenshots with personal details and drive identifiers.
+Include the app version, Windows version, filesystem types and the last action
+you took. Use generated files to reproduce the problem. Leave out real files,
+personal paths, screenshots with private details, journals, maps and drive IDs.
 
-## Before moving files
+## Before your first move
 
-1. Select **Try a sample** first. Version 0.1.1 targets Windows x64. Treat
-   macOS and Linux source builds as experimental.
-2. Choose replaceable personal files with a separate backup. Close apps that
-   edit or sync them. Keep all drives connected during the transfer.
-3. Review every proposed move. **Exclude selected** rebuilds the plan. Clear
-   the filter to review the full list before approving it.
+1. [Install BorrowSpace](docs/INSTALL.md) on Windows x64 and choose **Try a sample**.
+   macOS and Linux builds are experimental.
+2. Choose replaceable files. Close any apps that edit or sync them. Keep the
+   drives connected and allow space on the original drive for the return trip.
+3. Review the plan. **Exclude selected** recalculates the list. Clear the
+   filter to check every proposed move before approving it.
 
-| Limit | Why it matters |
+| Limit | What to expect |
 | --- | --- |
-| Capacity | Each file must fit on one volume. The planner reserves 64 MiB per spare drive and limits FAT32 files to under 4 GiB. Allow room to restore after your update. |
-| Scanning | The scanner skips links, known system and sync folders, and many special files. Other sync folders and application data can still appear. Narrow the search if it reaches 50,000 eligible files or 200,000 entries. |
-| Verification | BorrowSpace checks file contents and copies modification times where supported. Permissions, ownership and other metadata can change. Keep a separate backup in case a drive fails. |
+| Space | Each file must fit entirely on one drive. The planner leaves 64 MiB free per spare. FAT32 files must be smaller than 4 GiB. |
+| Scanning | BorrowSpace skips links, many special files and known system and sync folders. Check for custom sync folders and app data. Choose a smaller folder if the scan reaches 50,000 eligible files or 200,000 entries. |
+| Metadata | BorrowSpace preserves modification times where supported. Permissions, ownership and other metadata can change. |
 
-## What remains on disk
+## How BorrowSpace checks each copy
 
-| Location | Information retained |
-| --- | --- |
-| Spare drive | Readable files and a `RESTORE.json` map with a session ID, file names, sizes and relative paths. Names can reveal personal details. |
-| Active local journal | Full paths, volume IDs, file metadata, digests, status and errors needed to resume or restore. Keep this journal private and intact. |
-| Completed history | Up to 20 summaries with only the session timestamp, bytes and file count. Files marked **Never moved** are excluded. |
+Version 0.1.2 handles up to eight files of 1 MiB or less together. Larger
+files move individually. For each new copy, BorrowSpace performs these steps.
 
-On completion, 0.1.1 removes file details from the journal. It also replaces
-older completed records with summaries when it opens an existing journal.
-Active 0.1.0 sessions retain their original maps with full paths and the
-original volume ID. Check spare drives for leftover maps and partial files
-after verifying the restore.
+1. Write a temporary file, calculate its SHA-256 checksum and flush it to disk.
+2. Save all staged checksums for the group in one durable journal transaction
+   before giving any of the new copies their final names.
+3. Rename each copy without replacing an existing file. Read it back and
+   compare its size and checksum.
+4. Recheck both drives and file identities before removing the corresponding
+   source file.
 
-**Clear history** removes summaries only. It leaves active sessions and
-files intact. Clearing records does not guarantee secure erasure. See the
-[privacy guide](docs/PRIVACY.md) for details.
+Each file finishes independently. An interruption can leave several copies
+or partial files. Keep the local journal and every copy until you verify
+the restore. See [recovery](docs/RECOVERY.md), [privacy](docs/PRIVACY.md)
+and [performance](docs/PERFORMANCE.md) for details.
