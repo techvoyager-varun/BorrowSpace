@@ -228,6 +228,7 @@ class Engine:
             raise ValueError("Only Restore is available for this session.")
         self.db.change(job.id, "restoring" if restore else "parking")
         ready = set()
+        total = job.size
         done = 0
         last = 0.0
         for i, initial in enumerate(job.moves):
@@ -252,7 +253,7 @@ class Engine:
                             stage,
                             Path(m.src).name,
                             done + fraction,
-                            job.size,
+                            total,
                             i + 1,
                             len(job.moves),
                         )
