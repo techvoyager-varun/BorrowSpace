@@ -42,11 +42,11 @@ Windows and Linux builds are unsigned. The Mac build is ad hoc signed and has no
 Your laptop is full, but your desktop has space. Open **Wireless** on both
 computers and keep them awake on your trusted private network.
 
-| On the computer with space | On the computer that needs space |
-| :--- | :--- |
-| Choose your Wi-Fi adapter and a storage limit. | Enter the private invitation and choose **Connect**. |
-| Choose **Share space** and select a private folder. | Select **Store files** to send encrypted copies. |
-| Send the single-use invitation privately. | Select a file and choose **Read** to open it on demand. |
+| Step | Computer with space | Computer that needs space |
+| :--- | :--- | :--- |
+| **1 · Share** | Choose your Wi-Fi adapter and storage limit. Click **Share space** and select a private folder. | Open **Wireless** and find **This computer needs space**. |
+| **2 · Connect** | Send the single-use invitation privately. | Paste the invitation and click **Connect** within 10 minutes. |
+| **3 · Try a file** | Keep the app open and the folder connected. | Choose **Store files**. Select a stored file and click **Read** to open it on demand. |
 
 <details>
 <summary><strong>See the wireless connection screen</strong></summary>

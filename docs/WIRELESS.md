@@ -29,11 +29,13 @@ This example starts with a desktop that has room and a laptop that needs it.
 
 ![Wireless window with a host adapter, storage limit and private invitation field](images/wireless.png)
 
-| On the desktop | On the laptop |
-| :--- | :--- |
-| 1. Choose your home Wi-Fi or Ethernet adapter. Check its private IPv4 address. | 1. Open **Wireless** and find **This computer needs space**. |
-| 2. Set **Storage limit**. Click **Share space** and choose a private local folder, for example `D:\Spare`. | 2. Paste the complete invitation into **Private invitation** and choose **Connect**. |
-| 3. Send the single-use invitation privately to your laptop. It expires in 10 minutes. | 3. Look for **Encrypted connection** and the amount available. The host should show **Connected**. |
+| Step | Computer | Action |
+| :--- | :--- | :--- |
+| **1** | Desktop | Choose your home Wi-Fi or Ethernet adapter. Check its private IPv4 address. |
+| **2** | Desktop | Set **Storage limit**. Click **Share space** and choose a private local folder, for example `D:\Spare`. |
+| **3** | Desktop | Send the single-use invitation privately to your laptop. It expires in 10 minutes. |
+| **4** | Laptop | Under **This computer needs space**, paste the complete invitation into **Private invitation** and choose **Connect**. |
+| **5** | Both | Check for **Encrypted connection** and the available space on the laptop. The desktop should show **Connected**. |
 
 Use a trusted channel you control to transfer the code. Anyone holding a
 live invitation can claim the connection. Keep codes out of screenshots,
@@ -76,6 +78,7 @@ It disables **Free space** during an active local drive session.
 Select **one file → Read** on the borrowing computer. The host and the
 borrower must stay connected. The app fetches authenticated 256 KiB
 blocks as needed and keeps up to 8 MiB of recently read data in memory.
+See [how much data a seek uses](PERFORMANCE.md#wireless-reads-in-020).
 
 | I want to… | Choose | What to expect |
 | :--- | :--- | :--- |

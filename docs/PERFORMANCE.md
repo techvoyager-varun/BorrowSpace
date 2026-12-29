@@ -5,6 +5,47 @@
 
 # Transfer performance
 
+[Wireless reads](#wireless-reads-in-020) · [Local drives](#local-drives-in-012) · [Recovery checks](#how-recovery-is-tested) · [Run the local benchmark](#reproduce-the-test)
+
+## Wireless reads in 0.2.0
+
+Reading a few pages of a remote file can use much less bandwidth than
+restoring the whole file. In a test with **128 MiB + 12,345 bytes** of
+generated data, four 4 KiB reads transferred **536,681 bytes** of encrypted
+file data. That counts authentication tags and excludes network framing.
+
+| Where the reader jumped | What crossed the connection |
+| :--- | ---: |
+| Start | 262,160 bytes |
+| 64 MiB into the file | 262,160 bytes |
+| Last 4 KiB | 12,361 bytes |
+| Back to the start, still in memory | 0 bytes |
+
+The borrower ran on Windows and the host in an Ubuntu virtual machine
+on the same computer. After reconnecting, the borrower checked the
+remote copy against the original before removing it. A fresh library
+recovered the keys from a backup, restored the file and matched its SHA-256.
+
+### Small files over an encrypted connection
+
+One Windows loopback run used **1,024 files of 16 KiB each** on two NTFS
+volumes. Each file returned to its original path with identical contents.
+
+| Operation | Elapsed time |
+| :--- | ---: |
+| Store encrypted copies and check them on the host | 47.00 s |
+| Verify remotely and free the local space | 17.59 s |
+| Bring files back, verify and release the host space | 54.27 s |
+
+Neither test measured a physical Wi-Fi link. Distance, interference,
+network latency and disk speed affect performance. **Free space** and
+**Bring back** read complete files. Browsers and other apps can read
+ahead or download a whole file, even if you only view one page.
+
+[Wireless setup](WIRELESS.md) · [Storage tests](../tests/test_wireless_library.py) · [Range requests](../tests/test_wireless_access.py) · [Read-only folder tests](../tests/test_wireless_mount.py)
+
+## Local drives in 0.1.2
+
 **2,048 small files moved and restored in 70.4 seconds**, down from 250.8
 seconds on the same Windows computer. This was a **72% reduction in elapsed
 transfer time** in one paired run. The benchmark checked every file at both
