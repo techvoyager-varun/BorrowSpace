@@ -29,6 +29,9 @@ jobs:
             package: linux-x64
           - os: macos-15-intel
             package: macos-universal2
+          # Run the source suite in parallel. The follow-up job runs the Intel-built ZIP.
+          - os: macos-15
+            package: ""
           - os: windows-latest
             package: windows-x64
     steps:
@@ -36,12 +39,19 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: runner.os != 'macOS'
+        if: matrix.os != 'macos-15-intel'
         with:
           python-version: "3.12"
-      - name: Install verified universal2 Python on the Mac runner
-        if: runner.os == 'macOS'
+      - name: Prepare universal2 Python and static OpenSSL on Intel
+        if: matrix.os == 'macos-15-intel'
         run: |
+          test "$(uname -m)" = x86_64
+          openssl="$(brew --prefix openssl@3)"
+          test -f "$openssl/lib/libssl.a"
+          test -f "$openssl/lib/libcrypto.a"
+          echo "OPENSSL_DIR=$openssl" >> "$GITHUB_ENV"
+          echo "OPENSSL_STATIC=1" >> "$GITHUB_ENV"
+          echo "CRYPTOGRAPHY_BUILD_OPENSSL_NO_LEGACY=1" >> "$GITHUB_ENV"
           cd "$RUNNER_TEMP"
           curl --fail --location --retry 3 -o python.pkg https://www.python.org/ftp/python/3.12.10/python-3.12.10-macos11.pkg
           echo "8373e58da4ea146b3eb1c1f9834f19a319440b6b679b06050b1f9ee3237aa8e4  python.pkg" | shasum -a 256 -c -
@@ -53,6 +63,8 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.12.20"
+          # Rebuild the Intel extension from source with the selected OpenSSL.
+          enable-cache: ${{ matrix.os != 'macos-15-intel' }}
       - name: Install Qt runtime libraries
         if: runner.os == 'Linux'
         run: |
@@ -63,6 +75,11 @@ jobs:
             libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xkb1 \
             libxkbcommon-x11-0 libxrender1 libfontconfig1 libsm6 libice6 xvfb xauth
       - run: uv sync --frozen
+      - name: Check native Apple silicon Python
+        if: matrix.os == 'macos-15'
+        run: |
+          test "$(uname -m)" = arm64
+          uv run --frozen python -c 'import platform; assert platform.machine() == "arm64"'
       - name: Lint and check formatting
         if: runner.os == 'Linux'
         run: |
@@ -74,6 +91,7 @@ jobs:
         timeout-minutes: 2
 
       - name: Package and test extracted app with native and offscreen Qt
+        if: matrix.package != ''
         env:
           BORROWSPACE_NATIVE_TEST: "1"
         shell: bash
@@ -122,6 +140,7 @@ jobs:
           trap 'hdiutil detach "$disk"' EXIT
           uv run --frozen python -u tools/benchmark.py --spare "$disk" --files 1024
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.package != ''
         with:
           name: BorrowSpace-${{ matrix.package }}
           path: |
@@ -130,3 +149,42 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+  apple-silicon:
+    name: Run the universal Mac download on Apple silicon
+    needs: test
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          architecture: arm64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: BorrowSpace-macos-universal2
+          path: dist
+      - name: Verify checksum, signature, both architectures, Cocoa and wireless transfers
+        env:
+          BORROWSPACE_NATIVE_TEST: "1"
+        run: |
+          test "$(uname -m)" = arm64
+          (cd dist && shasum -a 256 BorrowSpace-*-macos-universal2.zip | diff -u SHA256SUMS.txt -)
+          python - <<'PY'
+          import platform
+          import sys
+          import tempfile
+          from pathlib import Path
+
+          sys.path.insert(0, "packaging")
+          from build import smoke_test
+
+          if platform.machine() != "arm64":
+              raise SystemExit("Expected a native Apple silicon interpreter.")
+          (archive,) = Path("dist").resolve().glob("BorrowSpace-*-macos-universal2.zip")
+          with tempfile.TemporaryDirectory() as work:
+              smoke_test(archive, Path(work))
+          PY
