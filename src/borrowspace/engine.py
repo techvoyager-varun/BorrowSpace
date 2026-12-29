@@ -14,7 +14,7 @@ from uuid import uuid4
 from . import storage
 from .journal import Journal, Move, Session
 from .planner import plan
-from .transfer import Conflict, Halt, inspect_copy, publish, relocate, sync_file
+from .transfer import Conflict, Halt, copy_for_use, inspect_copy, publish, relocate, sync_file
 
 RESERVE = 64 * 1024**2
 INDEX = "RESTORE.json"
@@ -245,6 +245,74 @@ class Engine:
 
     def start(self, job):
         self.db.begin(job)
+
+    def save_copy(self, index, directory, *, cancel=lambda: False, progress=lambda event: None):
+        """Save one working copy without changing the durable session or recovery maps."""
+        with _exclusive(self.db.path):
+            _check(cancel)
+            job = self.db.get()
+            if not job or job.phase != "parked" or not 0 <= index < len(job.moves):
+                raise Conflict("Select a file after the move has finished.")
+            m = job.moves[index]
+            source = _location(m.dst, m.mount, m.volume)
+            if (
+                m.state != "parked"
+                or not m.digest
+                or m.issue
+                or source.parent.parent.name != "BorrowSpace-" + job.id
+                or source.parent.name != f"{index:05}"
+                or source.name != Path(m.src).name
+            ):
+                raise Conflict("The selected file needs attention before it can be copied.")
+            directory = Path(directory)
+            storage.validate_path(directory)
+            if not directory.is_dir() or any(
+                name.casefold().startswith(("borrowspace-", ".borrowspace"))
+                for name in directory.parts
+            ):
+                raise Conflict("Choose a separate working folder outside BorrowSpace storage.")
+            disk = storage.volume(directory)
+            target = directory / source.name
+            storage.validate_path(target)
+            if disk.key == job.source_volume:
+                relative = str(target.relative_to(disk.root)).casefold()
+                if any(
+                    str(Path(item.src).relative_to(job.source_mount)).casefold() == relative
+                    for item in job.moves
+                ):
+                    raise Conflict(
+                        "Keep the original location free for restore. Choose another folder."
+                    )
+            if _stat(target):
+                raise Conflict(f"A file named {target.name} already exists. Choose another folder.")
+            if disk.free < m.size + RESERVE or (disk.max_file and m.size > disk.max_file):
+                raise Conflict("Choose a drive with room for the file and the 64 MiB reserve.")
+
+            def recheck():
+                _check(cancel)
+                if (
+                    storage.volume_key(source.parent) != m.volume
+                    or storage.volume_key(directory) != disk.key
+                ):
+                    raise Conflict("A drive changed while saving the copy.")
+
+            def tick(stage, n):
+                _check(cancel)
+                step = {"Copying": 0, "Checking copy": 1, "Verifying": 2}[stage]
+                done = (step * m.size + n) // 3
+                progress(Progress(stage, source.name, done, m.size, 1, 1))
+                _check(cancel)
+
+            copy_for_use(
+                source,
+                target,
+                size=m.size,
+                expected=m.digest,
+                mtime=m.mtime,
+                tick=tick,
+                check_volumes=recheck,
+            )
+            return target
 
     def run(self, *, restore=False, cancel=lambda: False, progress=lambda event: None) -> Session:
         with _exclusive(self.db.path), self.db.transfer_connection():

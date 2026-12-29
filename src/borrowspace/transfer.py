@@ -186,7 +186,7 @@ def inspect_copy(path, expected, tick=lambda n: None):
         return digest
 
 
-def _stage(reader, info, target, expected, checkpoint, tick, restore_mtime):
+def _stage(reader, info, target, expected, checkpoint, tick, restore_mtime, verify_tmp=None):
     validate_path(target)
     tmp = target.with_name(f".bs-{uuid4().hex}.partial")
     created = None
@@ -205,6 +205,8 @@ def _stage(reader, info, target, expected, checkpoint, tick, restore_mtime):
         validate_file(tmp)
         mtime = info.st_mtime_ns if restore_mtime is None else restore_mtime
         os.utime(tmp, ns=(info.st_atime_ns, mtime), follow_symlinks=os.name == "nt")
+        if verify_tmp:
+            verify_tmp(tmp, digest)
         checkpoint(digest)
         publish(tmp, target)
         return digest
@@ -215,6 +217,33 @@ def _stage(reader, info, target, expected, checkpoint, tick, restore_mtime):
                     tmp.unlink()
             except OSError:
                 pass
+
+
+def copy_for_use(source, target, *, size, expected, mtime, tick, check_volumes):
+    """Leave the parked file intact. Verify the saved file at its final location."""
+    if not expected or target.exists():
+        raise Conflict("Choose a new location. A saved checksum and an unused name are required.")
+    check_volumes()
+    with _read(source) as (reader, info):
+        if info.st_size != size:
+            raise Conflict("The parked file has changed. Check your backup.")
+
+        def staged(path, digest):
+            inspect_copy(path, digest, lambda n: tick("Checking copy", n))
+
+        def ready(digest):
+            check_volumes()
+            _unchanged(source, reader, info)
+
+        _stage(reader, info, target, expected, ready, tick, mtime, verify_tmp=staged)
+        try:
+            inspect_copy(target, expected, lambda n: tick("Verifying", n))
+            check_volumes()
+        except (Halt, OSError, ValueError) as exc:
+            raise Conflict(
+                f"Could not confirm the saved copy at {target}. Leave it aside and retry "
+                "in a new folder. The parked file is unchanged."
+            ) from exc
 
 
 def relocate(
