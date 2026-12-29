@@ -54,7 +54,7 @@
           <h1 id="title">Make room.<br>Get it back<span>.</span></h1>
           <p class="lede">Free up space for a big update. BorrowSpace moves files to spare drives and puts them back in their original folders when you’re done.</p>
           <div class="actions">
-            <a class="button download" href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.1/BorrowSpace-0.1.1-windows-x64.zip">
+            <a class="button download" href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip">
               <svg aria-hidden="true"><use href="#windows"/></svg>
               Download for Windows
             </a>
@@ -66,7 +66,7 @@
             </button>
           </div>
           <div class="meta">
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.1" aria-label="Release notes for version 0.1.1">v0.1.1 <svg aria-hidden="true" class="arrow"><use href="#external"/></svg></a>
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2" aria-label="Release notes for version 0.1.2">v0.1.2 <svg aria-hidden="true" class="arrow"><use href="#external"/></svg></a>
             <span>Windows x64</span>
             <span>Unsigned portable ZIP</span>
           </div>
@@ -154,7 +154,7 @@
           <details>
             <summary>How do I run BorrowSpace?</summary>
             <p>Download the portable ZIP for Windows x64, extract the entire folder and open <code>BorrowSpace.exe</code>. Keep the <code>_internal</code> folder beside it. You don’t need an installer or Python.</p>
-            <p>This release is unsigned. You can check the download against <code>SHA256SUMS.txt</code> in the <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/latest">release notes</a> or <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/BUILD.md">build from source</a>.</p>
+            <p>This release is unsigned. Follow the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/INSTALL.md#verify-the-download">checksum and installation guide</a> to verify the ZIP against <code>SHA256SUMS.txt</code> in the <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/latest">release notes</a>. You can also <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/BUILD.md">build from source</a>.</p>
           </details>
           <details>
             <summary>Which drives and files can I use?</summary>
@@ -174,7 +174,7 @@
           <details>
             <summary>What if a drive disconnects?</summary>
             <p>Reconnect the original drives and reopen BorrowSpace under the same Windows account. Check the saved session under <strong>Restore</strong>. Keep the BorrowSpace folders on the spare drives intact.</p>
-            <p>If the session is unavailable, each drive’s <code>RESTORE.json</code> map lists the paths relative to your chosen folder. Follow the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/RECOVERY.md#manual-recovery">manual recovery guide</a> and avoid overwriting newer files.</p>
+            <p>If the session is unavailable, find <code>RESTORE.json</code> on each spare drive. Follow the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/RECOVERY.md#manual-recovery">manual recovery guide</a> for your map version and avoid overwriting newer files.</p>
           </details>
           <details>
             <summary>Does it work offline?</summary>

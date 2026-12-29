@@ -1,37 +1,74 @@
+<p>
+  <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
+  &nbsp; / &nbsp; <a href="docs/INSTALL.md">Install</a> &nbsp; · &nbsp; <a href="https://github.com/techvoyager-varun/BorrowSpace/releases">Releases</a>
+</p>
+
 # Changelog
 
-## 0.1.1 · 2026-12-29
+[Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade on Windows](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
-### Privacy
+## [0.1.2](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2) · 29 December 2026
 
-- Retain only the start time, total bytes and file count of the last 20 completed sessions.
-- Convert old completed history on first open. Preserve each active session and its map format.
-- Write new recovery maps with relative paths. Keep the original folder and volume ID off the map.
-- Reject nonlocal drag-and-drop URLs before probing the filesystem.
+**Faster transfers for folders full of small files.** Moving and restoring
+2,048 files took 70.4 seconds in a paired Windows test, down from 250.8 seconds
+in 0.1.1. [See the measurements and limitations](docs/PERFORMANCE.md).
 
-### Performance and reliability
+### Changed
 
-- Reuse a journal connection within a transfer and retain a durable commit per checkpoint.
-- Reduce repeated drive queries and avoid reading every entry just to update the navigation.
-- Add a [two-volume benchmark](docs/PERFORMANCE.md) with results for small and large files.
-- Replace the build-only icon conversion dependency with Qt.
-- Reduce the website's initial download and skip 3D work when motion is reduced or data saving is active.
+- Move up to eight small files together and share durable journal writes.
+  Each copy is still flushed and verified before the source is removed.
+- Reduce repeated path processing while keeping drive and file checks current.
+- Keep the desktop progress display responsive and reduce work when sorting,
+  filtering or selecting large lists.
 
-**Upgrade** by closing BorrowSpace and extracting the new release into a fresh
-folder. Use the same Windows account and leave the local journal in place.
-After migration, use 0.1.1 or later with that journal.
+### Fixed
 
-## 0.1.0 · 2026-12-29
+- Find valid plans that could be missed when many files have the same size.
+- Skip empty files during a scan. They cannot free any file contents.
+- Preserve saved checksums when a pause coincides with a journal update.
+- Show **Resume to verify** when a saved status cannot confirm a file's
+  location. Keep progress from moving backward after a late file error.
 
-This first release is an unsigned, portable Windows x64 build.
+### Added
 
-- Distribute whole files across multiple local volumes to make room for an update.
-- Preview each destination, exclude files and calculate the plan again.
-- Verify each copy before releasing the original. Pause, resume or undo a move.
-- Reopen the last active session and restore files to their original locations.
-- Recover manually using the readable map stored on each spare drive.
-- Explore a simulated 24 GB move in the app or in the Three.js website.
+- A [14-second walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#demo), a
+  [Windows install guide](docs/INSTALL.md) and [help for common problems](SUPPORT.md).
+- A configurable benchmark that reopens the journal and independently checks
+  paths, sizes and SHA-256 hashes on the spare and after restore.
 
-Use ordinary files backed up elsewhere. Read the [recovery guide](docs/RECOVERY.md)
-before experimenting. Network transfers, automated map import and encryption are
-outside this release.
+**Upgrading** keeps active sessions and their original recovery maps.
+Close the old app, extract the new ZIP to a fresh folder and use the same
+Windows account. Keep the journal and spare drives intact.
+
+[Compare 0.1.1 → 0.1.2](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.1.1...v0.1.2)
+
+---
+
+## [0.1.1](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.1) · 29 December 2026
+
+**Less personal information in completed history and new recovery maps.**
+
+- Retain the start time, total bytes and file count of up to 20 completed
+  sessions. Convert older completed records to summaries on first launch.
+- Write relative paths to new recovery maps. Keep the source folder and
+  volume ID on the original computer.
+- Reject remote drag-and-drop URLs before checking local files.
+- Reuse a journal connection during transfers and reduce repeated drive queries.
+- Add a two-volume benchmark, build the app icon with Qt and reduce the
+  website's initial download. Respect reduced motion and data saving.
+
+After history migration, use 0.1.1 or later with that journal.
+
+[Compare 0.1.0 → 0.1.1](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.1.0...v0.1.1)
+
+---
+
+## [0.1.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.0) · 29 December 2026
+
+**First portable Windows x64 release.**
+
+- Preview a plan across multiple local volumes, exclude files and recalculate.
+- Verify each copy before removing the original. Pause, resume or undo a move.
+- Reopen the active session and restore files to their original locations.
+- Recover files manually with the map on each spare drive.
+- Try a simulated 24 GB move in the desktop app or on the website.

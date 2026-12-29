@@ -1,0 +1,40 @@
+"""Check the links and download instructions that ship with the repository."""
+
+import re
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from borrowspace import __version__
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = sorted([*ROOT.glob("*.md"), *ROOT.glob("docs/*.md"), *ROOT.glob(".github/**/*.md")])
+LINK = re.compile(r'(?:\]\(|(?:href|src)=")([^")\s]+)')
+
+
+def test_guides_link_to_existing_files_and_sections():
+    for page in DOCS:
+        for href in LINK.findall(page.read_text(encoding="utf-8")):
+            link = urlsplit(href)
+            if link.scheme:
+                assert link.scheme == "https", (page.name, href)
+                continue
+            target = (page.parent / unquote(link.path)).resolve() if link.path else page
+            assert target.is_relative_to(ROOT) and target.exists(), (page.name, href)
+            if link.fragment and target.suffix == ".md":
+                headings = re.findall(
+                    r"^#+ (.*)$", target.read_text(encoding="utf-8"), re.MULTILINE
+                )
+                anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+                assert link.fragment in anchors, (page.name, href)
+
+
+def test_windows_download_and_install_commands_match_this_version():
+    name = f"BorrowSpace-{__version__}-windows-x64.zip"
+    release = f"/releases/download/v{__version__}/"
+    for file in ("README.md", "docs/INSTALL.md", "site/index.html"):
+        assert release + name in (ROOT / file).read_text(encoding="utf-8"), file
+    guide = (ROOT / "docs/INSTALL.md").read_text(encoding="utf-8")
+    assert release + "SHA256SUMS.txt" in guide
+    assert f'$zip = "{name}"' in guide
+    assert name in (ROOT / "docs/BUILD.md").read_text(encoding="utf-8")
+    assert f"/releases/tag/v{__version__}" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
