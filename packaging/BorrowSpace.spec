@@ -61,18 +61,18 @@ analysis = Analysis(
 )
 
 if sys.platform == "darwin":
-    # Analysis sees the native wheel. Replace only its extension in the bundle
-    # before COLLECT performs architecture checks and code signing.
-    backend = Path(os.environ["BORROWSPACE_CFFI_BACKEND"])
-    matches = [
-        i
-        for i, (_, source, kind) in enumerate(analysis.binaries)
-        if kind == "EXTENSION" and Path(source).name == backend.name
-    ]
-    if len(matches) != 1:
-        raise RuntimeError("Expected one CFFI extension in the PyInstaller analysis.")
-    dest, _, kind = analysis.binaries[matches[0]]
-    analysis.binaries[matches[0]] = (dest, str(backend), kind)
+    # Replace only the analysed extensions before COLLECT signs the universal binaries.
+    for variable in ("BORROWSPACE_CFFI_BACKEND", "BORROWSPACE_CRYPTO_BACKEND"):
+        backend = Path(os.environ[variable])
+        matches = [
+            i
+            for i, (_, source, kind) in enumerate(analysis.binaries)
+            if kind == "EXTENSION" and Path(source).name == backend.name
+        ]
+        if len(matches) != 1:
+            raise RuntimeError(f"Expected one {backend.name} in the PyInstaller analysis.")
+        dest, _, kind = analysis.binaries[matches[0]]
+        analysis.binaries[matches[0]] = (dest, str(backend), kind)
 
 
 def keep_binary(entry):

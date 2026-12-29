@@ -171,7 +171,7 @@ native Qt. The [build guide](docs/BUILD.md) covers local builds.
 | :--- | :--- |
 | Windows x64 Setup | Installs and reinstalls for the runner account, checks the Start shortcut and version, launches the app, then checks uninstall and retention of a test file in app data. |
 | Windows x64 portable ZIP | Compares each extracted file with its installed counterpart by SHA-256. |
-| macOS universal ZIP | Checks Intel and Apple silicon code and the ad hoc signature. Runs the app on Intel and moves 1,024 files out and back on a temporary APFS volume. |
+| macOS universal ZIP | Runs the same archive on Intel and Apple silicon. Checks both architectures, the signature, Cocoa and wireless transfers. Both runners also test 1,024 files on APFS. |
 | Ubuntu 24.04 x64 TAR.GZ | Uses Xvfb for X11 and moves 1,024 files out and back on a temporary ext4 volume. |
 
 The [installer test](packaging/test_setup.ps1) runs only on disposable
@@ -180,7 +180,7 @@ accepts `--windows-setup` to produce Setup alongside the ZIP. For changes to
 filenames or release checks, see the [assembler](packaging/assemble.py)
 and its [tests](tests/test_assemble.py).
 
-Reports from Apple silicon hardware or a separate physical USB drive help
+Reports from physical USB drives and two computers on home Wi-Fi help
 cover gaps in CI. Include the package and filesystem you tried and any
 launch restriction you saw. Keep system protections enabled.
 

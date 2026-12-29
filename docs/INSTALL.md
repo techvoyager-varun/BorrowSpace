@@ -73,9 +73,9 @@ original computer under your Windows account.
    already extracted it. Drag **BorrowSpace** into **Applications**.
 3. Open **Applications → BorrowSpace** and select **[Try a sample](#try-the-sample)**.
 
-The [build checks](BUILD.md#package-and-test-the-archive) verify both
-architectures and run the app on Intel. Native Apple silicon testing is
-still pending. Use separate APFS storage for real transfers.
+The 0.2.0 release was run on Intel and checked for both architectures.
+The [current build checks](BUILD.md#inside-the-universal-mac-archive)
+also run new archives on Apple silicon. Use separate APFS storage for real transfers.
 
 ### Ubuntu
 

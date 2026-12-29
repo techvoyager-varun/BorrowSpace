@@ -83,57 +83,90 @@ def write_mac_icon(path: Path) -> None:
     subprocess.run(["/usr/bin/iconutil", "-c", "icns", "-o", path, icons], check=True)
 
 
-def universal_cffi(work: Path) -> Path:
-    """Combine the two locked macOS wheels without changing the installed interpreter."""
+def locked_wheel(work: Path, package: str, tag: str, arch: str, member: str) -> Path:
+    """Extract one extension from the exact macOS wheel recorded in uv.lock."""
+    version = metadata.version(package)
     packages = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]
-    version = metadata.version("cffi")
-    (cffi,) = [p for p in packages if p["name"] == "cffi" and p["version"] == version]
-    backend = "_cffi_backend.cpython-312-darwin.so"
-    slices = []
-    for arch in ("x86_64", "arm64"):
-        name = rf"cffi-{re.escape(version)}-cp312-cp312-macosx_\d+_\d+_{arch}\.whl"
-        matches = [
-            wheel
-            for wheel in cffi["wheels"]
-            if wheel["url"].startswith("https://files.pythonhosted.org/packages/")
-            and re.fullmatch(name, wheel["url"].rsplit("/", 1)[-1])
-        ]
-        if len(matches) != 1:
-            raise RuntimeError(f"Expected one locked macOS {arch} CFFI wheel for CPython 3.12.")
-        wheel = matches[0]
-        archive = work / f"cffi-{arch}.whl"
-        subprocess.run(
-            [
-                "/usr/bin/curl",
-                "-q",
-                "--proto",
-                "=https",
-                "--fail",
-                "--silent",
-                "--show-error",
-                "--retry",
-                "2",
-                "--max-time",
-                "60",
-                "--output",
-                archive,
-                wheel["url"],
-            ],
-            check=True,
-        )
-        with archive.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        if archive.stat().st_size != wheel["size"] or f"sha256:{digest}" != wheel["hash"]:
-            raise RuntimeError(f"CFFI wheel for {arch} differs from uv.lock.")
-        binary = work / f"cffi-{arch}.so"
-        with zipfile.ZipFile(archive) as package:
-            binary.write_bytes(package.read(backend))
+    filename = rf"{re.escape(package + '-' + version + '-' + tag)}-macosx_\d+_\d+_{arch}\.whl"
+    matches = [
+        wheel
+        for dep in packages
+        if dep["name"] == package and dep["version"] == version
+        for wheel in dep["wheels"]
+        if wheel["url"].startswith("https://files.pythonhosted.org/packages/")
+        and re.fullmatch(filename, wheel["url"].rsplit("/", 1)[-1])
+    ]
+    if len(matches) != 1:
+        raise RuntimeError(f"Expected one locked macOS {arch} {package} wheel for {tag}.")
+    wheel = matches[0]
+    archive = work / f"{package}-{arch}.whl"
+    subprocess.run(
+        [
+            "/usr/bin/curl",
+            "-q",
+            "--proto",
+            "=https",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--retry",
+            "2",
+            "--max-time",
+            "60",
+            "--output",
+            archive,
+            wheel["url"],
+        ],
+        check=True,
+    )
+    with archive.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if archive.stat().st_size != wheel["size"] or f"sha256:{digest}" != wheel["hash"]:
+        raise RuntimeError(f"{package} wheel for {arch} differs from uv.lock.")
+    binary = work / f"{package}-{arch}.so"
+    with zipfile.ZipFile(archive) as wheel_zip:
+        binary.write_bytes(wheel_zip.read(member))
+    return binary
+
+
+def combine_slices(work: Path, name: str, intel: Path, arm: Path) -> Path:
+    """Produce a universal extension outside the installed Python environment."""
+    for binary, arch in ((intel, "x86_64"), (arm, "arm64")):
         subprocess.run(["/usr/bin/lipo", binary, "-verify_arch", arch], check=True)
-        slices.append(binary)
-    combined = work / backend
-    subprocess.run(["/usr/bin/lipo", "-create", *slices, "-output", combined], check=True)
+    combined = work / name
+    subprocess.run(["/usr/bin/lipo", "-create", intel, arm, "-output", combined], check=True)
     subprocess.run(["/usr/bin/lipo", combined, "-verify_arch", "x86_64", "arm64"], check=True)
     return combined
+
+
+def universal_cffi(work: Path) -> Path:
+    backend = "_cffi_backend.cpython-312-darwin.so"
+    intel = locked_wheel(work, "cffi", "cp312-cp312", "x86_64", backend)
+    arm = locked_wheel(work, "cffi", "cp312-cp312", "arm64", backend)
+    return combine_slices(work, backend, intel, arm)
+
+
+def universal_crypto(work: Path) -> Path:
+    """Pair the Intel source build with PyCA's arm64 stable-ABI wheel."""
+    from cryptography.hazmat.bindings import _rust
+
+    intel = Path(_rust.__file__)
+    if platform.machine() != "x86_64" or intel.name != "_rust.abi3.so":
+        raise RuntimeError("Build the universal app with Intel CPython 3.12. See docs/BUILD.md.")
+    # PyInstaller analyses the installed extension before the universal one replaces it.
+    # A Homebrew dylib would be included as Intel-only and break the Apple silicon app.
+    links = subprocess.check_output(["/usr/bin/otool", "-L", intel], text=True)
+    for line in links.splitlines()[1:]:
+        library = line.strip().split(" (compatibility version")[0]
+        if library.endswith(".dylib") and not library.startswith(("/usr/lib/", "/System/Library/")):
+            raise RuntimeError(
+                f"Unexpected dependency {library}. Rebuild cryptography with OPENSSL_STATIC=1 "
+                "as described in docs/BUILD.md."
+            )
+    arm = locked_wheel(
+        work, "cryptography", "cp311-abi3", "arm64", f"cryptography/hazmat/bindings/{intel.name}"
+    )
+    return combine_slices(work, intel.name, intel, arm)
 
 
 def freeze(work: Path) -> Path:
@@ -146,6 +179,7 @@ def freeze(work: Path) -> Path:
         icon = work / "BorrowSpace.icns"
         write_mac_icon(icon)
         env["BORROWSPACE_BUILD_ICON"] = str(icon)
+        env["BORROWSPACE_CRYPTO_BACKEND"] = str(universal_crypto(work))
         env["BORROWSPACE_CFFI_BACKEND"] = str(universal_cffi(work))
         # Include the notices in Contents/Resources before PyInstaller signs the bundle.
         notices = work / "notices"
@@ -222,7 +256,12 @@ def add_notices(app: Path) -> None:
             cffi=metadata.version("cffi"),
             pycparser=metadata.version("pycparser"),
             python_openssl=ssl.OPENSSL_VERSION,
-            crypto_openssl=backend.openssl_version_text(),
+            crypto_openssl=(
+                f"Intel: {backend.openssl_version_text()}\n"
+                "Apple silicon: statically linked in the PyCA arm64 wheel listed in uv.lock."
+                if system == "macos"
+                else backend.openssl_version_text()
+            ),
         )
     )
     (app / "THIRD-PARTY-NOTICES.txt").write_text(notices.rstrip() + "\n", encoding="utf-8")
@@ -343,10 +382,13 @@ def smoke_test(archive: Path, work: Path) -> None:
     checks = [("offscreen", "--smoke-test"), ("offscreen", "--wireless-smoke-test")]
     if env.get("BORROWSPACE_NATIVE_TEST") == "1":
         checks.append((native, "--native-smoke-test"))
+    command = [str(exe)]
+    if sys.platform == "darwin":
+        command = ["/usr/bin/arch", f"-{platform.machine()}", *command]
     for backend, flag in checks:
-        print(f"Testing extracted app with Qt {backend} {flag}", flush=True)
+        print(f"Testing extracted app with Qt {backend} {flag} on {platform.machine()}", flush=True)
         subprocess.run(
-            [str(exe), flag],
+            [*command, flag],
             cwd=destination,
             env={**env, "QT_QPA_PLATFORM": backend},
             check=True,
