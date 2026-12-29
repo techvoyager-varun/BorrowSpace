@@ -90,7 +90,7 @@ def preview(
         _check(cancel)
         if not f.is_relative_to(folder) or any(
             p.casefold().startswith(("borrowspace-", ".borrowspace"))
-            for p in f.relative_to(folder).parts
+            for p in f.relative_to(folder).parts[:-1]
         ):
             raise ValueError("A file is outside the selected folder or already parked.")
         meta = storage.validate_file(f)
