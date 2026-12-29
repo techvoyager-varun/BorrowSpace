@@ -31,20 +31,21 @@ jobs:
         working-directory: site
       - run: npm test
         working-directory: site
-      - name: Verify the public Windows download before deploying
+      - name: Verify all public packages before deploying
         id: link
         if: github.ref == 'refs/heads/main'
         working-directory: site
         run: |
           version=$(node -p "require('./package.json').version")
-          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/BorrowSpace-$version-windows-x64.zip"
-          if curl --silent --show-error --fail --location --head --retry 2 --output /dev/null "$url"; then
-            echo "published=true" >> "$GITHUB_OUTPUT"
-          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            exit 1
-          else
-            echo "::notice::Waiting for the matching release before publishing the download page."
-          fi
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version"
+          for name in SHA256SUMS.txt "BorrowSpace-$version-"{windows-x64.zip,macos-arm64.zip,macos-x64.zip,linux-x64.tar.gz}; do
+            if ! curl --silent --show-error --fail --location --head --retry 2 --output /dev/null "$base/$name"; then
+              if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then exit 1; fi
+              echo "::notice::Waiting for $name before publishing the download page."
+              exit 0
+            fi
+          done
+          echo "published=true" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site/dist
