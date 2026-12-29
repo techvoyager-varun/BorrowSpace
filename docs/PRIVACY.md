@@ -69,10 +69,16 @@ from the same site. The homepage does not preload the recording.
 The site serves its own assets and uses no analytics, tracking pixels or app
 cookies. Its production policy blocks script connections with `connect-src 'none'`.
 
+**[Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)**
+is optional. Select a BorrowSpace download to compare its contents with
+the published SHA-256. Your browser reads the selected package locally.
+The page sends no file contents, filenames or hashes to a server. The
+[checker](../site/src/verify.js) clears the selection and stores no result.
+
 [GitHub Pages logs visitor IP addresses](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
 Downloads, issues and discussions are covered by
 [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
-You can use the extracted app without visiting the site.
+You can install and use the app directly from GitHub without visiting the site.
 
 ## How we check this
 

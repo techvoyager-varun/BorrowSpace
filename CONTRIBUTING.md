@@ -44,8 +44,9 @@ uv run --frozen python -m borrowspace --smoke-test
   Use independent local volumes. On Ubuntu use ext4, XFS or Btrfs. On macOS
   use APFS volumes in separate containers.
 - For recovery changes, follow the [interruption tests](tests/test_recovery.py).
-  Simulate a failure, reopen the journal and check the bytes at both locations.
-  Confirm unrelated files stay intact.
+  The [process restart tests](tests/test_process_recovery.py) interrupt a
+  move or restore before the final status update. A fresh process reopens
+  the journal. The tests compare the returned bytes and check unrelated files.
 - For small-file changes, check [grouped transfers](tests/test_groups.py)
   during pause, failed checkpoints, low space and restore conflicts. Follow
   [the copy sequence](docs/HOW-IT-WORKS.md) to see which files must survive.
@@ -59,13 +60,21 @@ uv run --frozen python -m borrowspace --smoke-test
 
 ## Check packaging changes
 
-Follow the [build guide](docs/BUILD.md#package-and-test-the-archive) on
-the target operating system. The [CI matrix](.github/workflows/ci.yml)
-builds three archives and checks the extracted app with offscreen and
-native Qt. Linux uses Xvfb for the X11 test. The Mac job checks both
-architectures and runs on Intel. The Linux and macOS jobs also
-exercise a 1,024-file round trip on a temporary ext4 or APFS volume. These
-checks complement manual tests with a separate physical drive.
+Follow the [build guide](docs/BUILD.md) on the target operating system.
+The [desktop workflow](.github/workflows/ci.yml) builds four downloads. It
+extracts each of the three archives and starts the app with both offscreen
+and native Qt.
+
+| Download | Additional checks in CI |
+| --- | --- |
+| Windows x64 installer | Install and reinstall for the current user, check the Start menu shortcut and version, and launch the installed app. Uninstall and check that a test file in the app data folder survives. |
+| Windows x64 portable ZIP | Compare the SHA-256 of each file in the extracted ZIP with its installed counterpart. |
+| macOS universal ZIP | Check both Intel and Apple silicon binaries and the ad hoc signature. Run on Intel and transfer 1,024 files out and back using a temporary APFS volume. |
+| Ubuntu 24.04 x64 TAR.GZ | Run the X11 test under Xvfb and transfer 1,024 files out and back using a temporary ext4 volume. |
+
+The [installer test](packaging/test_setup.ps1) runs only on a disposable
+GitHub-hosted Windows runner. The [build script](packaging/build.py)
+accepts `--windows-setup` to build the installer alongside the ZIP.
 
 If you change packaging, check file permissions, icons, Qt plugins and
 notices in the extracted app. Report any launch restrictions as observed
@@ -75,9 +84,24 @@ and keep operating system protections enabled.
 
 Use Node 24 and an installed copy of Chrome for the browser tests.
 From [site](site), run `npm ci` and `npm run dev` for a local preview.
-Run `npm run build` followed by `npm test` to check the production files,
-including the 3D demo, fallback view, reduced motion, recording playback
-and all three platform links.
+Run `npm run build` followed by `npm test` for both test suites.
+
+- [Browser tests](site/tests/landing.mjs) cover the 3D demo, fallback view,
+  reduced motion, recording playback and all four download links. They
+  check that **Check my download** works without making a network request
+  after the page loads.
+- [Release tests](site/tests/verify-release.mjs) use generated packages to
+  check that missing files, changed bytes or malformed checksum entries
+  leave the built page untouched.
+
+Before deployment, the [website workflow](.github/workflows/pages.yml)
+downloads the four public packages and `SHA256SUMS.txt` for the site version.
+The [verification script](site/scripts/verify-release.mjs) computes each
+file's SHA-256 and checks the entire list against the manifest. Only a
+match adds the four hashes to the built page. Visitors can then
+[check a download locally](site/src/verify.js). A matching hash confirms
+that the bytes match the release. It cannot establish who published it.
+
 The [walkthrough guide](docs/BUILD.md#recreate-the-walkthrough) explains
 how to regenerate the animation using the desktop sample.
 

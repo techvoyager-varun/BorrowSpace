@@ -17,11 +17,18 @@
 
 ## Downloads
 
-| Platform | Processor | Package | Instructions |
+**[Download Windows Setup ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64-setup.exe)** &nbsp; · &nbsp; [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
+
+Open the EXE, click **Install**, then **Finish**. Launch **BorrowSpace** from Start.
+Choose **Try a sample → Simulate move → Simulate restore** to see how it works
+without touching your files. No commands or spare drives needed for the sample.
+
+| Platform | Processor | Download | First launch |
 | :--- | :--- | :--- | :--- |
-| **Windows** | Intel / AMD 64-bit | [Download ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip) | [Windows setup](docs/INSTALL.md#windows) |
-| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip) | [Mac setup](docs/INSTALL.md#macos) |
-| **Ubuntu / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz) | [Linux setup](docs/INSTALL.md#ubuntu) |
+| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
+| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
+| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
+| **Ubuntu / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
 
 [Release 0.1.2](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
 
@@ -71,7 +78,7 @@ and open the verified copy in your usual app. Your edits stay separate.
 
 ## How files are protected
 
-- **Local transfers.** No uploads, accounts or app telemetry. Spare drives are unencrypted.
+- **Local transfers.** No uploads, accounts or app telemetry. BorrowSpace adds no encryption.
 - **Verified copies.** Every move includes a flush and a SHA-256 read-back.
 - **Recovery.** A local journal tracks progress. Each drive carries its own readable map.
 
@@ -82,12 +89,17 @@ and live databases out of the move.
 
 ## Build and contribute
 
+<details>
+<summary><strong>Run from source with Python 3.12 and uv</strong></summary>
+
 ```sh
 git clone https://github.com/techvoyager-varun/BorrowSpace.git
 cd BorrowSpace
 uv sync --frozen --python 3.12
 uv run --frozen python -m borrowspace
 ```
+
+</details>
 
 [Build instructions](docs/BUILD.md) &nbsp; · &nbsp; [Contributing](CONTRIBUTING.md) &nbsp; · &nbsp; [Get help](SUPPORT.md) &nbsp; · &nbsp; [Private reports](SECURITY.md#report-a-problem-privately)
 

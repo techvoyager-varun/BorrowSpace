@@ -5,103 +5,104 @@
 
 # Install BorrowSpace 0.1.2
 
-Download **one archive** for your computer and the
-[SHA256SUMS.txt](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt)
-file from the [same release](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2).
-Save both in the same folder. The archive includes Python and Qt. If you
-already use BorrowSpace, read [Upgrade](#upgrade) first.
+[Windows](#windows) · [Windows portable](#windows-portable) · [macOS](#macos) · [Ubuntu](#ubuntu) · [Upgrade](#upgrade) · [Uninstall](#remove-borrowspace)
 
-| Computer | Download |
-| --- | --- |
-| Windows x64 | [BorrowSpace-0.1.2-windows-x64.zip](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip) |
-| Ubuntu 24.04 x64 | [BorrowSpace-0.1.2-linux-x64.tar.gz](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz) |
-| macOS, Apple silicon and Intel | [BorrowSpace-0.1.2-macos-universal2.zip](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip) |
+**Start here if you want to make room for an update.** Download one file
+for your computer. You can install, check your download and try the app
+without a terminal, Python or a BorrowSpace account.
 
-**Mac users** can use the same ZIP on both types of Mac. The automated
-[build checks](BUILD.md#package-and-test-the-archive) verify that both
-versions are included and run the app on an Intel Mac.
+| Computer | Download | How it opens |
+| :--- | :--- | :--- |
+| **Windows x64** | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64-setup.exe) | Adds BorrowSpace to Start for your account |
+| Windows x64 · portable | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip) | Run from an extracted folder |
+| **macOS** · Apple silicon or Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip) | Drag the app into Applications |
+| **Ubuntu 24.04 x64** | [Linux TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz) | Extract the folder in Home |
 
-## Verify the download
-
-Leave the archive compressed. The release checksum file has three entries.
-Each command below checks just the file you chose. Continue only if you see
-**Verified** or **OK** beside its name. On any error, stop and download both
-files again from the release.
-
-> [!IMPORTANT]
-> A matching checksum confirms that the file matches the published bytes.
-> It cannot verify the publisher. Windows and Linux packages are unsigned.
-> The Mac app has a local ad hoc signature only, with no Developer ID
-> signature or Apple notarization. [Gatekeeper](https://support.apple.com/en-us/102445)
-> may block it. If your computer blocks the app, stop. Leave its protections
-> enabled and follow your organization's software policy.
-
-### Windows
-
-Open the folder in File Explorer, type `powershell` in the address bar and
-press Enter. Run the following in PowerShell.
-
-```powershell
-& {
-    $zip = "BorrowSpace-0.1.2-windows-x64.zip"
-    $lines = @(Get-Content -LiteralPath ".\SHA256SUMS.txt" -ErrorAction Stop |
-        Where-Object { $_.EndsWith("  $zip", [StringComparison]::Ordinal) })
-    if ($lines.Count -ne 1) { throw "Expected exactly one checksum for $zip." }
-    $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop).Hash
-    if ($lines[0] -ne "$hash  $zip") { throw "Checksum mismatch. Do not open the ZIP." }
-    "Verified $zip"
-}
-```
-
-### Ubuntu
-
-Open a terminal in the folder containing both files.
-
-```sh
-archive=BorrowSpace-0.1.2-linux-x64.tar.gz
-awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
-    END { if (n == 1) print line }' SHA256SUMS.txt | sha256sum -c -
-```
-
-### macOS
-
-Open Terminal in the folder containing both files. If you saved them to
-Downloads, run `cd ~/Downloads` first.
-
-```sh
-archive=BorrowSpace-0.1.2-macos-universal2.zip
-awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
-    END { if (n == 1) print line }' SHA256SUMS.txt | shasum -a 256 -c -
-```
+Download from the [project website](https://techvoyager-varun.github.io/BorrowSpace/#downloads) or the
+[GitHub release](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2). GitHub’s **Source code**
+links are for developers. If you already have files on a spare drive,
+read [Upgrade](#upgrade) before opening the new version.
 
 ## Open the app
 
-Use your regular account. Extract into a fresh local folder outside the
-files you plan to move. Keep the app and all its supporting files together.
+**Publisher status.** Windows and Linux downloads are unsigned.
+The Mac app has an ad hoc signature without Apple notarization.
+If Windows, [Gatekeeper](https://support.apple.com/en-us/102445) or another
+system protection blocks the app, stop and leave the protection on.
+[Check the download](#verify-the-download) before opening it.
 
-**Windows** — Right-click the ZIP and choose **Extract All**. Open the
-extracted **BorrowSpace** folder and double-click **BorrowSpace.exe**.
-Keep `_internal` beside the executable. You can create a shortcut to it.
+### Windows
 
-**Ubuntu 24.04** — Use a desktop session with X11 or XWayland. Run these
-commands from the download folder. The first line creates a fresh directory.
-If it already exists, choose a different name before continuing.
+1. Save [BorrowSpace-0.1.2-windows-x64-setup.exe](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64-setup.exe)
+   in **Downloads**. Windows 10 or 11 on an Intel or AMD x64 PC is required.
+2. In **File Explorer → Downloads**, double-click the setup file. Choose
+   **Install**. Setup installs for your account without administrator rights.
+3. Leave **Open BorrowSpace** selected and click **Finish**. Next time,
+   open **Start**, type **BorrowSpace** and select the app.
+4. Select **[Try a sample](#try-the-sample)**. No spare drive is needed yet.
 
-```sh
-mkdir "$HOME/BorrowSpace-0.1.2" &&
-  tar -xzf BorrowSpace-0.1.2-linux-x64.tar.gz -C "$HOME/BorrowSpace-0.1.2" &&
-  QT_QPA_PLATFORM=xcb "$HOME/BorrowSpace-0.1.2/BorrowSpace/BorrowSpace"
-```
+Setup puts the program in `%LOCALAPPDATA%\Programs\BorrowSpace`.
+Your session records live in a [separate folder](#upgrade).
 
-For later launches, run just the last line. Keep `_internal` and its
-symbolic links intact. If Qt reports missing XCB libraries, see the
-[Ubuntu dependencies](BUILD.md#ubuntu-dependencies).
+### Windows portable
 
-**macOS** — Double-click the verified ZIP in Finder. Keep the extracted
-`BorrowSpace.app` bundle intact and open it normally. If macOS refuses to
-open it, leave Gatekeeper enabled. Never bypass a security warning.
+1. Save the [portable ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip).
+   Right-click it in File Explorer and choose **Extract All → Extract**.
+2. In the newly extracted folder, open **BorrowSpace** and double-click
+   **BorrowSpace.exe**. If Windows hides file extensions, choose the item
+   named **BorrowSpace** with type **Application**.
+3. Keep `_internal` next to the app. To launch it from your desktop,
+   create a shortcut to the executable. Keep the original folder intact.
+4. Choose **[Try a sample](#try-the-sample)**.
 
-### Choose compatible drives
+Portable describes the program folder. Recovery data still lives on the
+original computer under your Windows account.
+
+### macOS
+
+1. Save the [Mac Universal ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip).
+   The same download contains code for Apple silicon and Intel.
+2. In **Finder → Downloads**, double-click the ZIP if your browser hasn’t
+   already extracted it. Drag **BorrowSpace** into **Applications**.
+3. Open **Applications → BorrowSpace** and select **[Try a sample](#try-the-sample)**.
+
+The [build checks](BUILD.md#package-and-test-the-archive) verify both
+architectures and run the app on Intel. Native Apple silicon testing is
+still pending. Use separate APFS storage for real transfers.
+
+### Ubuntu
+
+1. Save the [Linux archive](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz).
+   Use a desktop session with X11 or XWayland.
+2. In **Files → Downloads**, right-click the archive and choose **Extract** or
+   **Extract Here**. Move the extracted folder to a location in **Home**
+   where you want to keep it.
+3. Open the **BorrowSpace** folder containing `_internal`. Double-click
+   the **BorrowSpace** executable. Choose **[Try a sample](#try-the-sample)**.
+
+Keep the folder on a local Linux filesystem. If the app reports missing
+Qt libraries, see [Ubuntu dependencies](BUILD.md#ubuntu-dependencies).
+Other Linux distributions can have different library versions.
+
+## Verify the download
+
+1. Keep the original download, including its exact filename. For a ZIP or
+   TAR.GZ, check the archive before extracting it.
+2. Open [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify) in a current browser.
+   Click **Check my download** and choose your BorrowSpace download.
+3. Look for **Checksum matches** and the correct filename. If you see
+   **Checksum mismatch**, do not open the file. Download it again from
+   the official release and repeat the check.
+
+The browser computes SHA-256 locally. No file is uploaded. A match confirms
+that the contents agree with the release. It cannot verify who published it.
+The check is available for the version currently on the website. For
+independent checks or older versions, use the checksum file from that
+version’s release.
+
+[SHA256SUMS.txt for 0.1.2](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt) · [Manual checks](BUILD.md#check-a-download-manually)
+
+## Choose compatible drives
 
 Use separate, writable local volumes with independent free space. Keep a
 backup elsewhere. BorrowSpace leaves a 64 MiB reserve on each spare drive.
@@ -155,13 +156,22 @@ folders and the journal intact. See [recovery after a pause](RECOVERY.md).
 
 ## Upgrade
 
-1. If a transfer is running, choose **Pause** and wait for it to stop. Close
-   the old app. Keep the drives, spare folders and local journal intact.
-2. Verify the new archive and extract it into a **new folder**. Open the new
-   app on the same computer under the same user account.
-3. Open **Restore** to check the active session. Sessions from 0.1.0 and
-   0.1.1 keep their original maps. The first upgrade from 0.1.0 converts
-   completed records to summaries. Continue using the newer app afterward.
+Choose **Pause** if a move or restore is running. Wait for it to stop,
+close BorrowSpace and keep all spare folders and the journal in place.
+
+| Your current copy | How to update |
+| :--- | :--- |
+| Windows Setup | Run the new [Setup EXE](#windows) from the same account. Open it from Start. |
+| Windows portable, including 0.1.0 and 0.1.1 | Run [Setup](#windows) or extract the new [portable ZIP](#windows-portable) into a fresh folder. You can switch to Setup without moving the journal. |
+| macOS | Move the new app into Applications after closing the old one. |
+| Ubuntu | Extract into a fresh folder and launch the new executable there. |
+
+Open **Restore** on the original computer under the same account and check
+that the active session appears before resuming. Sessions from 0.1.0 and
+0.1.1 keep their maps. The first upgrade from 0.1.0 converts completed
+records into summaries. Use the newer version afterward.
+
+### Where recovery data lives
 
 BorrowSpace keeps its journal in the current account's
 [local app data folder](https://doc.qt.io/qt-6/qstandardpaths.html).
@@ -176,10 +186,20 @@ replaces `~/.local/share`.
 
 ## Remove BorrowSpace
 
-Finish restoring or undoing the active session and verify your files.
-If you also want to remove completed summaries, choose **History → Clear history**.
-Close BorrowSpace, then remove the extracted program folder and its shortcuts.
-Local app data lives separately. Keep it whenever you are unsure whether a
-session is complete.
+Restore or undo any active session first. Check that your files are back.
+To remove completed summaries too, select **History → Clear history**.
+Close the app before removing it.
+
+| Package | How to remove it |
+| :--- | :--- |
+| Windows Setup | **Settings → Apps → Installed apps** (Windows 10 **Apps & features**). Find **BorrowSpace** and choose **Uninstall**. |
+| Windows portable | Remove the extracted app folder and any shortcuts you created. |
+| macOS | Move **BorrowSpace** from Applications to the Trash. |
+| Ubuntu | Remove the extracted program folder. |
+
+Removing the app leaves your [local journal](#where-recovery-data-lives),
+spare folders and separately saved working copies in place. Uninstalling
+does not restore files. If a transfer is incomplete, keep those folders
+and follow the [recovery guide](RECOVERY.md).
 
 [Installation problems](../SUPPORT.md) · [Local records and privacy](PRIVACY.md)

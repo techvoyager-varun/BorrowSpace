@@ -30,12 +30,19 @@ def test_guides_link_to_existing_files_and_sections():
 
 def test_download_and_install_commands_match_this_version():
     release = f"/releases/download/v{__version__}/"
-    for suffix in ("windows-x64.zip", "linux-x64.tar.gz", "macos-universal2.zip"):
+    for suffix in (
+        "windows-x64-setup.exe",
+        "windows-x64.zip",
+        "linux-x64.tar.gz",
+        "macos-universal2.zip",
+    ):
         name = f"BorrowSpace-{__version__}-{suffix}"
         for file in ("README.md", "docs/INSTALL.md", "site/index.html"):
             assert release + name in (ROOT / file).read_text(encoding="utf-8"), file
         assert name in (ROOT / "docs/BUILD.md").read_text(encoding="utf-8")
     guide = (ROOT / "docs/INSTALL.md").read_text(encoding="utf-8")
     assert release + "SHA256SUMS.txt" in guide
-    assert f'$zip = "BorrowSpace-{__version__}-windows-x64.zip"' in guide
+    assert "#verify" in guide and "Check my download" in guide
+    assert "powershell" not in guide.lower() and "```" not in guide
+    assert guide.index("windows-x64-setup.exe") < guide.index("windows-x64.zip")
     assert f"/releases/tag/v{__version__}" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

@@ -83,7 +83,8 @@ your edits and the parked file.
 
 ## 5. Restore or undo
 
-**Restore files** runs the copy checks in reverse. **Undo moves** returns
+**Restore files** copies from the spare back to the original folder. The
+checks run in the same order as on the way out. **Undo moves** returns
 files already moved and leaves untouched originals alone. On retry, the app
 uses saved checksums to reconcile duplicate or surviving copies. A different
 file at an original location requires your attention.
@@ -92,10 +93,24 @@ When the session finishes, the app tries to remove matching recovery maps
 and empty numbered folders. It leaves unrelated files in place. The journal
 keeps a limited summary and removes completed file records.
 
-> [!CAUTION]
-> A checksum can detect changed bytes. It cannot recover data from a lost
-> or failed drive. Keep a separate backup and use trusted local storage.
+## What the recovery tests check
 
-[Interrupted transfer tests](../tests/test_groups.py) ·
-[Recovery tests](../tests/test_recovery.py) ·
+These tests use generated files in temporary folders and simulate drive
+identities. They check the bytes on disk as well as the session status.
+
+| Interruption or conflict | Expected result |
+| --- | --- |
+| [The group cannot save its checksums](../tests/test_groups.py) | The original files remain in place. The group can be retried. |
+| [The process exits after removing the sources](../tests/test_process_recovery.py) | A new process reads the saved checksums and finishes the move or restore. The original bytes return and unrelated files remain. |
+| [A different drive takes the old drive letter](../tests/test_recovery.py) | Restore pauses. Reconnecting the original drive under a new letter lets it continue. |
+| [A working copy changes during verification](../tests/test_access.py) | **Save a copy** reports a failure. The parked file, map and session remain unchanged. |
+| [Saving the history summary fails](../tests/test_journal.py) | The journal keeps the active session and its recovery details. |
+
+> [!CAUTION]
+> A process interruption leaves the drives powered. These tests cannot
+> predict what a device will retain after power loss or hardware failure.
+> A checksum can detect changed bytes. Keep a separate backup.
+
+[Resume or undo a transfer](RECOVERY.md#resume-or-undo-a-transfer) ·
+[Manual recovery](RECOVERY.md#manual-recovery) ·
 [Storage and privacy](PRIVACY.md)

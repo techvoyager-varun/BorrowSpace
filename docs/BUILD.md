@@ -8,11 +8,12 @@
 To use the prebuilt app, follow the [installation guide](INSTALL.md).
 To build it yourself, install [CPython 3.12](https://www.python.org/downloads/)
 and [uv](https://docs.astral.sh/uv/getting-started/installation/) on the
-target operating system. Each build produces one archive.
+target operating system. Windows can produce both an installer and a portable ZIP.
 
-| Build target | CI runner | Archive written to `dist/` |
+| Build target | CI runner | Files written to `dist/` |
 | --- | --- | --- |
-| Windows x64 | `windows-latest` | `BorrowSpace-0.1.2-windows-x64.zip` |
+| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.1.2-windows-x64-setup.exe` |
+| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.1.2-windows-x64.zip` |
 | Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.1.2-linux-x64.tar.gz` |
 | macOS, Apple silicon and Intel | `macos-15-intel` | `BorrowSpace-0.1.2-macos-universal2.zip` |
 
@@ -96,9 +97,13 @@ build, leave `BORROWSPACE_NATIVE_TEST` unset and run
 
 **Windows PowerShell**
 
+Install [Inno Setup 6](https://jrsoftware.org/isdl.php) in its default
+location under `Program Files (x86)` to build Setup. CI uses the compiler
+on the Windows image. Omit `--windows-setup` for a portable ZIP only.
+
 ```powershell
 $env:BORROWSPACE_NATIVE_TEST = "1"
-uv run --frozen python packaging/build.py
+uv run --frozen python packaging/build.py --windows-setup
 ```
 
 **Ubuntu 24.04**
@@ -118,14 +123,71 @@ The [build script](../packaging/build.py) checks the version against
 It extracts the archive into a fresh folder, checks the executable,
 assets, licenses and Qt plugins, then launches the extracted app.
 
+The [Windows installer](../packaging/BorrowSpace.iss) uses that same staged
+folder and reads its version from the executable. A clean Windows runner
+[runs Setup twice](../packaging/test_setup.ps1), compares the installed
+files with the ZIP, checks the Start shortcut and Installed apps version,
+launches the GUI and runs the uninstaller. It checks that a fixture in
+the separate app data folder survives. The test runs only on hosted CI.
+
 On macOS, PyInstaller builds one `universal2` app. CI checks every bundled
 Mach-O binary with `lipo FILE -verify_arch x86_64 arm64`, verifies the
 ad hoc signature with `codesign` and runs the app on Intel. CI does
 not run the app on Apple silicon.
 
-After the checks pass, `dist/` contains the archive and a one-line
-`SHA256SUMS.txt` for that build. Run the [checksum command for your platform](INSTALL.md#verify-the-download)
-from `dist/`. The same command works with the three-line release file.
+Each build writes `dist/SHA256SUMS.txt` with one line per download.
+Use a fresh output directory to avoid mixing builds.
+
+## Check a download manually
+
+Prefer a graphical check? Use [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
+for the current release. To verify independently, save the package and its
+matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt)
+in one folder. Run the matching command from that folder. On a mismatch
+or error, stop. A hash match alone cannot identify the publisher.
+
+<details>
+<summary><strong>Windows · PowerShell</strong></summary>
+
+Choose the setup filename below, or set `$file` to
+`"BorrowSpace-0.1.2-windows-x64.zip"` for the portable build.
+
+```powershell
+& {
+    $file = "BorrowSpace-0.1.2-windows-x64-setup.exe"
+    $lines = @(Get-Content -LiteralPath ".\SHA256SUMS.txt" -ErrorAction Stop |
+        Where-Object { $_.EndsWith("  $file", [StringComparison]::Ordinal) })
+    if ($lines.Count -ne 1) { throw "Expected exactly one checksum for $file." }
+    $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash
+    if ($lines[0] -ne "$hash  $file") { throw "Checksum mismatch. Do not open this file." }
+    "Verified $file"
+}
+```
+
+</details>
+
+<details>
+<summary><strong>Ubuntu and macOS · Terminal</strong></summary>
+
+**Ubuntu**
+
+```sh
+archive=BorrowSpace-0.1.2-linux-x64.tar.gz
+awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
+    END { if (n == 1) print line }' SHA256SUMS.txt | sha256sum -c -
+```
+
+**macOS**
+
+```sh
+archive=BorrowSpace-0.1.2-macos-universal2.zip
+awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
+    END { if (n == 1) print line }' SHA256SUMS.txt | shasum -a 256 -c -
+```
+
+Expect **OK** beside the exact filename you downloaded.
+
+</details>
 
 ## Recreate the walkthrough
 
@@ -158,7 +220,7 @@ gh run download RUN_ID -D incoming
 uv run --frozen python packaging/assemble.py incoming --output release
 ```
 
-The [assembler](../packaging/assemble.py) checks the three filenames,
+The [assembler](../packaging/assemble.py) checks the four filenames,
 versions and checksums in `incoming/`. It verifies the copies in `release/`
 and writes a single `SHA256SUMS.txt` sorted by filename. Missing, extra
 or mismatched files stop assembly. Publication is a separate step.
@@ -166,8 +228,8 @@ or mismatched files stop assembly. Publication is a separate step.
 ### Verify the release folder
 
 - From `release/`, run `sha256sum -c SHA256SUMS.txt` on Ubuntu or
-  `shasum -a 256 -c SHA256SUMS.txt` on macOS. Expect **three** successful
-  results. Publish the three archives and the combined checksum file together.
+  `shasum -a 256 -c SHA256SUMS.txt` on macOS. Expect **four** successful
+  results. Publish Setup, the three archives and the checksum file together.
 - On each target, check the icon, layout, folder picker and drive list.
   Move and restore disposable files across independent volumes and compare
   their contents. Review [filesystem support](INSTALL.md#choose-compatible-drives)

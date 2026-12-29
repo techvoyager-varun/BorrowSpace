@@ -36,8 +36,12 @@ in 0.1.1. [See the measurements and limitations](docs/PERFORMANCE.md).
 - The saved session shows the actual available space on the original drive
   when it can identify that volume. Snapshots and shared blocks can make
   the result differ from the planned total.
-- Downloadable apps for macOS on Apple silicon and Intel, and Ubuntu Linux
-  on x64. The Windows x64 portable ZIP remains available.
+- [Windows Setup](docs/INSTALL.md#windows) installs for the current user,
+  adds a Start shortcut and supports removal through Settings. The portable
+  ZIP remains available. New downloads cover macOS on Apple silicon and
+  Intel, and Ubuntu Linux on x64.
+- [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
+  compares the selected package with its published SHA-256 in the browser.
 - An [installation guide for all three packages](docs/INSTALL.md), a
   [14-second walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#demo) and
   [examples for using a file on a second computer](docs/USING-FILES.md).
@@ -45,8 +49,8 @@ in 0.1.1. [See the measurements and limitations](docs/PERFORMANCE.md).
   paths, sizes and SHA-256 hashes on the spare and after restore.
 
 **Upgrading** keeps active sessions and their original recovery maps.
-Close the old app, extract the new ZIP to a fresh folder and use the same
-Windows account. Keep the journal and spare drives intact.
+Close the old app, run Setup or extract the portable ZIP to a fresh folder
+and use the same Windows account. Keep the journal and spare drives intact.
 
 [Compare 0.1.1 → 0.1.2](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.1.1...v0.1.2)
 

@@ -14,8 +14,10 @@
 
 | What you see | What to do |
 | --- | --- |
-| Windows cannot start the app | Check the [ZIP checksum](docs/INSTALL.md#verify-the-download). Extract the entire archive to a new folder. Keep `_internal` beside the executable. Leave Windows protections enabled. |
-| The Mac download will not open | Check Apple silicon versus Intel in **About This Mac**. The bundle is not notarized. Keep Gatekeeper enabled. See [installation options](docs/INSTALL.md#open-the-app). |
+| I downloaded source code or cannot find the EXE | Download [Windows Setup](docs/INSTALL.md#windows). After installation, open **Start → BorrowSpace**. |
+| Windows cannot start the app | [Check the download](docs/INSTALL.md#verify-the-download). If Windows blocks it, leave protections enabled. For the [portable ZIP](docs/INSTALL.md#windows-portable), extract the whole folder and keep `_internal` beside the executable. |
+| The Mac download will not open | The same ZIP contains code for both processors. The app is not notarized. Leave Gatekeeper on. See [Mac setup](docs/INSTALL.md#macos). |
+| **Checksum mismatch** | Do not open the file. Download the same version again from the [official release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest). If a fresh copy still fails, report the version and package name privately. |
 | Linux reports a missing Qt platform plugin | Check [Ubuntu dependencies](docs/BUILD.md#ubuntu-dependencies). Extract the entire TAR.GZ on a local filesystem with permissions and links intact. |
 | You need one parked file on another computer | [Find it on the right drive](docs/USING-FILES.md), copy it to a working folder and leave the parked version in place. |
 | A drive is missing | Reconnect it, open it in File Explorer and choose **Refresh**. A spare must be on a different local volume from the source. Two folders on C: share the same free space. |
