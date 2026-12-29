@@ -5,8 +5,6 @@ on:
     paths: ["site/**"]
   pull_request:
     paths: ["site/**", ".github/workflows/pages.yml"]
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +14,8 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      published: ${{ steps.link.outputs.published }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,11 +31,25 @@ jobs:
         working-directory: site
       - run: npm test
         working-directory: site
+      - name: Verify the public Windows download before deploying
+        id: link
+        if: github.ref == 'refs/heads/main'
+        working-directory: site
+        run: |
+          version=$(node -p "require('./package.json').version")
+          url="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/BorrowSpace-$version-windows-x64.zip"
+          if curl --silent --show-error --fail --location --head --retry 2 --output /dev/null "$url"; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            exit 1
+          else
+            echo "::notice::Waiting for the matching release before publishing the download page."
+          fi
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site/dist
   deploy:
-    if: github.event_name == 'release' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.published == 'true'
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
