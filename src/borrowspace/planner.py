@@ -56,29 +56,39 @@ def plan(
             proven_impossible=True,
         )
 
-    def score(result: dict[int, int]) -> tuple[int, int]:
-        return sum(sizes[i] for i in result), len(result)
-
     drives = sorted(range(len(capacities)), key=limits.__getitem__, reverse=True)
-    best = None
-    for tightest in (True, False):
-        result = _greedy(sizes, order, capacities, limits, drives, target, tightest)
-        if result and (best is None or score(result) < score(best)):
-            best = result
-            if score(best) == (target, 1):
-                return best
+    uniform = sizes[order[0]] == sizes[order[-1]]
+    best = best_score = None
+    if not uniform:
+        strategies = (True, False) if len(drives) > 1 else (True,)
+        for tightest in strategies:
+            result = _greedy(sizes, order, capacities, limits, drives, target, tightest)
+            if not result:
+                continue
+            score = sum(sizes[i] for i in result), len(result)
+            if best_score is None or score < best_score:
+                best, best_score = result, score
+                # If even the largest k-1 files fall short, an exact k-file plan is optimal.
+                if score[0] == target and sum(sizes[i] for i in order[: len(best) - 1]) < target:
+                    return best
 
-    if len(drives) <= _SEARCH_DRIVES:
-        # Equal-size files are interchangeable. No optimal plan needs more than
-        # ceil(target / size) copies, even in folders containing thousands.
+    if uniform or len(drives) <= _SEARCH_DRIVES:
+        # Reserve the largest group of interchangeable files. Once the other
+        # choices are made, this group only needs a count of whole-file slots.
         candidates = []
+        bulk = []
         for size, group in groupby(order, key=sizes.__getitem__):
+            # No optimal plan needs more than ceil(target / size) copies.
             count = (target - 1) // size + 1
-            candidates.extend(islice(group, min(count, _SEARCH_FILES + 1)))
+            files = list(islice(group, min(count, len(order))))
+            if len(files) >= len(bulk):
+                files, bulk = bulk, files
+            candidates.extend(files)
             if len(candidates) > _SEARCH_FILES:
                 break
         else:
-            best, completed = _search(sizes, candidates, capacities, limits, target, best)
+            candidates.sort(key=sizes.__getitem__, reverse=True)
+            best, completed = _search(sizes, candidates, bulk, capacities, limits, target, best)
             if not best and completed:
                 raise PlanningError(
                     "No whole-file allocation fits the drive capacities and file size limits.",
@@ -131,9 +141,11 @@ def _greedy(sizes, order, capacities, limits, drives, target, tightest):
     return dict(picks[:count] + [(i, drive)])
 
 
-def _search(sizes, order, capacities, limits, target, best):
-    """Branch and bound over small inputs. Report whether search completed."""
+def _search(sizes, order, bulk, capacities, limits, target, best):
+    """Branch on individual candidates and solve the repeated group in one step."""
+    unit = sizes[bulk[0]]
     suffix = [0] * (len(order) + 1)
+    suffix[-1] = len(bulk) * unit
     for k in reversed(range(len(order))):
         suffix[k] = suffix[k + 1] + sizes[order[k]]
 
@@ -141,10 +153,11 @@ def _search(sizes, order, capacities, limits, target, best):
     picks = {}
     seen = {}
     best_score = (sum(sizes[i] for i in best), len(best)) if best else (suffix[0] + 1, 0)
+    best_bulk = None
     budget = _STATE_BUDGET
 
     def visit(k, total):
-        nonlocal best, best_score, budget
+        nonlocal best, best_score, best_bulk, budget
         if not budget or total + suffix[k] < target:
             return
         budget -= 1
@@ -152,12 +165,25 @@ def _search(sizes, order, capacities, limits, target, best):
             if (total, len(picks)) < best_score:
                 best_score = (total, len(picks))
                 best = picks.copy()
+                best_bulk = None
+            return
+        if k == len(order):
+            needed = (target - total - 1) // unit + 1
+            score = total + needed * unit, len(picks) + needed
+            if score >= best_score:
+                return
+            slots = sum(free // unit for d, free in enumerate(space) if limits[d] >= unit)
+            if slots >= needed:
+                best_score = score
+                best = picks.copy()
+                # Materialize potentially thousands of assignments only once.
+                best_bulk = space.copy(), needed
             return
         i = order[k]
         size = sizes[i]
         # With zero excess already achieved, a better plan must use fewer files.
         slots = best_score[1] - len(picks) - 1
-        if best_score[0] == target and total + size * slots < target:
+        if best_score[0] == target and total + max(size, unit) * slots < target:
             return
         # The same residual capacities imply the same total already placed.
         state = (k, tuple(space))
@@ -166,11 +192,14 @@ def _search(sizes, order, capacities, limits, target, best):
         seen[state] = len(picks)
         tried = set()
         for drive, remaining in enumerate(space):
-            if size > limits[drive] or size > remaining or remaining in tried:
+            if size > limits[drive] or size > remaining:
                 continue
-            # Both drives that can accept this file can accept every smaller
-            # file under their per-file limits, so equal free space is symmetric.
-            tried.add(remaining)
+            # Later candidates are smaller, but the reserved group may be larger.
+            # Equal space is symmetric only when the group fits both size limits.
+            profile = remaining, limits[drive] >= unit
+            if profile in tried:
+                continue
+            tried.add(profile)
             picks[i] = drive
             space[drive] -= size
             visit(k + 1, total + size)
@@ -179,4 +208,16 @@ def _search(sizes, order, capacities, limits, target, best):
         visit(k + 1, total)
 
     visit(0, 0)
+    if best_bulk:
+        free, needed = best_bulk
+        files = iter(bulk)
+        for drive in sorted(range(len(free)), key=free.__getitem__):
+            if limits[drive] < unit:
+                continue
+            count = min(free[drive] // unit, needed)
+            for index in islice(files, count):
+                best[index] = drive
+            needed -= count
+            if not needed:
+                break
     return best, budget > 0
