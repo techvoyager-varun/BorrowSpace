@@ -21,6 +21,13 @@ after(async () => {
 const releases = 'https://github.com/techvoyager-varun/BorrowSpace/releases'
 const original = ['6 GB free', '12 GB free', '12 GB free']
 const moved = ['30 GB free', '0 GB free', '0 GB free']
+const staticTypes = ['document', 'font', 'image', 'script', 'stylesheet']
+
+async function checkStorage(page) {
+  assert.deepEqual(await page.context().storageState({ indexedDB: true }), { cookies: [], origins: [] })
+  assert.equal(await page.evaluate(() => sessionStorage.length), 0)
+  assert.deepEqual(await page.evaluate(() => caches.keys()), [])
+}
 
 for (const mobile of [false, true]) {
   test(mobile ? 'Small screen, reduced motion and no WebGL' : 'Desktop with 3D animation', async t => {
@@ -29,8 +36,25 @@ for (const mobile of [false, true]) {
       reducedMotion: mobile ? 'reduce' : 'no-preference',
     })
     t.after(() => page.close())
-    page.setDefaultTimeout(10000)
+    const base = server.resolvedUrls.local[0]
     const errors = []
+    const requests = []
+    // Refuse unexpected traffic before it leaves the browser. Also surface
+    // CSP violations, which Chrome can block before a request is made.
+    await page.route('**/*', route => {
+      const request = route.request()
+      const url = request.url()
+      requests.push(url)
+      const staticAsset = staticTypes.includes(request.resourceType()) || url === base + 'icon.svg'
+      if (staticAsset && url.startsWith(base) && !new URL(url).search && request.method() === 'GET') {
+        return route.continue()
+      }
+      errors.push(`Unexpected request: ${request.method()} ${url}`)
+      return route.abort()
+    })
+    page.on('console', message => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
     page.on('pageerror', error => errors.push(error.message))
     page.on('response', response => {
       if (response.status() >= 400) errors.push(response.url())
@@ -46,11 +70,14 @@ for (const mobile of [false, true]) {
       })
     }
 
-    await page.goto(server.resolvedUrls.local[0])
+    await page.goto(base)
     await page.evaluate(() => document.fonts.ready)
+    const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')
+    assert.match(policy, /connect-src 'none'/)
+    assert.equal(await page.locator('meta[name=referrer]').getAttribute('content'), 'no-referrer')
+    const fallback = page.locator('#stack img')
     if (mobile) {
-      await page.waitForFunction(() => window.webglAttempted)
-      const fallback = page.locator('#stack img')
+      assert.ok(!await page.evaluate(() => window.webglAttempted))
       assert.ok(await fallback.isVisible())
       assert.ok(await fallback.evaluate(img => img.naturalWidth > 0))
     } else {
@@ -67,6 +94,7 @@ for (const mobile of [false, true]) {
     )
     await checkWidth()
     assert.deepEqual(await free(), original)
+    const initialRequests = requests.length
     for (const [button, status, expected] of [
       ['Try a move', '24 GB moved', moved],
       ['Restore', 'Files restored', original],
@@ -76,9 +104,18 @@ for (const mobile of [false, true]) {
       if (!mobile) await page.getByText(status, { exact: true }).waitFor()
       assert.equal(await page.locator('#status').textContent(), status)
       assert.deepEqual(await free(), expected)
+      await checkStorage(page)
       await checkWidth()
     }
 
+    if (mobile) {
+      // With motion enabled, WebGL is unavailable. Keep the fallback
+      // and avoid requesting the 3D bundle in either case.
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await page.waitForFunction(() => window.webglAttempted)
+      assert.ok(await fallback.isVisible())
+      assert.ok(!requests.some(url => url.includes('/sculpture-')))
+    }
     await page.getByRole('link', { name: 'FAQ' }).click()
     await page.waitForURL('**/BorrowSpace/#faq')
     const questions = page.locator('#faq details')
@@ -88,6 +125,9 @@ for (const mobile of [false, true]) {
       assert.ok(await question.locator('p').first().isVisible())
     }
     await checkWidth()
+    // Chrome can revalidate the favicon on hash navigation with routing enabled.
+    assert.deepEqual(requests.slice(initialRequests).filter(url => url !== base + 'icon.svg'), [])
+    await checkStorage(page)
     assert.deepEqual(errors, [])
   })
 }

@@ -260,11 +260,11 @@ function makeStack(scene) {
   }
 }
 
-export function mountSculpture(canvas, onFail) {
+export function mountSculpture(canvas, onFail, context) {
   const scene = new THREE.Scene()
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 40)
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  let renderer, resize, compose, frame = 0, stopped = false
+  let renderer, resize, compose, frame = 0, stopped = false, visible = true
   let progress = 0, desired = 0, yaw = 0, pitch = 0, dx = 0, dy = 0
 
   function draw() {
@@ -292,10 +292,10 @@ export function mountSculpture(canvas, onFail) {
     if (yaw !== dx || pitch !== dy || progress !== desired) invalidate()
   }
   function invalidate() {
-    if (!frame && !stopped) frame = requestAnimationFrame(draw)
+    if (!frame && !stopped && visible) frame = requestAnimationFrame(draw)
   }
   function point(event) {
-    if (motion.matches || event.pointerType === 'touch') return
+    if (!visible || motion.matches || event.pointerType === 'touch') return
     dx = .075 * (event.clientX * 2 / innerWidth - 1)
     dy = .048 * (1 - event.clientY * 2 / innerHeight)
     invalidate()
@@ -335,8 +335,15 @@ export function mountSculpture(canvas, onFail) {
     desired = THREE.MathUtils.clamp(value, 0, 1)
     invalidate()
   }
+  function setVisible(value) {
+    if (visible === value) return
+    visible = value
+    if (visible) return invalidate()
+    cancelAnimationFrame(frame)
+    frame = dx = dy = 0
+  }
   try {
-    const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
+    context ??= canvas.getContext('webgl2', { alpha: true, antialias: true })
     if (!context) throw new Error('WebGL2 unavailable')
     renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -359,5 +366,5 @@ export function mountSculpture(canvas, onFail) {
   } catch {
     fail()
   }
-  return { setProgress, destroy }
+  return { setProgress, setVisible, destroy }
 }

@@ -2,6 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'">
+    <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f5ef">
     <link rel="canonical" href="https://techvoyager-varun.github.io/BorrowSpace/">
@@ -71,7 +73,7 @@
         </div>
         <figure class="model" id="stack" aria-label="Three stacked drives. The orange drive moves files to the white and graphite drives in this simulation.">
           <div class="registration" aria-hidden="true"></div>
-          <img class="still" src="./stack.png" width="1050" height="910" alt="" fetchpriority="high">
+          <img class="still" src="./stack.webp" width="1050" height="910" alt="" fetchpriority="high">
           <canvas aria-hidden="true"></canvas>
         </figure>
 
@@ -170,6 +172,11 @@
           <details>
             <summary>Does it work offline?</summary>
             <p>Yes. The desktop app works locally, with no sign-in or file uploads. BorrowSpace is free and open source under the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/LICENSE">MIT license</a>.</p>
+          </details>
+          <details>
+            <summary>What does this website collect?</summary>
+            <p>The demo uses sample numbers and never reads your files. This site sets no cookies and uses no analytics or trackers. GitHub Pages handles your browser’s requests and <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">logs your IP address</a> for security.</p>
+            <p>Read the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/PRIVACY.md">privacy guide</a> for details about the site and the desktop app’s local recovery records.</p>
           </details>
         </div>
       </section>

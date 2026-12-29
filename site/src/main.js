@@ -11,12 +11,25 @@ const meters = Array.from(simulation.querySelectorAll('.meter'), meter => ({
 }))
 
 let sculpture
+let inView = false
+let requested = false
 let progress = 0
 let target = 0
 let frame = 0
 
-// Leave the static rendering visible until Three.js has rendered successfully.
-// The example also works on computers without WebGL.
+// The static image and controls work without Three.js. Load it only once
+// the illustration is in view and the browser can use the animation.
+function refreshModel() {
+  const animate = !reduced.matches && !navigator.connection?.saveData
+  if (sculpture) {
+    model.classList.toggle('ready', animate)
+    sculpture.setVisible(animate && inView)
+  }
+  if (!inView || !animate || requested) return
+  requested = true
+  loadModel()
+}
+
 async function loadModel() {
   let failed = false
   function fallback() {
@@ -25,12 +38,15 @@ async function loadModel() {
     sculpture = undefined
   }
   try {
+    const canvas = model.querySelector('canvas')
+    const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
+    if (!context) return
     const { mountSculpture } = await import('./sculpture.js')
-    const instance = mountSculpture(model.querySelector('canvas'), fallback)
+    const instance = mountSculpture(canvas, fallback, context)
     if (failed) return
     sculpture = instance
     sculpture.setProgress(progress)
-    model.classList.add('ready')
+    refreshModel()
   } catch {
     fallback()
   }
@@ -87,9 +103,13 @@ function toggleMove() {
 button.hidden = false
 button.addEventListener('click', toggleMove)
 reduced.addEventListener('change', () => {
+  refreshModel()
   if (reduced.matches && frame) {
     cancelAnimationFrame(frame)
     finish()
   }
 })
-loadModel()
+new IntersectionObserver(([entry]) => {
+  inView = entry.isIntersecting
+  refreshModel()
+}).observe(model)
