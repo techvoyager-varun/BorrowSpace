@@ -24,7 +24,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15-intel, windows-latest]
+        include:
+          - os: ubuntu-24.04
+            package: linux-x64
+          - os: macos-15
+            package: macos-arm64
+          - os: macos-15-intel
+            package: macos-x64
+          - os: windows-latest
+            package: windows-x64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,27 +47,62 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libdbus-1-3
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libdbus-1-3 libx11-xcb1 libxcb-cursor0 \
+            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xkb1 \
+            libxkbcommon-x11-0 libxrender1 libfontconfig1 libsm6 libice6 xvfb xauth
       - run: uv sync --frozen
       - name: Lint and check formatting
         if: runner.os == 'Linux'
         run: |
           uv run --frozen ruff check .
           uv run --frozen ruff format --check .
-      - run: uv run --frozen pytest -q
+      - run: uv run --frozen pytest -q -rs
       - name: Start the GUI offscreen
         run: uv run --frozen python -m borrowspace --smoke-test
         timeout-minutes: 2
 
-      - name: Package and smoke-test the extracted executable
-        if: runner.os == 'Windows'
-        run: uv run --frozen python packaging/build.py
+      - name: Package and test extracted app with native and offscreen Qt
+        env:
+          BORROWSPACE_NATIVE_TEST: "1"
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a uv run --frozen python packaging/build.py
+          else
+            uv run --frozen python packaging/build.py
+          fi
+          test -f dist/BorrowSpace-*-${{ matrix.package }}.*
+      - name: Verify 1,024 files across a temporary ext4 volume
+        if: runner.os == 'Linux'
+        timeout-minutes: 6
+        run: |
+          image="$(mktemp "$RUNNER_TEMP/borrowspace.XXXXXX")"
+          disk="$(mktemp -d "$RUNNER_TEMP/spare.XXXXXX")"
+          truncate -s 512M "$image"
+          mkfs.ext4 -q -F "$image"
+          sudo mount -o loop "$image" "$disk"
+          trap 'sudo umount "$disk"' EXIT
+          sudo chown "$(id -u):$(id -g)" "$disk"
+          sudo udevadm settle
+          uv run --frozen python tools/benchmark.py --spare "$disk" --files 1024
+      - name: Verify 1,024 files across a temporary APFS volume
+        if: runner.os == 'macOS'
+        timeout-minutes: 9
+        run: |
+          label="BorrowSpace-$(uuidgen)"
+          image="$RUNNER_TEMP/$label.dmg"
+          hdiutil create -quiet -size 512m -fs APFS -volname "$label" -format UDRW "$image"
+          hdiutil attach -nobrowse "$image"
+          disk="/Volumes/$label"
+          trap 'hdiutil detach "$disk"' EXIT
+          uv run --frozen python tools/benchmark.py --spare "$disk" --files 1024
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: runner.os == 'Windows'
         with:
-          name: BorrowSpace-windows-x64
+          name: BorrowSpace-${{ matrix.package }}
           path: |
-            dist/BorrowSpace-*-windows-x64.zip
+            dist/BorrowSpace-*
             dist/SHA256SUMS.txt
           if-no-files-found: error
           compression-level: 0

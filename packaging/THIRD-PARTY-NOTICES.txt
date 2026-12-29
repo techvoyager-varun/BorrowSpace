@@ -1,5 +1,5 @@
-BorrowSpace for Windows
-=======================
+BorrowSpace for {system} {arch}
+=============================
 
 The application code is available under the MIT license in LICENSE.txt.
 Source and build instructions are at https://github.com/techvoyager-varun/BorrowSpace
@@ -16,9 +16,9 @@ to debug your modifications. See licenses/LGPL-3.0.txt and licenses/GPL-3.0.txt
 for the full terms, including the disclaimer of warranty.
 
 To use a modified library, close BorrowSpace, copy the entire application
-folder, then replace the corresponding files in _internal/PySide6 or
-_internal/shiboken6 in that copy. Keep the same names and directory layout.
-Use a compatible x64 build for the same Python and Qt ABI. You can also
+folder, then replace the corresponding files in {runtime}/PySide6 or
+{runtime}/shiboken6 in that copy. Keep the same names and directory layout.
+Use a compatible {arch} build for the same Python and Qt ABI. You can also
 rebuild BorrowSpace using your own builds of the Python packages.
 
 Corresponding upstream sources, including build scripts, are available at
@@ -37,14 +37,13 @@ CPython {python} and bundled libraries
 Copyright Python Software Foundation and other contributors.
 See licenses/Python.txt and https://www.python.org/downloads/source/
 
-OpenSSL 3 libcrypto, included with CPython
+OpenSSL 3 libcrypto, where bundled
 Copyright The OpenSSL Project Authors.
-See the Apache License 2.0 in licenses/Python.txt.
+See the Apache License 2.0 in licenses/PyInstaller.txt.
 
 PyInstaller {pyinstaller} bootloader, loader and runtime hooks
 Copyright PyInstaller Development Team and the respective contributors.
 See licenses/PyInstaller.txt for the GPL terms, bootloader exception and
 Apache License 2.0 for the runtime hooks.
 
-Microsoft Visual C++ runtime components
-Copyright Microsoft Corporation. All rights reserved.
+{platform_note}
