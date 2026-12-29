@@ -26,9 +26,11 @@ if ($files.Count -lt 2) { throw 'Missing portable files.' }
 $exe = Join-Path $app 'Borrow Space.exe'
 $oldExe = Join-Path $app 'BorrowSpace.exe'
 $shell = New-Object -ComObject WScript.Shell
-if ($setup[0].VersionInfo.ProductName -ne 'Borrow Space' -or
-    $setup[0].VersionInfo.FileDescription -ne 'Borrow Space Setup') {
-    throw 'Incorrect Windows installer name.'
+# Inno Setup pads fixed-width version resource strings with trailing spaces.
+$product = $setup[0].VersionInfo.ProductName.TrimEnd(' ')
+$description = $setup[0].VersionInfo.FileDescription.TrimEnd(' ')
+if ($product -cne 'Borrow Space' -or $description -cne 'Borrow Space Setup') {
+    throw "Unexpected installer product '$product' or description '$description'."
 }
 if (!(Test-Path -LiteralPath $data)) {
     New-Item -ItemType Directory -Path $data | Out-Null
@@ -63,12 +65,12 @@ foreach ($step in @('Install', 'Upgrade', 'Reinstall')) {
     $link = $shell.CreateShortcut($shortcut)
     $version = (Get-Item -LiteralPath $exe).VersionInfo
     if ($link.TargetPath -ne $exe -or $info.DisplayVersion -ne $version.ProductVersion -or
-        $info.DisplayName -ne 'Borrow Space' -or $version.ProductName -ne 'Borrow Space' -or
-        $info.DisplayIcon.Trim('"') -ne $exe) {
-        throw 'Incorrect shortcut, display name, icon or installed version.'
+        $info.DisplayName -cne 'Borrow Space' -or $version.ProductName -cne 'Borrow Space' -or
+        ($info.DisplayIcon -replace ',0$', '').Trim('"') -ne $exe) {
+        throw "$step failed. Target '$($link.TargetPath)', name '$($info.DisplayName)', icon '$($info.DisplayIcon)', version '$($info.DisplayVersion)', product '$($version.ProductName)'."
     }
     if ((Test-Path -LiteralPath $oldExe) -or (Test-Path -LiteralPath $oldShortcut)) {
-        throw 'Obsolete executable or shortcut remains.'
+        throw "Obsolete executable remains $(Test-Path -LiteralPath $oldExe). Obsolete shortcut remains $(Test-Path -LiteralPath $oldShortcut)."
     }
     foreach ($file in $files) {
         $relative = [IO.Path]::GetRelativePath($payload, $file.FullName)
