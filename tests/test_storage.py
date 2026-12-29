@@ -177,6 +177,19 @@ def test_nonstandard_cloud_folder(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows only")
+def test_windows_long_temp_path_with_short_environment_name(monkeypatch):
+    local = Path(r"C:\Users\runneradmin\AppData\Local")
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    for key in ("TEMP", "TMP"):
+        monkeypatch.setenv(key, r"C:\Users\RUNNER~1\AppData\Local\Temp")
+    # Check the lexical guard alone. This user profile need not exist.
+    storage._check_roots(local / "Temp" / "sample.mp4")
+    for folder in (local / "Browser", local / "Temp" / "AppData", local / "Temporary"):
+        with pytest.raises(ValueError):
+            storage._check_roots(folder / "sample.mp4")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows only")
 def test_system_and_application_folders_are_pruned(tmp_path):
     private = sample(tmp_path / "AppData" / "Local" / "item.dat")
     system = sample(tmp_path / "internal" / "item.dat")

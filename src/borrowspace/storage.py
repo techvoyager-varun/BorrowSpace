@@ -263,6 +263,7 @@ def _unsafe_name(name: str) -> bool:
 
 def _check_roots(path: Path) -> None:
     if _WINDOWS:
+        temp = os.getenv("TEMP") or os.getenv("TMP")
         for key in (
             "OneDrive",
             "OneDriveCommercial",
@@ -277,10 +278,11 @@ def _check_roots(path: Path) -> None:
             value = os.getenv(key)
             if value and path.is_relative_to(Path(value)):
                 if key == "LOCALAPPDATA" and path.is_relative_to(Path(value) / "Temp"):
+                    # TEMP can use an 8.3 alias while the selected path uses long names.
+                    temp = str(Path(value) / "Temp")
                     continue
                 raise ValueError(f"System or synced folder: {path}")
         # Keep ordinary temp directories usable, including sandboxed Windows temp paths.
-        temp = os.getenv("TEMP") or os.getenv("TMP")
         for i, part in enumerate(path.parts):
             if part.casefold() != "appdata":
                 continue
