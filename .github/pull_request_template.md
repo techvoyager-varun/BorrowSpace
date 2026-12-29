@@ -1,16 +1,20 @@
 ## What changes for users?
 
-<!-- Describe the problem and the result. Link a related issue if helpful. -->
+<!-- Explain the problem and the result. Link the issue if there is one.
+For an internal change, describe the behavior that should stay the same. -->
 
-## How did you test it?
+## How did you check it?
 
-<!-- List commands and results, platforms and relevant filesystems.
-Mention anything you couldn't check. Use generated files in examples. -->
+<!-- Include commands and results, relevant operating systems, filesystems
+or browsers, and anything you couldn't test. Use generated files only.
+For a speed claim, include the workload and before-and-after measurements. -->
 
-## What happens if a transfer stops?
+## What happens if work stops?
 
-<!-- For changes to scanning, planning, moving or restoring, explain how you
-checked recovery and protected unrelated files. Remove this section if unrelated. -->
+<!-- Remove this section if unrelated.
+For a transfer, describe which copies remain and how you checked resume or undo.
+For wireless sharing, describe what a receiver can read and what happens
+after stopping the share or losing the connection. -->
 
-- [ ] I checked the report and attachments for private names, paths, drive IDs,
-      journals and recovery maps.
+- [ ] I checked the text and attachments for personal file names, paths,
+      drive IDs, journals, recovery maps and private sharing details.

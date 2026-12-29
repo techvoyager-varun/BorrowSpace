@@ -1,37 +1,235 @@
 <p>
   <a href="README.md"><img src="src/borrowspace/assets/icon.png" width="20" alt=""> <strong>BorrowSpace</strong></a>
-  &nbsp; / &nbsp; <a href="docs/BUILD.md">Build</a> &nbsp; · &nbsp; <a href="CODE_OF_CONDUCT.md">Code of conduct</a>
+  &nbsp; / &nbsp; <a href="SUPPORT.md">Get help</a> &nbsp; · &nbsp; <a href="SECURITY.md">Safety</a> &nbsp; · &nbsp; <a href="CODE_OF_CONDUCT.md">Code of conduct</a>
 </p>
 
 # Contributing to BorrowSpace
 
-A small example of a failed move, an unclear message or a confusing recovery
-step can be as useful as a code change. [Open an issue](https://github.com/techvoyager-varun/BorrowSpace/issues/new/choose)
-using invented names and sizes. For possible data loss or exposure of private
-information, [report privately](SECURITY.md).
+A clearer restore message, a test on a different drive or a reproducible bug
+report can help someone get their files back. Start with the task closest to
+what you noticed.
+
+[Report a problem](#report-a-problem-or-suggest-a-feature) ·
+[Run the app](#start-the-desktop-app) ·
+[Find the code](#find-the-relevant-code) ·
+[Test transfers](#test-file-transfers) ·
+[Wireless sharing](#test-wireless-sharing) ·
+[Packaging](#check-packaging-changes) ·
+[Website](#work-on-the-website) ·
+[Pull requests](#send-a-pull-request)
+
+> [!IMPORTANT]
+> **If a file is missing or private information was exposed**, keep both
+> locations and the recovery records intact. Follow the
+> [recovery guide](docs/RECOVERY.md) and [report privately on GitHub](https://github.com/techvoyager-varun/BorrowSpace/security/advisories/new).
+> Use generated files for tests. Keep your own files and active sessions
+> separate from development work.
+
+## Report a problem or suggest a feature
+
+| You want to… | Where to start | What helps |
+| :--- | :--- | :--- |
+| Get help with a move | [Common problems](SUPPORT.md) or [Discussions](https://github.com/techvoyager-varun/BorrowSpace/discussions) | The screen title, the last action and what you can still see on each drive. |
+| Report a reproducible bug | [Search issues](https://github.com/techvoyager-varun/BorrowSpace/issues), then choose [Bug report](https://github.com/techvoyager-varun/BorrowSpace/issues/new/choose) | App version, package, OS, filesystems, steps, expected result and what happened. |
+| Suggest a feature | Choose [Feature request](https://github.com/techvoyager-varun/BorrowSpace/issues/new/choose) | The task, where it gets difficult and what a successful result looks like. |
+| Improve a guide | [Installation](docs/INSTALL.md), [working copies](docs/USING-FILES.md) or [wireless sharing](docs/WIRELESS.md) | The step you followed, the exact button label and a clearer instruction. |
+| Fix a specific problem | [Find the code and tests](#find-the-relevant-code) | A small example that reproduces the problem and passes after the fix. |
+
+**Example report using invented details**
+
+> On Windows 11 with the portable ZIP, I used two generated videos named
+> `clip.mp4` in different folders. I moved both to an NTFS spare. In
+> **Restore**, I sorted by name, selected the second video and chose
+> **Save a copy**. I expected the 8 MB video and received the 3 MB one.
+> Both parked files were still present.
+
+For an interruption, say whether the operation was moving, restoring or
+saving a separate copy. Share only what you already know. You can leave
+out any step that would put the remaining copies at risk.
 
 ## Start the desktop app
 
-Use CPython 3.12 and [uv](https://docs.astral.sh/uv/getting-started/installation/).
-The release targets Windows x64, Ubuntu 24.04 x64 and macOS. A single
-universal Mac package includes both Apple silicon and Intel code.
-On Ubuntu, check the [Qt dependencies](docs/BUILD.md#ubuntu-dependencies)
-and use an X11 or XWayland desktop. Run these commands from the repository
-root in PowerShell or a terminal.
+Use Git, CPython 3.12 and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+For Ubuntu, check the [Qt libraries](docs/BUILD.md#ubuntu-dependencies).
+The commands below also work in PowerShell.
 
 ```sh
+git clone https://github.com/techvoyager-varun/BorrowSpace.git
+cd BorrowSpace
 uv sync --frozen --python 3.12
-uv run --frozen python -m borrowspace
+uv run --frozen python -m borrowspace --smoke-test
 ```
 
-Choose **Try a sample** to explore the interface without moving files.
-Normal launches use the current account's [local journal](docs/INSTALL.md#upgrade).
-For an isolated start, use the smoke test below.
+The smoke test runs offscreen with its own temporary journal. It renders
+the sample and moves a generated file out and back in one temporary folder.
+A successful run exits with status zero.
+
+For the interactive app, run `uv run --frozen python -m borrowspace`.
+A normal launch uses the current account's [local journal](docs/INSTALL.md#where-recovery-data-lives).
+If you have an active session, use the isolated smoke test or the automated
+tests while working on changes.
+
+**First walkthrough** · Choose **Try a sample**, inspect the six files,
+then choose **Simulate move** and **Simulate restore**. The sample needs
+no spare drive.
+
+## Find the relevant code
+
+| Task | Start here | Useful tests |
+| :--- | :--- | :--- |
+| Explain a skipped file or missing drive | [Volume discovery and scanning](src/borrowspace/storage.py) | [File selection](tests/test_storage.py) · [Unix volumes](tests/test_unix_storage.py) |
+| Improve how whole files fit across drives | [Planner](src/borrowspace/planner.py) | [Exact fits, limits and repeated sizes](tests/test_planner.py) |
+| Change move order, pause or restore | [Engine](src/borrowspace/engine.py) · [File operations](src/borrowspace/transfer.py) | [Groups](tests/test_groups.py) · [Recovery](tests/test_recovery.py) |
+| Change saved progress or history | [SQLite journal](src/borrowspace/journal.py) | [Migration and retention](tests/test_journal.py) · [Restart](tests/test_process_recovery.py) |
+| Fix a sorted selection or progress display | [Window](src/borrowspace/window.py) · [Tables](src/borrowspace/views.py) · [Widgets](src/borrowspace/widgets.py) | [Working copies](tests/test_access.py) · [Large lists](tests/test_large_ui.py) |
+| Test a wireless connection or a media seek | [Peer connection](src/borrowspace/wireless/peer.py) · [On-demand access](src/borrowspace/wireless/access.py) | [Pairing and storage](tests/test_wireless_peer.py) · [Reading ranges](tests/test_wireless_access.py) |
+| Check a guide or a release link | [README](README.md) · [Installation](docs/INSTALL.md) · [Build](docs/BUILD.md) | [Document links and filenames](tests/test_documentation.py) |
+
+For the example report above, start with the existing sorted-selection test.
+It runs the Qt window with generated files and simulates the destination
+picker. It checks both saving and cancelling.
+
+```sh
+uv run --frozen pytest -q tests/test_access.py::test_save_from_sorted_table
+```
 
 ## Test file transfers
 
-Use generated data in temporary folders and a separate temporary journal.
-Keep personal files and active sessions out of tests and screenshots.
+Use temporary folders and a separate journal. The
+[session tests](tests/test_sessions.py) show how to give real files simulated
+volume identities. This lets most tests run on a single drive.
+
+### Check the interruption points
+
+Read [how a file moves](docs/HOW-IT-WORKS.md) before changing the transfer
+order. The destination must be flushed, published and verified before the
+original can be removed. The journal records the staged checksums before
+publication.
+
+| Situation | What to check |
+| :--- | :--- |
+| One file fails while others finish | A complete copy of every file remains. The journal reflects each outcome. |
+| The process exits before the status update | A fresh process can finish the move or restore using saved checksums. Unrelated files survive. |
+| A new file occupies the original path | Restore leaves both versions intact and identifies the conflict. |
+| Someone edits a working copy | The parked bytes and recovery map stay unchanged. Restore returns the original contents. |
+
+```sh
+uv run --frozen pytest -q tests/test_groups.py tests/test_recovery.py tests/test_process_recovery.py
+```
+
+The process tests stop only their own child interpreter. They exercise
+recovery with the drives still powered. They cannot reproduce hardware
+failure or a power cut.
+
+### Test wireless sharing
+
+[Wireless sharing](docs/WIRELESS.md) is optional. Local moves and restores
+work offline by default. For sharing changes, use generated files and
+devices you control on a trusted local network.
+
+1. Start with sharing off. Check that the sample and a local round trip
+   still work without a network connection.
+2. Open **Wireless** on both computers. Use **Share space** on the host,
+   connect the borrower and store one generated file. Keep the local copy.
+   Use **Read** to check on-demand access over TLS.
+3. Stop sharing during a read. Check what both computers report, try a
+   new read and compare the original bytes afterward.
+
+```sh
+uv run --frozen pytest -q tests/test_wireless_peer.py tests/test_wireless_access.py
+```
+
+The [desktop privacy tests](tests/test_privacy.py) cover the default local
+workflow. When reporting a manual check, say which devices you used and
+whether you tested on one computer or across a real LAN. Omit addresses,
+invitations, keys, backup files and private links.
+
+### Try separate volumes
+
+The optional [three-volume test](tests/test_sessions.py) creates disposable
+subfolders in three existing, writable locations. Set `BORROWSPACE_TEST_VOLUMES`
+to the three paths separated by `;` on Windows or `:` on macOS and Linux.
+Leave it unset for normal runs.
+
+```sh
+uv run --frozen pytest -q tests/test_sessions.py::test_temporary_volumes
+```
+
+Use [compatible volumes](docs/INSTALL.md#choose-compatible-drives) with
+independent free space. For speed comparisons, use the
+[two-volume benchmark](docs/PERFORMANCE.md#reproduce-the-test) and keep
+the workload, drives and filesystem the same. Report the file count, byte
+total and before-and-after times. Mention any difference in the setup.
+
+## Check packaging changes
+
+The [desktop workflow](.github/workflows/ci.yml) builds four downloads.
+It extracts the three archives and starts each app with offscreen and
+native Qt. The [build guide](docs/BUILD.md) covers local builds.
+
+| Download | What CI checks |
+| :--- | :--- |
+| Windows x64 Setup | Installs and reinstalls for the runner account, checks the Start shortcut and version, launches the app, then checks uninstall and retention of a test file in app data. |
+| Windows x64 portable ZIP | Compares each extracted file with its installed counterpart by SHA-256. |
+| macOS universal ZIP | Checks Intel and Apple silicon code and the ad hoc signature. Runs the app on Intel and moves 1,024 files out and back on a temporary APFS volume. |
+| Ubuntu 24.04 x64 TAR.GZ | Uses Xvfb for X11 and moves 1,024 files out and back on a temporary ext4 volume. |
+
+The [installer test](packaging/test_setup.ps1) runs only on disposable
+GitHub-hosted Windows runners. The [Windows build](packaging/build.py)
+accepts `--windows-setup` to produce Setup alongside the ZIP. For changes to
+filenames or release checks, see the [assembler](packaging/assemble.py)
+and its [tests](tests/test_assemble.py).
+
+Reports from Apple silicon hardware or a separate physical USB drive help
+cover gaps in CI. Include the package and filesystem you tried and any
+launch restriction you saw. Keep system protections enabled.
+
+## Work on the website
+
+Use Node 24 and Chrome. From the repository root, start the preview with
+the following commands.
+
+```sh
+cd site
+npm ci
+npm run dev
+```
+
+Stop the preview and run `npm run build` followed by `npm test` in `site/`.
+
+- [Browser tests](site/tests/landing.mjs) cover the demo, reduced motion,
+  fallback view, recording and four download links. They also check that
+  **Check my download** makes no network request after the page loads.
+- [Release tests](site/tests/verify-release.mjs) use generated files. They
+  check that missing packages, changed bytes or malformed checksums leave
+  the built page untouched.
+
+Before deployment, the [website workflow](.github/workflows/pages.yml)
+downloads the four packages and `SHA256SUMS.txt` for the site version. The
+[verification script](site/scripts/verify-release.mjs) compares the manifest
+with the package hashes. Only a match adds those hashes to the built page
+for [local verification](site/src/verify.js). A checksum alone cannot
+establish who published a file.
+
+## Send a pull request
+
+1. Create a branch for one change. Link a related issue if there is one.
+   For a larger proposal, describing the user task and recovery behavior
+   in an issue can help others review the approach early.
+2. Follow the existing style. Python uses [Ruff](pyproject.toml). In guides,
+   use the exact interface labels and invented examples. The
+   [walkthrough guide](docs/BUILD.md#recreate-the-walkthrough) uses the sample
+   to record the desktop without personal files.
+3. Include a regression test for a fix. For changes to move order, journal
+   records or recovery, explain what survives a stop and update the
+   [recovery guide](docs/RECOVERY.md).
+4. Use a short Conventional Commit message such as
+   `fix(restore): keep both files when the original name is taken`. Open the
+   pull request against `main` and fill in the [template](.github/pull_request_template.md).
+   Mention checks you skipped and any platforms you could not try.
+
+<details>
+<summary><strong>Desktop checks from the repository root</strong></summary>
 
 ```sh
 uv run --frozen ruff check .
@@ -40,78 +238,10 @@ uv run --frozen pytest -q -rs
 uv run --frozen python -m borrowspace --smoke-test
 ```
 
-- Check the [supported filesystems](docs/INSTALL.md#choose-compatible-drives).
-  Use independent local volumes. On Ubuntu use ext4, XFS or Btrfs. On macOS
-  use APFS volumes in separate containers.
-- For recovery changes, follow the [interruption tests](tests/test_recovery.py).
-  The [process restart tests](tests/test_process_recovery.py) interrupt a
-  move or restore before the final status update. A fresh process reopens
-  the journal. The tests compare the returned bytes and check unrelated files.
-- For small-file changes, check [grouped transfers](tests/test_groups.py)
-  during pause, failed checkpoints, low space and restore conflicts. Follow
-  [the copy sequence](docs/HOW-IT-WORKS.md) to see which files must survive.
-- Leave `BORROWSPACE_TEST_VOLUMES` unset for normal runs. The optional
-  [physical test](tests/test_sessions.py) creates disposable subfolders in
-  three writable locations, one on each volume. Separate paths with `;`
-  on Windows or `:` on Ubuntu and macOS. Keep the drives connected during
-  writes and run `uv run --frozen pytest -q tests/test_sessions.py::test_temporary_volumes`.
-- For performance work, see the [two-volume benchmark](docs/PERFORMANCE.md).
-  Compare runs using the same file count and volumes.
+For a documentation change, `uv run --frozen pytest -q tests/test_documentation.py`
+checks Markdown links, headings and release filenames.
 
-## Check packaging changes
+</details>
 
-Follow the [build guide](docs/BUILD.md) on the target operating system.
-The [desktop workflow](.github/workflows/ci.yml) builds four downloads. It
-extracts each of the three archives and starts the app with both offscreen
-and native Qt.
-
-| Download | Additional checks in CI |
-| --- | --- |
-| Windows x64 installer | Install and reinstall for the current user, check the Start menu shortcut and version, and launch the installed app. Uninstall and check that a test file in the app data folder survives. |
-| Windows x64 portable ZIP | Compare the SHA-256 of each file in the extracted ZIP with its installed counterpart. |
-| macOS universal ZIP | Check both Intel and Apple silicon binaries and the ad hoc signature. Run on Intel and transfer 1,024 files out and back using a temporary APFS volume. |
-| Ubuntu 24.04 x64 TAR.GZ | Run the X11 test under Xvfb and transfer 1,024 files out and back using a temporary ext4 volume. |
-
-The [installer test](packaging/test_setup.ps1) runs only on a disposable
-GitHub-hosted Windows runner. The [build script](packaging/build.py)
-accepts `--windows-setup` to build the installer alongside the ZIP.
-
-If you change packaging, check file permissions, icons, Qt plugins and
-notices in the extracted app. Report any launch restrictions as observed
-and keep operating system protections enabled.
-
-## Work on the website
-
-Use Node 24 and an installed copy of Chrome for the browser tests.
-From [site](site), run `npm ci` and `npm run dev` for a local preview.
-Run `npm run build` followed by `npm test` for both test suites.
-
-- [Browser tests](site/tests/landing.mjs) cover the 3D demo, fallback view,
-  reduced motion, recording playback and all four download links. They
-  check that **Check my download** works without making a network request
-  after the page loads.
-- [Release tests](site/tests/verify-release.mjs) use generated packages to
-  check that missing files, changed bytes or malformed checksum entries
-  leave the built page untouched.
-
-Before deployment, the [website workflow](.github/workflows/pages.yml)
-downloads the four public packages and `SHA256SUMS.txt` for the site version.
-The [verification script](site/scripts/verify-release.mjs) computes each
-file's SHA-256 and checks the entire list against the manifest. Only a
-match adds the four hashes to the built page. Visitors can then
-[check a download locally](site/src/verify.js). A matching hash confirms
-that the bytes match the release. It cannot establish who published it.
-
-The [walkthrough guide](docs/BUILD.md#recreate-the-walkthrough) explains
-how to regenerate the animation using the desktop sample.
-
-## Send a pull request
-
-Keep the change focused. Describe what users will see, the commands you ran
-and the platforms or filesystems you checked. Include a regression test for
-a fix. If you change move order, journal records or recovery, explain what
-happens after an interruption and update the [recovery guide](docs/RECOVERY.md).
-
-Use a short Conventional Commit message such as
-`fix(restore): keep both files when the original name is taken`.
-See the [code of conduct](CODE_OF_CONDUCT.md) for how we work together.
+[MIT license](LICENSE) · [Code of conduct](CODE_OF_CONDUCT.md) ·
+[Private reports](SECURITY.md) · [Back to the top](#contributing-to-borrowspace)

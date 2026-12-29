@@ -5,24 +5,44 @@
 
 # Code of conduct
 
-BorrowSpace welcomes everyone who uses, tests or contributes to the project.
-These expectations apply in issues, pull requests, discussions and other
-project spaces.
+Everyone who uses, tests or contributes to BorrowSpace is welcome here.
+These expectations apply in issues, pull requests, reviews, discussions
+and other project spaces.
 
-- Describe the problem and its effect on users. Critique the work and give
-  people time to respond.
-- Respect different backgrounds, languages and levels of experience.
-- Use invented examples. Keep personal files, private messages and identifying
-  details out of public reports.
-- Harassment, threats, discrimination, sexual remarks, personal attacks and
-  repeated unwanted contact are unacceptable.
+## Working together
+
+- Give people time to respond. Explain unfamiliar terms and be patient
+  with someone who is installing the app or opening a first pull request.
+- When you disagree, describe the behavior you observed and its effect on
+  users. Suggest a check that could settle the question.
+- Respect different backgrounds, languages, abilities and levels of experience.
+- Use invented examples. Someone troubleshooting a missing file should
+  never feel pressured to publish personal data or repeat a risky operation.
+
+**For example**, a useful review might say “I paused during restore and
+the second file appeared in both folders. Could we check what happens
+after reopening the app?” This gives the author a concrete case to test.
+
+## Unacceptable behavior
+
+Harassment, threats, discrimination, sexual remarks, personal attacks and
+repeated unwanted contact are unacceptable. Keep private messages and
+identifying information out of public threads. This includes screenshots
+that reveal personal paths, devices or wireless sharing details.
 
 ## Report a concern
 
-Use GitHub's [Report content](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam)
-option to flag abusive behavior. For possible data loss or exposure of private
-file information, use the project's [private reporting channel](SECURITY.md).
+| Concern | Where to report it |
+| :--- | :--- |
+| Abusive behavior or content | Use **Report content** where available or follow [GitHub's reporting guide](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam). |
+| Possible data loss, a security flaw or unintended access to files | Use [BorrowSpace's private reporting channel](SECURITY.md#report-a-problem-privately). |
+| Trouble using the app | See [Get help](SUPPORT.md) for recovery steps and support options. |
 
-Maintainers may remove or edit material, close discussions, warn participants
-or limit participation. They should explain decisions where appropriate while
-protecting the privacy of everyone involved.
+Please avoid reposting harmful content or private information when asking
+for help.
+
+## Moderation
+
+Maintainers may edit or remove material, close discussions, warn participants
+or limit participation. They should explain decisions where appropriate
+while protecting the privacy of everyone involved.

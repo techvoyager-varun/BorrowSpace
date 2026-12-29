@@ -1,19 +1,25 @@
 ---
 name: Feature request
-about: Suggest an easier or safer way to make space or restore files
+about: Suggest an improvement to planning, moving, sharing or restoring files
 title: ""
 ---
 
+<!-- This request is public. For possible data loss or private information
+exposure, use https://github.com/techvoyager-varun/BorrowSpace/security/advisories/new
+instead. Please leave out real paths, device addresses, sharing links and codes. -->
+
 ## What are you trying to do?
 
-<!-- Where does the current workflow get in your way? An example with invented
-file sizes, drive capacities and a free-space goal can help. -->
+<!-- Describe one task and where you get stuck. Invented examples help.
+For example, “I moved files across two drives and need to find just one
+photo before I can restore the rest.” -->
 
-## What would help?
+## What would a good result look like?
 
-<!-- Describe the result you want. If it changes how files move, what should
-happen if the transfer stops halfway through? -->
+<!-- What would you see or do differently? If files move or become available
+to another device, what should happen when you pause, disconnect or stop? -->
 
-## What do you do today?
+## What works today?
 
-<!-- Optional. Describe any workaround and its limits. Omit personal details. -->
+<!-- Optional. Describe a workaround and its limits. Include the operating
+system, drive type or receiving device if it makes a difference. -->

@@ -12,6 +12,7 @@ body:
 
         Replace real names, paths and drive IDs with invented examples. Keep
         personal files, logs, journals, maps and partial copies out of this issue.
+        Never include invitations, private IP addresses, temporary links, key backups or passwords.
   - type: dropdown
     id: stage
     attributes:
@@ -22,6 +23,8 @@ body:
         - Moving files to a spare drive
         - Pausing or resuming
         - Restoring files
+        - Wireless connection or storage
+        - Reading a wireless file
         - Other or unsure
     validations:
       required: true
