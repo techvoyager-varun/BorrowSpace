@@ -139,6 +139,9 @@ for (const mobile of [false, true]) {
     }
     const download = page.getByRole('link', { name: 'Download for Windows' })
     assert.equal(await download.getAttribute('href'), asset + 'windows-x64-setup.exe')
+    const version = page.getByRole('link', { name: 'Release notes for version ' + pkg.version })
+    assert.equal(await version.getAttribute('href'), project + '/releases/tag/v' + pkg.version)
+    assert.equal((await version.innerText()).trim(), 'v' + pkg.version)
     assert.ok(await page.getByText('Unsigned x64 EXE', { exact: true }).isVisible())
 
     const free = () => page.locator('#simulation .meter strong').allTextContents()
@@ -170,6 +173,23 @@ for (const mobile of [false, true]) {
       assert.ok(await fallback.isVisible())
       assert.ok(!requests.some(url => url.includes('/sculpture-')))
     }
+    await page.getByRole('navigation').getByRole('link', { name: 'Wireless' }).click()
+    await page.waitForURL('**/BorrowSpace/#wireless')
+    const wireless = page.getByRole('region', { name: 'Wireless' })
+    const wirelessGuide = wireless.getByRole('link', { name: 'Wireless guide' })
+    assert.equal(await wirelessGuide.getAttribute('href'), project + '/blob/main/docs/WIRELESS.md')
+    for (const label of ['Share space', 'Connect', 'Store files', 'Back up keys', 'Free space']) {
+      assert.ok(await wireless.getByText(label, { exact: true }).isVisible())
+    }
+    for (const topic of await wireless.locator('details').all()) {
+      await topic.locator('summary').click()
+      assert.ok(await topic.locator('p').first().isVisible())
+    }
+    for (const label of ['Read', 'Open in browser', 'Open as folder', 'Bring back', 'Import keys']) {
+      assert.ok(await wireless.getByText(label, { exact: true }).isVisible())
+    }
+    await checkWidth()
+
     await page.getByRole('link', { name: 'All downloads' }).click()
     await page.waitForURL('**/BorrowSpace/#downloads')
     const downloads = page.getByRole('region', { name: 'Downloads' })

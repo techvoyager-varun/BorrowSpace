@@ -10,11 +10,11 @@
     <meta property="og:title" content="BorrowSpace — Make room. Get it back.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://techvoyager-varun.github.io/BorrowSpace/">
-    <meta property="og:description" content="Move files to spare drives for a big update. Restore them to their original folders afterwards. Free and open source for Windows, macOS and Linux.">
+    <meta property="og:description" content="Free up space for a big update using spare drives or a second computer on your private network. Free and open source for Windows, macOS and Linux.">
     <meta property="og:image" content="https://techvoyager-varun.github.io/BorrowSpace/stack.png">
     <meta property="og:image:alt" content="Three BorrowSpace drives stacked in orange, ivory and graphite">
     <link rel="license" href="./third-party.txt">
-    <meta name="description" content="Free up space for an update by temporarily moving files to spare drives. BorrowSpace verifies each copy and restores files to their original folders on Windows, macOS and Linux.">
+    <meta name="description" content="Free up disk space using a spare drive or encrypted storage on another computer on your private network. BorrowSpace works on Windows, macOS and Linux.">
     <title>BorrowSpace — Temporary disk space for Windows, macOS and Linux</title>
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./src/style.css">
@@ -41,7 +41,8 @@
         <img src="./icon.svg" width="38" height="38" alt=""> BorrowSpace
       </a>
       <nav aria-label="Main">
-        <a href="#how">How it works</a>
+        <a href="#how" aria-label="How it works">How<span> it works</span></a>
+        <a href="#wireless">Wireless</a>
         <a href="#faq">FAQ</a>
         <a class="source" href="https://github.com/techvoyager-varun/BorrowSpace" aria-label="BorrowSpace on GitHub">
           <svg aria-hidden="true"><use href="#github"/></svg>
@@ -55,9 +56,9 @@
       <section class="product" aria-labelledby="title">
         <div class="intro">
           <h1 id="title">Make room.<br>Get it back<span>.</span></h1>
-          <p class="lede">Free up space for a big update. BorrowSpace moves files to spare drives and puts them back in their original folders when you’re done.</p>
+          <p class="lede">Free up space for a big update. Borrow room on spare drives or a second computer on your Wi-Fi. Bring your files back when you’re done.</p>
           <div class="actions">
-            <a class="button download" href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64-setup.exe">
+            <a class="button download" href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64-setup.exe">
               <svg aria-hidden="true"><use href="#windows"/></svg>
               Download for Windows
             </a>
@@ -69,7 +70,7 @@
             </button>
           </div>
           <div class="meta">
-            <a class="version" href="https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2" aria-label="Release notes for version 0.1.2">v0.1.2 <svg aria-hidden="true" class="arrow"><use href="#external"/></svg></a>
+            <a class="version" href="https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.2.0" aria-label="Release notes for version 0.2.0">v0.2.0 <svg aria-hidden="true" class="arrow"><use href="#external"/></svg></a>
             <span>Unsigned x64 EXE</span>
             <a class="all-downloads" href="#downloads">All downloads
               <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v13m-5-5 5 5 5-5" stroke="currentColor" stroke-width="1.7" fill="none"/></svg>
@@ -148,6 +149,51 @@
         </ol>
       </section>
 
+      <section class="faq" id="wireless" aria-labelledby="wireless-title">
+        <div>
+          <h2 id="wireless-title">Wireless</h2>
+          <a class="guide-link" href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/WIRELESS.md">
+            Wireless guide <svg class="arrow" aria-hidden="true"><use href="#external"/></svg>
+          </a>
+          <svg class="diagram pair" viewBox="0 0 304 104" aria-hidden="true">
+            <path d="M11 80V27a5 5 0 0 1 5-5h77a5 5 0 0 1 5 5v53M2 80h105l-5 8a5 5 0 0 1-4 2H11a5 5 0 0 1-4-2ZM43 80h23l-3 4H46Z"/>
+            <path class="accent" d="M36 64V39h15l5 5h17v20ZM36 50h37"/>
+            <path d="M202 74V15a5 5 0 0 1 5-5h89a5 5 0 0 1 5 5v59a5 5 0 0 1-5 5h-89a5 5 0 0 1-5-5ZM202 65h99M240 79l-2 11m25-11 2 11m-36 0h45"/>
+            <rect x="235" y="26" width="33" height="23" rx="4" class="accent"/>
+            <path class="accent" d="M235 39h33m-24 5h3"/>
+            <path d="M112 50h24m34 0h19" stroke-dasharray="2 6"/>
+            <path class="accent" d="M136 30q15-14 30 0m-24 6q9-8 18 0"/>
+            <rect class="solid" x="146" y="45" width="10" height="10" rx="1"/>
+          </svg>
+        </div>
+        <div class="questions">
+          <p class="example">No spare drive? Open <strong>Wireless</strong> in BorrowSpace on both computers. Keep them awake with both apps open on the same trusted private network.</p>
+          <ol class="pairing">
+            <li><strong>On the computer with room</strong>, select its private network adapter, set the storage limit and choose <strong>Share space</strong>. Pick a private folder. Send the single-use invitation through a trusted channel. It expires in 10 minutes.</li>
+            <li><strong>On the computer that needs room</strong>, paste the invitation, click <strong>Connect</strong> and choose <strong>Store files</strong>. BorrowSpace sends encrypted copies and keeps your originals.</li>
+            <li><strong>Keep a separate backup of your files.</strong> Choose <strong>Back up keys</strong>, save the keys to a separate private drive and keep the password safe. Only then select files and choose <strong>Free space</strong> to verify every byte and remove the local originals.</li>
+          </ol>
+          <details>
+            <summary>Read a file or watch a video</summary>
+            <p>Select one wireless file and choose <strong>Read</strong>. Browse 4 KiB at a time, jump to a byte offset or choose <strong>Show text</strong> for UTF-8.</p>
+            <p><strong>Open in browser</strong> provides a temporary link on this computer for compatible videos, images and PDFs. Your browser may keep the link in its history or download the file. Playback depends on the format and connection.</p>
+            <p><strong>Open as folder</strong> makes just that file available read-only to other apps. This optional feature needs rclone plus WinFsp on Windows, macFUSE on Mac or FUSE3 on Linux.</p>
+            <p>Apps may read or cache the entire file. Close the viewer before choosing <strong>Close file</strong>. To edit, use <strong>Save a copy</strong> and work locally. Changes don’t sync.</p>
+          </details>
+          <details>
+            <summary>Reconnect and bring files back</summary>
+            <p><strong>Stop sharing</strong> ends the connection and leaves the encrypted files in place. Choose the same host folder and use a new invitation to reconnect. On a replacement computer, use <strong>Import keys</strong> with your key backup and password.</p>
+            <p>Choose <strong>Bring back</strong> and pick a local folder with room for the file. BorrowSpace checks the local copy before removing the encrypted one. <strong>Save a copy</strong> keeps both.</p>
+            <p>Back up keys again after storing new files. The keys alone can’t replace missing file data. Without the keys you can’t recover the encrypted copies.</p>
+          </details>
+          <details>
+            <summary>What can the other computer see?</summary>
+            <p>BorrowSpace encrypts each block with AES-GCM before sending it over TLS 1.3. The host stores encrypted files with random names under <strong>BorrowSpace Wireless</strong>. It can see sizes and transfer times. Original names and keys stay on the borrowing computer and in your protected key backup.</p>
+            <p>Anyone with the unused invitation can connect and use the drive’s available space above a 64 MiB reserve. Keep it private. The host’s other folders aren’t shared. Use a trusted host because its owner can remove the stored data.</p>
+          </details>
+        </div>
+      </section>
+
       <section class="faq" id="files" aria-labelledby="files-title">
         <div>
           <h2 id="files-title">Need a file?</h2>
@@ -172,12 +218,12 @@
             <summary>Use another computer over USB or Wi-Fi</summary>
             <p><strong>USB</strong> — Put your working copy on a compatible USB drive. Safely eject it, connect it to the second computer and copy the file to a local folder. If asked to format the drive, cancel.</p>
             <p><strong>Wi-Fi</strong> — If you already have a private shared folder between the computers, share only the working copy. Copy it to the second computer before opening it. Keep session folders and recovery maps private.</p>
-            <p>BorrowSpace works with local drives. It can’t borrow space from a remote computer. If your files started on two different computers, keep each session on the computer that started it.</p>
+            <p>To borrow space directly from another computer, start a separate <a href="#wireless">wireless connection</a>. Keep each local drive session on the computer that started it.</p>
           </details>
           <details>
             <summary>Watch a movie</summary>
             <p>If the map lists <code>Summer/Trip.mp4</code> as <code>00000/Trip.mp4</code>, copy it from folder <code>00000</code> on that drive. Wait for the entire file to arrive locally, then open it in your video player.</p>
-            <p>BorrowSpace doesn’t stream video. Local playback avoids network interruptions, but smooth playback also depends on the device and video format. See the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md#watch-a-movie">movie playback guide</a>.</p>
+            <p>For a video stored with <a href="#wireless">Wireless</a>, try <strong>Read → Open in browser</strong>. If playback stutters, save a local copy first. See the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md#watch-a-movie">movie playback guide</a>.</p>
           </details>
           <details>
             <summary>Use games, projects or files with several parts</summary>
@@ -201,20 +247,20 @@
         </div>
         <div class="download-options">
           <div class="packages">
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64-setup.exe">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64-setup.exe">
               <strong>Windows</strong><span>Setup (x64)</span><small>EXE <svg aria-hidden="true"><use href="#save"/></svg></small>
             </a>
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64.zip">
               <strong>Windows</strong><span>Portable (x64)</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
             </a>
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-macos-universal2.zip">
               <strong>Mac Universal</strong><span>Apple silicon and Intel</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
             </a>
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-linux-x64.tar.gz">
               <strong>Ubuntu / Linux</strong><span>x64</span><small>TAR.GZ <svg aria-hidden="true"><use href="#save"/></svg></small>
             </a>
           </div>
-          <p>These downloads have no verified publisher signature. Keep system protections on. You can check your file against <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
+          <p>These downloads have no verified publisher signature. Keep system protections on. You can check your file against <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
           <div id="verify" data-hashes="BORROWSPACE_RELEASE_HASHES" hidden>
             <button type="button" aria-describedby="verify-help">Check my download</button>
             <input type="file" hidden accept=".exe,.zip,.gz" aria-label="BorrowSpace download">
@@ -243,7 +289,7 @@
           </details>
           <details>
             <summary>Which drives and files can I use?</summary>
-            <p>Choose one or more local volumes separate from your source, such as a USB drive or a second internal drive. Two folders on the same volume share the same free space. Network drives, remote devices and cloud storage aren’t supported.</p>
+            <p>Choose one or more local volumes separate from your source, such as a USB drive or a second internal drive. Two folders on the same volume share the same free space. Network drives and cloud storage aren’t supported. To borrow from a second computer, use <a href="#wireless">Wireless</a>.</p>
             <p>Use trusted local drives. Windows was tested on NTFS. On macOS choose APFS. On Linux choose ext4, XFS or Btrfs. Linux and macOS skip unsupported volumes such as exFAT. Keep a separate backup and leave synced folders and installed apps alone.</p>
           </details>
           <details>
@@ -253,7 +299,8 @@
           </details>
           <details>
             <summary>What happens to my originals?</summary>
-            <p>BorrowSpace compares each copy with its source using SHA-256. After verification, it removes the source file to free space. Keep a separate backup and leave the moved files untouched until you restore them.</p>
+            <p>For a local drive move, BorrowSpace compares each copy with its source using SHA-256. After verification, it removes the source file to free space. Keep a separate backup and leave the moved files untouched until you restore them.</p>
+            <p>With <a href="#wireless">Wireless</a>, storing a file leaves the local original in place. Removing it takes a separate <strong>Free space</strong> confirmation after you’ve backed up the keys.</p>
             <p>If the update uses more space permanently, you’ll need to free enough space on the original drive before everything can return.</p>
           </details>
           <details>
@@ -263,7 +310,8 @@
           </details>
           <details>
             <summary>Does it work offline?</summary>
-            <p>Yes. The desktop app works locally, with no sign-in or file uploads. BorrowSpace is free and open source under the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/LICENSE">MIT license</a>.</p>
+            <p>Local drive moves and restores work offline without an account. <a href="#wireless">Wireless</a> is optional and connects two computers on a private IPv4 network. It sends encrypted copies directly between them.</p>
+            <p>BorrowSpace is free and open source under the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/LICENSE">MIT license</a>.</p>
           </details>
           <details>
             <summary>What does this website collect?</summary>
