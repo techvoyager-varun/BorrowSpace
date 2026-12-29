@@ -64,7 +64,8 @@ Python, uv or a separate Qt installation.
 2. Verify the checksum and open the extracted program on a clean Windows x64
    system. Check the icon, layout, file picker and drive list. Move and restore
    disposable test files on two volumes and compare their contents. The offscreen
-   startup test does not exercise a real transfer.
+   test opens the sample screen and moves a generated file out and back within
+   one temporary folder. The multi-volume test is separate.
 3. Keep the notices and licenses in the ZIP. Provide the matching application
    source, build instructions and corresponding Qt, PySide and Shiboken sources
    alongside the release. Review [Qt's LGPL guidance](https://www.qt.io/development/open-source-lgpl-obligations)
