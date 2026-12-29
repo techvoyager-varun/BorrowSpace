@@ -55,6 +55,7 @@ def rig(tmp_path_factory, monkeypatch):
         raise OSError("Device unavailable")
 
     monkeypatch.setattr(storage, "volume", identify)
+    monkeypatch.setattr(storage, "volume_key", lambda p: identify(p).key)
     monkeypatch.setattr(storage, "list_volumes", lambda: list(disks.values()))
     job = engine.preview(src.parent, [src], [usb], disks[pc].free + len(DATA))
     rig = Rig(tmp_path / "session.db", src, Path(job.moves[0].dst), usb, disks)

@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import threading
 import time
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, replace
@@ -64,6 +65,7 @@ class Session:
 class Journal:
     def __init__(self, path: Path):
         self.path = path
+        self._local = threading.local()
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with self.connect() as db:
             db.executescript("""
@@ -92,12 +94,40 @@ class Journal:
                 self._archive(db, sid, created, sizes)
 
     @contextmanager
-    def connect(self):
-        with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
+    def _open(self):
+        with closing(sqlite3.connect(self.path, timeout=10)) as db:
             db.execute("PRAGMA synchronous=FULL")
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA secure_delete=ON")
             yield db
+
+    @contextmanager
+    def transfer_connection(self):
+        """Reuse one handle for this worker, keeping a full commit per checkpoint."""
+        if getattr(self._local, "db", None) is not None:
+            raise RuntimeError("A transfer connection is already in use.")
+        with self._open() as db:
+            self._local.db = db
+            try:
+                yield
+            finally:
+                del self._local.db
+
+    @contextmanager
+    def connect(self):
+        db = getattr(self._local, "db", None)
+        if db is not None:
+            with db:
+                yield db
+        else:
+            with self._open() as connection, connection:
+                yield connection
+
+    def has_active(self):
+        with self.connect() as db:
+            return (
+                db.execute("SELECT 1 FROM jobs WHERE phase!='done' LIMIT 1").fetchone() is not None
+            )
 
     def begin(self, session: Session):
         if not session.moves:

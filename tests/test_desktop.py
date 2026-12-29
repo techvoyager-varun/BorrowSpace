@@ -27,6 +27,7 @@ def desktop(tmp_path, qtbot, monkeypatch):
         storage, "volume", lambda p: next(v for v in volumes if p.is_relative_to(v.root))
     )
     monkeypatch.setattr(storage, "list_volumes", lambda: volumes)
+    monkeypatch.setattr(storage, "volume_key", lambda p: storage.volume(p).key)
     window = Window(Journal(tmp_path / "test.db"), animate=False)
     qtbot.addWidget(window)
     window.warnings = []

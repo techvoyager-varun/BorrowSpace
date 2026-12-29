@@ -121,7 +121,7 @@ class Window(QMainWindow):
         bar.addStretch()
         bar.addWidget(button("Guide", self.guide, "ghost", "help"))
         self.layout_root.addWidget(self.nav)
-        if db.get():
+        if db.has_active():
             self.restore_page()
         else:
             self.home()
@@ -129,7 +129,7 @@ class Window(QMainWindow):
     def page(self, tab=0):
         for i, t in enumerate(self.tabs):
             t.setChecked(i == tab)
-        self.tabs[1].setText("Restore  •" if self.db.get() else "Restore")
+        self.tabs[1].setText("Restore  •" if self.db.has_active() else "Restore")
         self.current, self.body = box(gap=13, pad=(34, 18, 34, 16))
         self.viewport = scroll(self.current)
         if self.layout_root.count() > 1:
@@ -167,7 +167,7 @@ class Window(QMainWindow):
         box_.exec()
 
     def home(self):
-        if self.db.get():
+        if self.db.has_active():
             self.restore_page()
             return
         self.demo = False

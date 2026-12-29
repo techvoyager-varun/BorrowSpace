@@ -128,7 +128,7 @@ def _local_drive(root: str) -> None:
         raise ValueError(f"Choose a local fixed or removable drive: {root}")
 
 
-def _windows_volume(path: Path) -> tuple[Path, str, str, str]:
+def _windows_identity(path: Path) -> tuple[str, str]:
     _local_drive(path.anchor)
     mount = ctypes.create_unicode_buffer(32768)
     if not _kernel.GetVolumePathNameW(str(path), mount, len(mount)):
@@ -137,13 +137,24 @@ def _windows_volume(path: Path) -> tuple[Path, str, str, str]:
     guid = ctypes.create_unicode_buffer(64)
     if not _kernel.GetVolumeNameForVolumeMountPointW(mount.value, guid, len(guid)):
         raise ctypes.WinError(ctypes.get_last_error())
+    return mount.value, guid.value
+
+
+def volume_key(path: Path) -> str:
+    """Get a fresh identity without querying the label, filesystem and capacity."""
+    if not _WINDOWS:
+        return volume(path).key
+    _check_spelling(path)
+    return _windows_identity(path)[1]
+
+
+def _windows_volume(path: Path) -> tuple[Path, str, str, str]:
+    mount, guid = _windows_identity(path)
     label, fs = ctypes.create_unicode_buffer(261), ctypes.create_unicode_buffer(261)
-    if not _kernel.GetVolumeInformationW(
-        mount.value, label, len(label), None, None, None, fs, len(fs)
-    ):
+    if not _kernel.GetVolumeInformationW(mount, label, len(label), None, None, None, fs, len(fs)):
         raise ctypes.WinError(ctypes.get_last_error())
-    root = Path(mount.value)
-    return root, guid.value, label.value or root.drive, fs.value
+    root = Path(mount)
+    return root, guid, label.value or root.drive, fs.value
 
 
 def _posix_volume(path: Path) -> tuple[Path, str, str, str]:
@@ -310,14 +321,19 @@ def _check_roots(path: Path) -> None:
         raise ValueError(f"System folder: {path}")
 
 
+def _windows_attributes(path: Path) -> int:
+    # lstat can follow non-name-surrogate reparse tags on Windows.
+    attrs = _kernel.GetFileAttributesW(str(path))
+    if attrs == 0xFFFFFFFF:
+        raise ctypes.WinError(ctypes.get_last_error())
+    if attrs & _BAD_PATH_ATTRS:
+        raise ValueError(f"Reparse point, system or offline path: {path}")
+    return attrs
+
+
 def _entry_info(path: Path) -> os.stat_result:
     if _WINDOWS:
-        # lstat can follow non-name-surrogate reparse tags on Windows.
-        attrs = _kernel.GetFileAttributesW(str(path))
-        if attrs == 0xFFFFFFFF:
-            raise ctypes.WinError(ctypes.get_last_error())
-        if attrs & _BAD_PATH_ATTRS:
-            raise ValueError(f"Reparse point, system or offline path: {path}")
+        _windows_attributes(path)
     info = path.lstat()
     if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & _BAD_PATH_ATTRS:
         raise ValueError(f"Link, system or offline path: {path}")
@@ -339,11 +355,14 @@ def validate_path(path: Path) -> None:
         if missing:
             continue
         try:
-            info = _entry_info(current)
+            if _WINDOWS:
+                is_dir = _windows_attributes(current) & stat.FILE_ATTRIBUTE_DIRECTORY
+            else:
+                is_dir = stat.S_ISDIR(_entry_info(current).st_mode)
         except FileNotFoundError:
             missing = True
             continue
-        if current != path and not stat.S_ISDIR(info.st_mode):
+        if current != path and not is_dir:
             raise NotADirectoryError(str(current))
 
 

@@ -5,6 +5,7 @@ import os
 import stat
 import sys
 from contextlib import contextmanager
+from functools import cache
 from pathlib import Path
 from uuid import uuid4
 
@@ -21,6 +22,22 @@ class Conflict(ValueError):
     """Something changed or a transfer failed integrity checks."""
 
 
+@cache
+def _file_api():
+    """Resolve the Windows calls once. Never cache paths, handles or attributes."""
+    import ctypes
+    from ctypes import wintypes as w
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    create = kernel.CreateFileW
+    create.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE]
+    create.restype = w.HANDLE
+    kernel.SetFileInformationByHandle.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
+    kernel.MoveFileExW.argtypes = [w.LPCWSTR, w.LPCWSTR, w.DWORD]
+    kernel.CloseHandle.argtypes = [w.HANDLE]
+    return kernel
+
+
 def _guarded_reader(path, retire):
     if sys.platform != "win32":
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
@@ -30,13 +47,10 @@ def _guarded_reader(path, retire):
     import msvcrt
     from ctypes import wintypes as w
 
-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-    create = kernel.CreateFileW
-    create.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE]
-    create.restype = w.HANDLE
+    kernel = _file_api()
     # Withhold write and delete sharing until the verified transfer ends.
     access = 0x80000000 | (0x10000 if retire else 0)  # GENERIC_READ | DELETE
-    handle = create(str(path), access, 1, None, 3, 0x00200000, None)
+    handle = kernel.CreateFileW(str(path), access, 1, None, 3, 0x00200000, None)
     if handle == w.HANDLE(-1).value:
         raise ctypes.WinError(ctypes.get_last_error())
     try:
@@ -76,8 +90,7 @@ def _retire(path, stream):
         from ctypes import wintypes as w
 
         # FileDispositionInfo operates on the open file, never a replacement at the old path.
-        fn = ctypes.WinDLL("kernel32", use_last_error=True).SetFileInformationByHandle
-        fn.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
+        fn = _file_api().SetFileInformationByHandle
         flag = w.BOOL(True)
         if not fn(
             msvcrt.get_osfhandle(stream.fileno()), 4, ctypes.byref(flag), ctypes.sizeof(flag)
@@ -101,10 +114,8 @@ def publish(staging: Path, target: Path):
     validate_path(target)
     if os.name == "nt":
         import ctypes
-        from ctypes import wintypes as w
 
-        move = ctypes.WinDLL("kernel32", use_last_error=True).MoveFileExW
-        move.argtypes = [w.LPCWSTR, w.LPCWSTR, w.DWORD]
+        move = _file_api().MoveFileExW
         if not move(str(staging), str(target), 8):  # MOVEFILE_WRITE_THROUGH, no replacement
             raise ctypes.WinError(ctypes.get_last_error())
     else:

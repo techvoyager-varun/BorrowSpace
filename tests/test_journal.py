@@ -141,3 +141,21 @@ def test_history_prunes_oldest_rows_from_storage(tmp_path):
     assert j.history() == [(stamp, 42, 2) for stamp in range(21, 1, -1)]
     with j.connect() as db:
         assert db.execute("SELECT count(*) FROM history").fetchone() == (20,)
+
+
+def test_worker_checkpoints_reach_disk_before_returning(tmp_path):
+    j = Journal(tmp_path / "journal.db")
+    observer = Journal(j.path)
+    session = recovered()
+    assert not observer.has_active()
+    with j.transfer_connection():
+        j.begin(session)
+        assert observer.has_active()
+        with j.connect() as first:
+            assert first.execute("PRAGMA synchronous").fetchone() == (2,)
+        with j.connect() as second:
+            assert first is second
+        j.record(session.id, 0, replace(session.moves[0], issue="paused"))
+        assert observer.get().moves[0].issue == "paused"
+    with pytest.raises(sqlite3.ProgrammingError):
+        first.execute("SELECT 1")

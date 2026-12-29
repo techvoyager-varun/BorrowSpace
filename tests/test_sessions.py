@@ -22,6 +22,7 @@ def disks(tmp_path, monkeypatch):
         storage, "volume", lambda path: next(v for v in volumes if path.is_relative_to(v.root))
     )
     monkeypatch.setattr(storage, "list_volumes", lambda: volumes)
+    monkeypatch.setattr(storage, "volume_key", lambda p: storage.volume(p).key)
     return roots
 
 
@@ -123,6 +124,7 @@ def test_temporary_volumes():
             for base in os.environ["BORROWSPACE_TEST_VOLUMES"].split(os.pathsep)
         ]
         src, a, b = paths
+        assert all(storage.volume_key(p) == storage.volume(p).key for p in paths)
         assert len({storage.volume(d).key for d in paths}) == 3
         folder = src / "inputs"
         folder.mkdir()

@@ -42,7 +42,7 @@ def _stat(path):
 
 def _drive(base: str, key: str) -> Path:
     try:
-        if storage.volume(Path(base)).key == key:
+        if storage.volume_key(Path(base)) == key:
             return Path(base)
     except (ValueError, OSError):
         pass
@@ -56,7 +56,7 @@ def _location(path, old, key):
     root = _drive(old, key)
     current = root / Path(path).relative_to(old)
     storage.validate_path(current)
-    if storage.volume(current.parent if current.parent.exists() else root).key != key:
+    if storage.volume_key(current.parent if current.parent.exists() else root) != key:
         raise Conflict("The volume changed. Reconnect the original drive.")
     return current
 
@@ -92,6 +92,7 @@ def preview(
         disks.append(v)
     candidates = []
     seen = set()
+    source_device = folder.stat().st_dev
     if any(part.casefold().startswith(("borrowspace-", ".borrowspace")) for part in folder.parts):
         raise ValueError("Choose a folder outside BorrowSpace storage.")
     for f in files:
@@ -103,7 +104,7 @@ def preview(
             raise ValueError("A file is outside the selected folder or already parked.")
         meta = storage.validate_file(f)
         signature = (meta.st_dev, meta.st_ino) if meta.st_ino else f
-        if signature in seen or meta.st_dev != folder.stat().st_dev:
+        if signature in seen or meta.st_dev != source_device:
             raise ValueError("A file was selected twice or belongs to a different drive.")
         seen.add(signature)
         candidates.append(meta)
@@ -245,7 +246,7 @@ class Engine:
         self.db.begin(job)
 
     def run(self, *, restore=False, cancel=lambda: False, progress=lambda event: None) -> Session:
-        with _exclusive(self.db.path):
+        with _exclusive(self.db.path), self.db.transfer_connection():
             return self._run(restore, cancel, progress)
 
     def _run(self, restore, cancel, progress):
@@ -311,8 +312,8 @@ class Engine:
 
                 def recheck():
                     if (
-                        storage.volume(src.parent).key != job.source_volume
-                        or storage.volume(dst.parent).key != m.volume
+                        storage.volume_key(src.parent) != job.source_volume
+                        or storage.volume_key(dst.parent) != m.volume
                     ):
                         raise Conflict("A drive changed during transfer.")
 
