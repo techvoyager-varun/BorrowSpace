@@ -39,6 +39,8 @@ for (const mobile of [false, true]) {
     const base = server.resolvedUrls.local[0]
     const errors = []
     const requests = []
+    const recording = base + 'demo.mp4'
+    let watching = false
     // Refuse unexpected traffic before it leaves the browser. Also surface
     // CSP violations, which Chrome can block before a request is made.
     await page.route('**/*', route => {
@@ -46,6 +48,7 @@ for (const mobile of [false, true]) {
       const url = request.url()
       requests.push(url)
       const staticAsset = staticTypes.includes(request.resourceType()) || url === base + 'icon.svg'
+        || (watching && url === recording && request.resourceType() === 'media')
       if (staticAsset && url.startsWith(base) && !new URL(url).search && request.method() === 'GET') {
         return route.continue()
       }
@@ -74,6 +77,7 @@ for (const mobile of [false, true]) {
     await page.evaluate(() => document.fonts.ready)
     const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')
     assert.match(policy, /connect-src 'none'/)
+    assert.match(policy, /media-src 'self'/)
     assert.equal(await page.locator('meta[name=referrer]').getAttribute('content'), 'no-referrer')
     const fallback = page.locator('#stack img')
     if (mobile) {
@@ -127,6 +131,42 @@ for (const mobile of [false, true]) {
     await checkWidth()
     // Chrome can revalidate the favicon on hash navigation with routing enabled.
     assert.deepEqual(requests.slice(initialRequests).filter(url => url !== base + 'icon.svg'), [])
+    const dialog = page.getByRole('dialog', { name: 'Desktop demo' })
+    const video = page.locator('#demo video')
+    assert.equal(await video.getAttribute('src'), null)
+    assert.ok(!requests.includes(recording), 'The MP4 must wait for an explicit open')
+
+    watching = true
+    if (mobile) {
+      // Simulate an incoming README link, with playback left to the viewer.
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('about:blank')
+      await page.goto(base + '#demo')
+    } else {
+      await page.getByRole('button', { name: 'Watch demo' }).click()
+    }
+    await dialog.waitFor()
+    assert.equal(await dialog.getByRole('link', { name: 'Download MP4' }).getAttribute('href'), './demo.mp4')
+    await page.waitForFunction(() => {
+      const video = document.querySelector('#demo video')
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+      return video.error || (video.videoWidth > 0 && (reduced || video.currentTime > 0))
+    })
+    assert.ok(requests.includes(recording))
+    assert.ok(await video.evaluate(v => v.controls && !v.error))
+    assert.equal(await video.evaluate(v => v.paused), mobile)
+    await checkWidth()
+    assert.ok(await dialog.evaluate(node => {
+      const box = node.getBoundingClientRect()
+      return node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight
+        && box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+    }))
+    if (mobile) await dialog.getByRole('button', { name: 'Close demo' }).click()
+    else await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    await page.waitForFunction(() => !document.querySelector('#demo video').hasAttribute('src'))
+    assert.ok(await video.evaluate(v => v.paused))
+    assert.notEqual(new URL(page.url()).hash, '#demo')
     await checkStorage(page)
     assert.deepEqual(errors, [])
   })

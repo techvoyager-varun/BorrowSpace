@@ -1,0 +1,278 @@
+"""Render the built-in simulation using real Qt widgets, fictional drives and FFmpeg.
+
+Run on Windows with the usual Qt platform plugin. The window is never shown.
+No desktop pixels, microphone, user profile, disk inventory or real files are captured.
+"""
+
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import QApplication, QPushButton
+
+from borrowspace import storage
+from borrowspace.journal import Journal
+from borrowspace.views import GB, MoveTable
+from borrowspace.window import Window
+
+ROOT = Path(__file__).resolve().parents[1]
+MOVIE = ROOT / "site/public/demo.mp4"
+PREVIEW = ROOT / "docs/images/walkthrough.gif"
+ASSETS = ROOT / "src/borrowspace/assets"
+FPS = 24
+WIDTH, HEIGHT = 1440, 1080
+APP = QRectF(55, 104, 1330, 928)
+ORANGE = "#ff592b"
+INK = "#1a1b18"
+
+
+def font(px, weight=QFont.DemiBold):
+    style = QFont("Segoe UI")
+    style.setPixelSize(px)
+    style.setWeight(weight)
+    return style
+
+
+def render_header():
+    """Use the desktop app's own brand assets for the repository header."""
+    image = QImage(1960, 432, QImage.Format_RGB32)
+    image.fill(QColor("#f6f5ef"))
+    painter = QPainter(image)
+    painter.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+    painter.drawImage(QRectF(96, 103, 130, 130), QImage(str(ASSETS / "icon.png")))
+    title = font(112, QFont.Bold)
+    title.setLetterSpacing(QFont.AbsoluteSpacing, -5)
+    painter.setFont(title)
+    painter.setPen(QColor(INK))
+    painter.drawText(QPointF(258, 205), "BorrowSpace")
+    painter.setFont(font(46, QFont.DemiBold))
+    painter.drawText(QPointF(96, 314), "Make room for an update. Get your files back.")
+    painter.drawImage(QRectF(1360, -8, 534, 463), QImage(str(ASSETS / "stack.png")))
+    painter.end()
+    if not image.save(str(PREVIEW.with_name("header.png"))):
+        raise OSError("Failed to save header")
+
+
+def cursor(p, x, y, click):
+    p.save()
+    p.translate(x, y)
+    if click:
+        halo = QColor(ORANGE)
+        halo.setAlphaF(0.85 * (1 - click))
+        p.setPen(QPen(halo, 4))
+        p.setBrush(Qt.NoBrush)
+        radius = 8 + click * 35
+        p.drawEllipse(QPointF(), radius, radius)
+    shape = QPainterPath()
+    for x, y in [(0, 0), (1, 31), (9, 23), (15, 36), (22, 32), (16, 20), (28, 20)]:
+        shape.lineTo(x, y)
+    shape.closeSubpath()
+    p.setPen(QPen(QColor("#ffffff"), 2.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    p.setBrush(QColor("#161714"))
+    p.drawPath(shape)
+    p.restore()
+
+
+def backdrop():
+    image = QImage(WIDTH, HEIGHT, QImage.Format_RGB32)
+    image.fill(QColor("#e9e9e1"))
+    p = QPainter(image)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(23, 26, 17, 3))
+    for spread in range(1, 24):
+        p.drawRoundedRect(
+            APP.adjusted(-spread, 10 - spread, spread, 10 + spread), 20 + spread, 20 + spread
+        )
+    p.end()
+    return image
+
+
+class Film:
+    def __init__(self, window, pipe):
+        self.window = window
+        self.pipe = pipe
+        self.background = backdrop()
+        self.pos = QPointF(730, 480)
+        self.capture()
+
+    def capture(self):
+        self.image = self.window.grab().toImage()
+        self.image.setDevicePixelRatio(1)
+
+    def draw(self, click=None):
+        out = self.background.copy()
+        p = QPainter(out)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(INK))
+        p.drawRoundedRect(QRectF(55, 32, 74, 46), 23, 23)
+        p.setFont(font(23, QFont.Bold))
+        p.setPen(QColor("white"))
+        p.drawText(QRectF(55, 31, 74, 46), Qt.AlignCenter, f"{self.step:02}")
+        p.setPen(QColor(INK))
+        p.setFont(font(32, QFont.Bold))
+        p.drawText(QPointF(151, 66), self.title)
+        p.setPen(Qt.NoPen)
+        for i in range(4):
+            p.setBrush(QColor(ORANGE if i < self.step else "#c6c8bf"))
+            p.drawRoundedRect(QRectF(1141 + i * 63, 51, 55, 8), 4, 4)
+        frame = QPainterPath()
+        frame.addRoundedRect(APP, 20, 20)
+        p.setClipPath(frame)
+        p.drawImage(APP, self.image)
+        cursor(p, self.pos.x(), self.pos.y(), click)
+        p.end()
+        self.pipe.write(out.constBits())
+
+    def scene(self, n, title):
+        self.step, self.title = n, title
+        self.capture()
+
+    def hold(self, seconds):
+        for _ in range(round(seconds * FPS)):
+            self.draw()
+
+    def point(self, widget, point=None):
+        pt = widget.mapTo(self.window, point or widget.rect().center())
+        return QPointF(
+            APP.x() + pt.x() * APP.width() / self.window.width(),
+            APP.y() + pt.y() * APP.height() / self.window.height(),
+        )
+
+    def move(self, target, seconds):
+        start = self.pos
+        count = round(seconds * FPS)
+        for i in range(1, count + 1):
+            t = i / count
+            ease = t * t * (3 - 2 * t)
+            self.pos = start + (target - start) * ease + QPointF(22, -24) * 4 * t * (1 - t)
+            self.draw()
+
+    def press(self, label, seconds=0.85):
+        widget = next(b for b in self.window.current.findChildren(QPushButton) if b.text() == label)
+        self.move(self.point(widget), seconds)
+        self.hold(0.24)
+        widget.setDown(True)
+        self.capture()
+        for j in range(7):
+            self.draw((j + 1) / 7)
+        widget.setDown(False)
+        widget.click()
+
+    def simulate(self):
+        timer = next(
+            t for t in self.window.findChildren(QTimer) if t.isActive() and t.interval() == 40
+        )
+        timer.stop()
+        for _ in range(25):
+            timer.timeout.emit()
+            self.capture()
+            self.draw()
+
+    def record(self):
+        self.scene(1, "Try the sample without touching your files")
+        self.hold(1.05)
+        self.press("Try a sample")
+        self.scene(2, "Review six files across two drives")
+        self.hold(0.65)
+        table = self.window.current.findChild(MoveTable)
+        self.move(self.point(table.viewport(), QPoint(215, 64)), 0.8)
+        self.hold(0.55)
+        self.press("Simulate move", 1.0)
+        self.simulate()
+        self.scene(3, "Select a file to see both locations")
+        self.hold(0.65)
+        table = self.window.current.findChild(MoveTable)
+        self.move(self.point(table.viewport(), QPoint(154, 19)), 0.9)
+        table.selectRow(0)
+        self.capture()
+        for i in range(8):
+            self.draw((i + 1) / 8)
+        self.hold(0.8)
+        self.scene(4, "Restore the files to their original folders")
+        self.press("Simulate restore", 1.05)
+        self.simulate()
+        self.hold(1.8)
+
+
+def main():
+    if os.environ.get("QT_QPA_PLATFORM") == "offscreen" and os.name == "nt":
+        raise SystemExit("Use Qt's Windows platform for system fonts.")
+    app = QApplication([])
+    app.setStyle("Fusion")
+    render_header()
+    if os.name == "nt":
+        app.setFont(QFont("Segoe UI", 10))
+    drives = [
+        storage.Volume(Path(letter + ":/"), letter, name, space * GB, 128 * GB, "NTFS")
+        for letter, name, space in [("D", "Travel SSD", 14), ("E", "USB drive", 13)]
+    ]
+    with (
+        tempfile.TemporaryDirectory() as scratch,
+        patch.object(storage, "list_volumes", return_value=drives),
+    ):
+        w = Window(Journal(Path(scratch) / "demo.sqlite"))
+        w.resize(1064, 742)
+        w.ensurePolished()
+        app.processEvents()
+        w.grab()
+        film = Path(scratch) / "demo.mp4"
+        preview = Path(scratch) / "walkthrough.gif"
+        ffmpeg = ["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error"]
+        args = [
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "bgra",
+            "-s",
+            f"{WIDTH}x{HEIGHT}",
+            "-r",
+            str(FPS),
+            "-i",
+            "-",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-crf",
+            "16",
+            "-pix_fmt",
+            "yuv420p",
+            "-threads",
+            "2",
+            "-movflags",
+            "+faststart",
+            str(film),
+        ]
+        with subprocess.Popen(ffmpeg + args, stdin=subprocess.PIPE) as encoder:
+            Film(w, encoder.stdin).record()
+        if encoder.returncode:
+            raise SystemExit(encoder.returncode)
+        assert not w.db.get() and not w.db.history()
+        w.close()
+        filters = "fps=10,scale=936:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
+        subprocess.run(
+            ffmpeg
+            + [
+                "-i",
+                str(film),
+                "-filter_complex_threads",
+                "2",
+                "-filter_complex",
+                filters,
+                "-loop",
+                "0",
+                str(preview),
+            ],
+            check=True,
+        )
+        MOVIE.write_bytes(film.read_bytes())
+        PREVIEW.write_bytes(preview.read_bytes())
+
+
+if __name__ == "__main__":
+    main()

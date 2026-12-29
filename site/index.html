@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; media-src 'self'">
     <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f5ef">
@@ -99,7 +99,14 @@
       </section>
 
       <section class="guide" id="how" aria-labelledby="how-title">
-        <h2 id="how-title">How it works</h2>
+        <div class="guide-title">
+          <h2 id="how-title">How it works</h2>
+          <button class="button watch" type="button" aria-haspopup="dialog" aria-controls="demo" hidden>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 18 10 4 18Z" fill="currentColor"/></svg>
+            Watch demo
+          </button>
+          <noscript><a href="./demo.mp4">Watch demo</a></noscript>
+        </div>
         <ol class="steps">
           <li>
             <svg viewBox="0 0 132 88" class="diagram" aria-hidden="true">
@@ -181,6 +188,18 @@
         </div>
       </section>
     </main>
+    <dialog id="demo" aria-labelledby="recording-title">
+      <header>
+        <h2 id="recording-title">Desktop demo</h2>
+        <a href="./demo.mp4" download>Download MP4</a>
+        <button type="button" aria-label="Close demo" autofocus>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 3 14 14M3 17 17 3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </header>
+      <div class="sr-only" id="walkthrough">Choose “Try a sample” to review six files across two drives. Select “Simulate move” to free 24 GB. Select a file to see its original and temporary locations, then choose “Simulate restore” to return all six files.</div>
+      <video controls muted playsinline preload="metadata" aria-label="BorrowSpace sample, silent video" aria-describedby="walkthrough"></video>
+      <p role="status" hidden>Playback unavailable. Download the MP4 to watch it on your device.</p>
+    </dialog>
     <footer class="wrap">
       <a class="brand" href="#top"><img src="./icon.svg" width="31" height="31" alt=""> BorrowSpace</a>
       <div class="foot-links">

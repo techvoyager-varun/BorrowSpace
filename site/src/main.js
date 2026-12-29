@@ -5,6 +5,10 @@ const action = button.querySelector('span')
 const status = document.querySelector('#status')
 const announcement = document.querySelector('#announcement')
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+const recording = document.querySelector('#demo')
+const watch = document.querySelector('.watch')
+const video = recording.querySelector('video')
+const playbackError = recording.querySelector('[role="status"]')
 const meters = Array.from(simulation.querySelectorAll('.meter'), meter => ({
   number: meter.querySelector('strong span'),
   track: meter.querySelector('.track'),
@@ -20,7 +24,7 @@ let frame = 0
 // The static image and controls work without Three.js. Load it only once
 // the illustration is in view and the browser can use the animation.
 function refreshModel() {
-  const animate = !reduced.matches && !navigator.connection?.saveData
+  const animate = !recording.open && !reduced.matches && !navigator.connection?.saveData
   if (sculpture) {
     model.classList.toggle('ready', animate)
     sculpture.setVisible(animate && inView)
@@ -102,8 +106,45 @@ function toggleMove() {
 
 button.hidden = false
 button.addEventListener('click', toggleMove)
+
+function showRecording() {
+  if (recording.open) return
+  playbackError.hidden = true
+  recording.showModal()
+  refreshModel()
+  // Attaching the source only here keeps the MP4 out of normal page loads.
+  video.src = recording.querySelector('a').href
+  if (!reduced.matches) {
+    // Native controls remain available if the browser requires another gesture.
+    video.play().catch(() => {})
+  }
+}
+
+function followFragment() {
+  if (location.hash === '#demo') showRecording()
+  else if (recording.open) recording.close()
+}
+
+watch.hidden = false
+watch.addEventListener('click', showRecording)
+recording.querySelector('button').addEventListener('click', () => recording.close())
+video.addEventListener('error', () => { playbackError.hidden = false })
+recording.addEventListener('close', () => {
+  if (recording.open) return
+  video.pause()
+  video.removeAttribute('src')
+  video.load()
+  if (location.hash === '#demo') {
+    history.replaceState(history.state, '', location.pathname + location.search)
+  }
+  refreshModel()
+})
+window.addEventListener('hashchange', followFragment)
+followFragment()
+
 reduced.addEventListener('change', () => {
   refreshModel()
+  if (reduced.matches && recording.open) video.pause()
   if (reduced.matches && frame) {
     cancelAnimationFrame(frame)
     finish()

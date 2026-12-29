@@ -1,5 +1,7 @@
 * text=auto eol=lf
 *.exe binary
 *.png binary
+*.gif binary
+*.mp4 binary
 *.ico binary
 *.woff2 binary
