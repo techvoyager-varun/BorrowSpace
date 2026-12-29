@@ -194,7 +194,7 @@ def _prepare(job, key, home):
 
 
 def _cleanup(job):
-    # Only remove our own unchanged metadata in empty job directories.
+    # Remove only the matching map. rmdir preserves unrelated files and nonempty folders.
     locations = defaultdict(list)
     for m in job.moves:
         locations[m.volume].append(m)
