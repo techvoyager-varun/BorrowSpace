@@ -215,6 +215,12 @@
             </a>
           </div>
           <p>These downloads have no verified publisher signature. Keep system protections on. You can check your file against <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
+          <div id="verify" data-hashes="BORROWSPACE_RELEASE_HASHES" hidden>
+            <button type="button" aria-describedby="verify-help">Check my download</button>
+            <input type="file" hidden accept=".exe,.zip,.gz" aria-label="BorrowSpace download">
+            <span id="verify-help">Choose one of the four downloads above. Your browser checks the file on this device. Nothing is uploaded.</span>
+            <output role="status" aria-live="polite"></output>
+          </div>
         </div>
       </section>
 
@@ -261,6 +267,7 @@
           </details>
           <details>
             <summary>What does this website collect?</summary>
+            <p><strong>Check my download</strong> reads the BorrowSpace package you select on this device. The file, name and computed checksum stay in your browser.</p>
             <p>The demo uses sample numbers and never reads your files. This site sets no cookies and uses no analytics or trackers. GitHub Pages handles your browser’s requests and <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">logs your IP address</a> for security.</p>
             <p>Read the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/PRIVACY.md">privacy guide</a> for details about the site and the desktop app’s local recovery records.</p>
           </details>

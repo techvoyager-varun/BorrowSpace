@@ -1,3 +1,5 @@
+import './verify.js'
+
 const model = document.querySelector('#stack')
 const simulation = document.querySelector('#simulation')
 const button = document.querySelector('.demo')

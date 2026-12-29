@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
@@ -30,6 +31,47 @@ const packages = [
 const original = ['6 GB free', '12 GB free', '12 GB free']
 const moved = ['30 GB free', '0 GB free', '0 GB free']
 const staticTypes = ['document', 'font', 'image', 'script', 'stylesheet']
+
+test('Download checker accepts only matching packages and sends no file data', async t => {
+  const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 320, height: 640 } })
+  t.after(() => page.close())
+  const names = packages.map(([, suffix]) => 'BorrowSpace-' + pkg.version + '-' + suffix).sort()
+  const hashes = names.map(name => createHash('sha256').update(name).digest('hex')).join(',')
+  const base = server.resolvedUrls.local[0]
+  const requested = []
+  await page.route('**/*', async route => {
+    const request = route.request()
+    if (request.url() === base && request.method() === 'GET') {
+      const response = await route.fetch()
+      const body = (await response.text()).replace('BORROWSPACE_RELEASE_HASHES', hashes)
+      return route.fulfill({ response, body })
+    }
+    requested.push(request.url())
+    if (!request.url().startsWith(base) || request.method() !== 'GET') return route.abort()
+    return route.continue()
+  })
+  await page.goto(base + '#verify', { waitUntil: 'networkidle' })
+  const pick = page.getByRole('button', { name: 'Check my download' })
+  const output = page.locator('#verify output')
+  const before = requested.length
+  for (const [name, bytes, result] of [
+    ...names.map(name => [name, name, 'match']),
+    [names[0], names[1], 'error'],
+    ['personal.txt', 'private', 'error'],
+  ]) {
+    const [picker] = await Promise.all([page.waitForEvent('filechooser'), pick.click()])
+    await picker.setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) })
+    await page.locator('#verify output[data-result="' + result + '"]').waitFor()
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    const message = await output.textContent()
+    if (result === 'match') assert.ok(message.includes(name))
+    else if (name === names[0]) assert.match(message, /mismatch/)
+    else assert.match(message, /original download/)
+    assert.equal(await page.locator('#verify input').inputValue(), '')
+  }
+  assert.deepEqual(requested.slice(before), [])
+  await checkStorage(page)
+})
 
 async function checkStorage(page) {
   assert.deepEqual(await page.context().storageState({ indexedDB: true }), { cookies: [], origins: [] })
