@@ -1,6 +1,6 @@
 [project]
 name = "borrowspace"
-version = "0.1.0"
+version = "0.1.1"
 description = "Temporarily move selected files across spare drives, verify each transfer and restore them later."
 authors = [{ name = "Varun Rawat" }]
 requires-python = ">=3.12,<3.15"

@@ -41,7 +41,7 @@ in one folder. The script extracts its ZIP to a second location and runs
 `BorrowSpace.exe --smoke-test` offscreen with a minimal search path and a
 60-second timeout. Only a successful run replaces the output files.
 
-For version 0.1.0 the outputs are `dist/BorrowSpace-0.1.0-windows-x64.zip` and
+For version 0.1.1 the outputs are `dist/BorrowSpace-0.1.1-windows-x64.zip` and
 `dist/SHA256SUMS.txt`. The checksum file covers the ZIP from the most recent
 successful build. Verify the pair together in PowerShell.
 
