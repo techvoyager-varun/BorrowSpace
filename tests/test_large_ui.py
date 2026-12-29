@@ -55,6 +55,16 @@ def test_worker_keeps_only_latest_event_when_ui_is_busy(qapp):
     assert worker.take_progress() is None
 
 
+def test_parked_screen_reports_measured_free_space(window, monkeypatch):
+    move = Move("Folder/A", "Disk/A", "spare", "Disk", 5_000_000, 0, "1", "abc", "parked")
+    disk = storage.Volume("Laptop", "source", "Laptop", 2_000_000, 10**9, "mock")
+    monkeypatch.setattr(storage, "volume", lambda _: disk)
+    window.session(Session("test", 0, "Folder", "source", "Laptop", 9_000_000, (move,), "parked"))
+    header = " ".join(w.text() for w in window.current.findChildren(QLabel))
+    assert "2 MB free" in header and "planned total was 9 MB" in header
+    assert "at least 3 MB more" in header
+
+
 def test_worker_finishes_between_ticks(window, qtbot):
     results = []
 

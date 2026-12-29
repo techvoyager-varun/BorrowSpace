@@ -568,11 +568,27 @@ class Window(QMainWindow):
         )
         if self.demo:
             title = "Sample files moved"
-        message = "Keep your drives connected. Restore the files when you have enough space again."
+        message = "Reconnect the listed drives and resolve any conflicts before continuing."
         if self.demo:
             message = "This was a simulation. Your real files and storage are unchanged."
-        elif not ready:
-            message = "Reconnect the listed drives and resolve any conflicts before continuing."
+        elif ready:
+            # Clones and snapshots can keep blocks allocated after we move the file.
+            # Show the actual remaining bytes, not the sum of verified file sizes.
+            message = "Reconnect the original drive and check its free space before restoring."
+            try:
+                origin = storage.volume(Path(job.source_mount))
+            except (OSError, ValueError):
+                pass
+            else:
+                if origin.key == job.source_volume:
+                    message = (
+                        f"{amount(origin.free)} free on the original drive. "
+                        f"Your planned total was {amount(job.target)}."
+                    )
+                    if origin.free < job.size:
+                        message += (
+                            f" Free at least {amount(job.size - origin.free)} more to restore."
+                        )
         self.heading(title, message)
         self.metrics(job)
         errors = job.errors
