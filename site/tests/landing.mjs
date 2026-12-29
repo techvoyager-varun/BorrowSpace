@@ -22,8 +22,7 @@ const project = 'https://github.com/techvoyager-varun/BorrowSpace'
 const asset = `${project}/releases/download/v${pkg.version}/BorrowSpace-${pkg.version}-`
 const packages = [
   ['Windows x64 ZIP', 'windows-x64.zip'],
-  ['macOS Apple silicon (arm64) ZIP', 'macos-arm64.zip'],
-  ['macOS Intel (x64) ZIP', 'macos-x64.zip'],
+  ['Mac Universal Apple silicon and Intel ZIP', 'macos-universal2.zip'],
   ['Ubuntu / Linux x64 TAR.GZ', 'linux-x64.tar.gz'],
 ]
 const original = ['6 GB free', '12 GB free', '12 GB free']
@@ -129,6 +128,7 @@ for (const mobile of [false, true]) {
     await page.getByRole('link', { name: 'All downloads' }).click()
     await page.waitForURL('**/BorrowSpace/#downloads')
     const downloads = page.getByRole('region', { name: 'Downloads' })
+    assert.equal(await downloads.locator('.packages a').count(), packages.length)
     for (const [name, file] of packages) {
       const link = downloads.getByRole('link', { name, exact: true })
       assert.equal(await link.getAttribute('href'), asset + file)
@@ -136,6 +136,20 @@ for (const mobile of [false, true]) {
     }
     const guide = downloads.getByRole('link', { name: 'Installation guide' })
     assert.equal(await guide.getAttribute('href'), project + '/blob/main/docs/INSTALL.md')
+
+    const access = page.getByRole('region', { name: 'Need a file?' })
+    const fileGuide = project + '/blob/main/docs/USING-FILES.md'
+    assert.equal(await access.getByRole('link', { name: 'File access guide' }).getAttribute('href'), fileGuide)
+    assert.ok(await access.getByText('Save a copy', { exact: true }).isVisible())
+    assert.ok(await access.getByText('School/Poster.pdf', { exact: true }).first().isVisible())
+    for (const step of await access.locator('details').all()) {
+      if (!await step.evaluate(details => details.open)) await step.locator('summary').click()
+      assert.ok(await step.locator('p').first().isVisible())
+    }
+    assert.ok(await access.getByText('00001/Poster.pdf', { exact: true }).isVisible())
+    assert.ok(await access.getByText('00000/Trip.mp4', { exact: true }).isVisible())
+    const playback = access.getByRole('link', { name: 'movie playback guide' })
+    assert.equal(await playback.getAttribute('href'), fileGuide + '#watch-a-movie')
     await checkWidth()
 
     await page.getByRole('link', { name: 'FAQ' }).click()

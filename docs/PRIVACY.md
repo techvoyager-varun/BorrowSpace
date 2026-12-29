@@ -5,7 +5,7 @@
 
 # Privacy in BorrowSpace
 
-**The Windows app works offline.** Version 0.1.2 scans, plans, moves and
+**The desktop app works offline.** Version 0.1.2 scans, plans, moves and
 verifies files on your computer. It has no sign-in, file uploads, analytics
 or automatic crash reporting.
 
@@ -16,11 +16,12 @@ read access to a spare folder can read its files, names and recovery map.
 
 | Location | Contents | How long it stays |
 | --- | --- | --- |
-| Windows journal | Full paths, volume IDs, file metadata, SHA-256 checksums, progress and errors | While a session is active, including while paused or parked |
+| Local journal | Full paths, volume IDs, file metadata, SHA-256 checksums, progress and errors | While a session is active, including while paused or parked |
 | Each spare drive | Readable files and a `RESTORE.json` map with a session ID, file sizes and paths | Until restore and cleanup succeed |
 | **History** | Session start time, total bytes and number of files moved | Up to 20 completed sessions, or until you clear history |
+| **Save a copy** folder | An independent working copy with the same filename | Until you remove it yourself, even after restoring the session |
 
-The journal normally lives at `%LOCALAPPDATA%\BorrowSpace\sessions.sqlite`.
+Find `sessions.sqlite` in your [platform’s local data folder](INSTALL.md#upgrade).
 Keep it intact until recovery finishes. The app needs the full paths to
 restore your files automatically.
 
@@ -47,12 +48,17 @@ and files on your drives stay in place. The app uses
 to reduce remnants in the database. It cannot guarantee erasure from an SSD,
 snapshots, backups or previous copies of the journal.
 
-## Windows and other apps
+## Other apps and devices
 
 Keep selected folders outside shared or synced locations. BorrowSpace skips
 many known cloud folders and offline placeholders. Custom sync locations can
-still appear. Windows, file pickers, indexing, antivirus and backup software
+still appear. Operating systems, file pickers, indexing, antivirus and backup software
 may maintain their own records or contact their own services.
+
+**Save a copy** uses a folder you choose. The app does not add its location
+to session history. The file manager and apps you use to open it may keep
+recent-file lists. If you transfer a working copy over Wi-Fi, your chosen
+sharing software handles that transfer. BorrowSpace provides no network service.
 
 ## Website and downloads
 

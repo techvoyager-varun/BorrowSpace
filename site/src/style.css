@@ -263,6 +263,15 @@ h3 { font-size: clamp(22px, 1.79vw, 28px); line-height: 1.26; letter-spacing: -.
 .guide-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; font-weight: 550; font-size: 17px }
 .guide-link svg { color: #c3380b }
 .packages, .questions { margin-top: -14px; min-width: 0 }
+.questions .example {
+  border-bottom: 1px solid var(--rule);
+  padding-block: 16px 25px;
+  line-height: 1.5;
+  font-size: clamp(18px, 1.55vw, 23px);
+  color: var(--body);
+  text-wrap: pretty;
+}
+.questions .example strong { color: var(--ink) }
 .packages a {
   display: grid;
   grid-template-columns: 34% 1fr auto;

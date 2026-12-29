@@ -27,10 +27,8 @@ jobs:
         include:
           - os: ubuntu-24.04
             package: linux-x64
-          - os: macos-26
-            package: macos-arm64
           - os: macos-15-intel
-            package: macos-x64
+            package: macos-universal2
           - os: windows-latest
             package: windows-x64
     steps:
@@ -38,8 +36,20 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: runner.os != 'macOS'
         with:
           python-version: "3.12"
+      - name: Install verified universal2 Python on the Mac runner
+        if: runner.os == 'macOS'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o python.pkg https://www.python.org/ftp/python/3.12.10/python-3.12.10-macos11.pkg
+          echo "8373e58da4ea146b3eb1c1f9834f19a319440b6b679b06050b1f9ee3237aa8e4  python.pkg" | shasum -a 256 -c -
+          pkgutil --check-signature python.pkg
+          sudo installer -pkg python.pkg -target /
+          framework=/Library/Frameworks/Python.framework/Versions/3.12
+          lipo -verify_arch x86_64 arm64 "$framework/Python"
+          echo "UV_PYTHON=$framework/bin/python3.12" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.12.20"

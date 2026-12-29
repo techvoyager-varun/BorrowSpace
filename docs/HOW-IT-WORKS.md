@@ -70,7 +70,18 @@ A group shares journal writes. Each file has its own checksum and outcome.
 One file can need attention while others finish. On Windows the app removes
 the source through the open file handle.
 
-## 4. Restore or undo
+## 4. Use a file before restoring
+
+**Save a copy** works after the session reaches **Files on spare drives**.
+The app checks the source against its saved SHA-256 and reads the staged bytes
+back before giving the copy its final name. It verifies the published file
+again. It leaves the parked file, map and restore plan in place.
+
+If the final check fails, set the unverified copy aside. Retry in a new
+folder. [Opening a verified copy](USING-FILES.md) creates no link between
+your edits and the parked file.
+
+## 5. Restore or undo
 
 **Restore files** runs the copy checks in reverse. **Undo moves** returns
 files already moved and leaves untouched originals alone. On retry, the app

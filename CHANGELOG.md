@@ -5,7 +5,7 @@
 
 # Changelog
 
-[Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade on Windows](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
+[Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
 ## [0.1.2](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2) · 29 December 2026
 
@@ -31,8 +31,16 @@ in 0.1.1. [See the measurements and limitations](docs/PERFORMANCE.md).
 
 ### Added
 
-- A [14-second walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#demo), a
-  [Windows install guide](docs/INSTALL.md) and [help for common problems](SUPPORT.md).
+- **Save a copy** lets you use one parked file without restoring the entire
+  session. Select one row in **Restore** and choose a private local folder.
+- The saved session shows the actual available space on the original drive
+  when it can identify that volume. Snapshots and shared blocks can make
+  the result differ from the planned total.
+- Downloadable apps for macOS on Apple silicon and Intel, and Ubuntu Linux
+  on x64. The Windows x64 portable ZIP remains available.
+- An [installation guide for all three packages](docs/INSTALL.md), a
+  [14-second walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#demo) and
+  [examples for using a file on a second computer](docs/USING-FILES.md).
 - A configurable benchmark that reopens the journal and independently checks
   paths, sizes and SHA-256 hashes on the spare and after restore.
 

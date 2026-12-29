@@ -17,14 +17,14 @@ suspect a security flaw, [send a private report on GitHub](https://github.com/te
 For a running transfer, choose **Pause** and follow the
 [recovery guide](docs/RECOVERY.md).
 
-Include the app version, Windows version, filesystem types and the last action
+Include the app version, operating system, filesystem types and the last action
 you took. Use generated files to reproduce the problem. Leave out real files,
 personal paths, screenshots with private details, journals, maps and drive IDs.
 
 ## Before your first move
 
-1. [Install BorrowSpace](docs/INSTALL.md) on Windows x64 and choose **Try a sample**.
-   macOS and Linux builds are experimental.
+1. [Install BorrowSpace](docs/INSTALL.md) for your platform. Check the
+   filesystem requirements and choose **Try a sample**.
 2. Choose replaceable files. Close any apps that edit or sync them. Keep the
    drives connected and allow space on the original drive for the return trip.
 3. Review the plan. **Exclude selected** recalculates the list. Clear the
@@ -35,6 +35,13 @@ personal paths, screenshots with private details, journals, maps and drive IDs.
 | Space | Each file must fit entirely on one drive. The planner leaves 64 MiB free per spare. FAT32 files must be smaller than 4 GiB. |
 | Scanning | BorrowSpace skips links, many special files and known system and sync folders. Check for custom sync folders and app data. Choose a smaller folder if the scan reaches 50,000 eligible files or 200,000 entries. |
 | Metadata | BorrowSpace preserves modification times where supported. Permissions, ownership and other metadata can change. |
+| Linux and macOS | Choose local ext4, XFS or Btrfs on Linux, or APFS on macOS. The scanner excludes files with extended attributes and files that are executable, read-only or owned by another account. |
+
+Use the app in folders that only you control. Programs with write access can
+change a folder while a transfer runs. On Linux and macOS, closing other
+apps is especially important because open files can still be changed.
+Automatic restore requires the original journal. See [using a file on
+another computer](docs/USING-FILES.md) for how to copy and edit it safely.
 
 ## How BorrowSpace checks each copy
 

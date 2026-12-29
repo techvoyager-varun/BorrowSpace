@@ -46,6 +46,7 @@ if sys.platform == "win32":
     )
     exe_options.update(icon=os.environ["BORROWSPACE_BUILD_ICON"], version=file_info)
 elif sys.platform == "darwin":
+    exe_options["target_arch"] = "universal2"
     datas.append((os.environ["BORROWSPACE_NOTICES"], "."))
 
 analysis = Analysis(
