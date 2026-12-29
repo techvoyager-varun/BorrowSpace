@@ -136,6 +136,25 @@ def preview(
 
 
 def _manifest(job, key):
+    if job.map_version == 2:
+        data = {
+            "version": 2,
+            "session": job.id,
+            "instructions": "Use BorrowSpace to restore. For manual recovery copy each stored file into a new folder using its relative path. Never overwrite another file.",
+            "files": [
+                {
+                    "relative": Path(m.src).relative_to(job.folder).as_posix(),
+                    "stored": "/".join(Path(m.dst).parts[-2:]),
+                    "bytes": m.size,
+                }
+                for m in job.moves
+                if m.volume == key
+            ],
+        }
+        return (json.dumps(data, indent=2, ensure_ascii=True) + "\n").encode()
+    if job.map_version != 1:
+        raise ValueError("Unrecognized recovery map version. Use the matching BorrowSpace release.")
+    # Preserve the original byte format so 0.1.0 sessions can resume and clean up.
     data = {
         "version": 1,
         "session": job.id,
@@ -191,7 +210,8 @@ def _cleanup(job):
                     pass
             index = home / INDEX
             storage.validate_path(index)
-            if list(home.iterdir()) == [index] and index.read_bytes() == _manifest(job, key):
+            expected = _manifest(job, key)
+            if index.stat().st_size == len(expected) and index.read_bytes() == expected:
                 index.unlink()
                 home.rmdir()
         except (OSError, ValueError):
@@ -339,5 +359,7 @@ class Engine:
         if all(m.state in final and not m.issue for m in result.moves):
             if restore:
                 _cleanup(job)
-            self.db.change(job.id, "done" if restore else "parked")
-        return self.db.get(job.id)
+                return self.db.complete(result)
+            self.db.change(job.id, "parked")
+            return replace(result, phase="parked")
+        return result

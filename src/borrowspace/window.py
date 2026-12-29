@@ -473,7 +473,7 @@ class Window(QMainWindow):
             return
         self.body.addWidget(
             text(
-                "Each original is removed after its copy is verified. Spare drives hold readable files and a list of original paths. Keep those drives safe.",
+                "Each original is removed after its copy is verified. Your spare drives hold readable files and relative paths. Keep those drives private.",
                 "notice",
                 True,
             )
@@ -734,13 +734,19 @@ class Window(QMainWindow):
     def history(self):
         self.page(2)
         entries = self.db.history()
-        self.heading("History", "The last 20 completed sessions on this computer.")
+        self.heading(
+            "History", "Up to 20 completed sessions. File names and folder paths are omitted."
+        )
         if entries:
             panel, lines = box(gap=8)
-            for date, path, count in entries:
+            for date, size, count in entries:
                 entry, items = box(role="panel", gap=5, pad=16)
                 items.addWidget(
-                    row(text(short(path, 52), "strong"), None, text(f"{count} files", "muted"))
+                    row(
+                        text(amount(size), "strong"),
+                        None,
+                        text(f"{count} file{'s' if count != 1 else ''}", "muted"),
+                    )
                 )
                 items.addWidget(
                     text(datetime.fromtimestamp(date).strftime("%d %b %Y  ·  %H:%M"), "tiny")

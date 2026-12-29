@@ -33,6 +33,7 @@ class Session:
     target: int
     moves: tuple[Move, ...]
     phase: str = "parking"
+    map_version: int = 1
 
     @property
     def size(self):
@@ -56,6 +57,7 @@ class Session:
             str(source.root),
             target,
             tuple(moves),
+            map_version=2,
         )
 
 
@@ -71,18 +73,37 @@ class Journal:
                 CREATE TABLE IF NOT EXISTS moves(
                     job TEXT NOT NULL REFERENCES jobs(id), num INTEGER NOT NULL,
                     record TEXT NOT NULL, PRIMARY KEY(job, num));
+                CREATE TABLE IF NOT EXISTS history(
+                    created REAL NOT NULL, total_bytes INTEGER NOT NULL, file_count INTEGER NOT NULL);
                 """)
+            # Earlier builds retained every file in completed sessions. Summarize
+            # and remove them together, leaving unfinished recovery records intact.
+            db.execute("BEGIN IMMEDIATE")
+            completed = db.execute(
+                "SELECT id,created FROM jobs WHERE phase='done' ORDER BY created,rowid"
+            ).fetchall()
+            for sid, created in completed:
+                sizes = []
+                for (record,) in db.execute("SELECT record FROM moves WHERE job=?", (sid,)):
+                    move = json.loads(record)
+                    # Older undo operations marked even unstarted files as home.
+                    if move.get("state") in {"home", "parked"} and move.get("digest"):
+                        sizes.append(move["size"])
+                self._archive(db, sid, created, sizes)
 
     @contextmanager
     def connect(self):
         with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
             db.execute("PRAGMA synchronous=FULL")
             db.execute("PRAGMA foreign_keys=ON")
+            db.execute("PRAGMA secure_delete=ON")
             yield db
 
     def begin(self, session: Session):
         if not session.moves:
             raise ValueError("No files to move")
+        if session.phase == "done":
+            raise ValueError("A completed session cannot be reopened.")
         header = asdict(replace(session, moves=()))
         for k in ("moves", "phase"):
             del header[k]
@@ -100,6 +121,12 @@ class Journal:
             )
 
     def change(self, sid: str, phase: str):
+        if phase == "done":
+            session = self.get(sid)
+            if session is None:
+                raise ValueError("Unknown session")
+            self.complete(session)
+            return
         with self.connect() as db:
             if db.execute("UPDATE jobs SET phase=? WHERE id=?", (phase, sid)).rowcount != 1:
                 raise ValueError("Unknown session")
@@ -115,34 +142,59 @@ class Journal:
             ):
                 raise ValueError("Unknown transfer")
 
+    @staticmethod
+    def _read(db, sid: str | None) -> Session | None:
+        row = (
+            db.execute("SELECT id,header,phase FROM jobs WHERE id=?", (sid,)).fetchone()
+            if sid is not None
+            else db.execute(
+                "SELECT id,header,phase FROM jobs WHERE phase!='done' ORDER BY created DESC LIMIT 1"
+            ).fetchone()
+        )
+        if not row:
+            return None
+        entries = tuple(
+            Move(**json.loads(r[0]))
+            for r in db.execute("SELECT record FROM moves WHERE job=? ORDER BY num", (row[0],))
+        )
+        return Session(**json.loads(row[1]), moves=entries, phase=row[2])
+
     def get(self, sid: str | None = None) -> Session | None:
         with self.connect() as db:
-            row = (
-                db.execute("SELECT id,header,phase FROM jobs WHERE id=?", (sid,)).fetchone()
-                if sid
-                else db.execute(
-                    "SELECT id,header,phase FROM jobs WHERE phase!='done' ORDER BY created DESC LIMIT 1"
-                ).fetchone()
-            )
-            if not row:
-                return None
-            entries = tuple(
-                Move(**json.loads(r[0]))
-                for r in db.execute("SELECT record FROM moves WHERE job=? ORDER BY num", (row[0],))
-            )
-            return Session(**json.loads(row[1]), moves=entries, phase=row[2])
+            db.execute("BEGIN")
+            return self._read(db, sid)
 
-    def history(self) -> list[tuple[float, str, int]]:
+    @staticmethod
+    def _archive(db, sid: str, created: float, sizes: list[int]) -> None:
+        db.execute("DELETE FROM moves WHERE job=?", (sid,))
+        db.execute("DELETE FROM jobs WHERE id=?", (sid,))
+        if sizes:
+            db.execute("INSERT INTO history VALUES(?,?,?)", (created, sum(sizes), len(sizes)))
+            db.execute(
+                "DELETE FROM history WHERE rowid NOT IN "
+                "(SELECT rowid FROM history ORDER BY created DESC,rowid DESC LIMIT 20)"
+            )
+
+    def complete(self, session: Session) -> Session:
+        """Return the final snapshot in memory. Persist only anonymous totals."""
         with self.connect() as db:
-            return [
-                (created, json.loads(header)["folder"], count)
-                for created, header, count in db.execute(
-                    "SELECT created,header,count(*) FROM jobs JOIN moves ON jobs.id=moves.job "
-                    "WHERE phase='done' GROUP BY jobs.id ORDER BY created DESC LIMIT 20"
-                )
-            ]
+            db.execute("BEGIN IMMEDIATE")
+            if self._read(db, session.id) != session:
+                raise ValueError("Session changed. Review the current transfer before finishing.")
+            if not session.moves or any(
+                m.state not in {"home", "untouched"} or m.issue for m in session.moves
+            ):
+                raise ValueError("Finish restoring all moved files before closing this session.")
+            sizes = [m.size for m in session.moves if m.state == "home"]
+            self._archive(db, session.id, session.created, sizes)
+        return replace(session, phase="done")
+
+    def history(self) -> list[tuple[float, int, int]]:
+        with self.connect() as db:
+            return db.execute(
+                "SELECT created,total_bytes,file_count FROM history ORDER BY created DESC,rowid DESC"
+            ).fetchall()
 
     def forget_completed(self):
         with self.connect() as db:
-            db.execute("DELETE FROM moves WHERE job IN (SELECT id FROM jobs WHERE phase='done')")
-            db.execute("DELETE FROM jobs WHERE phase='done'")
+            db.execute("DELETE FROM history")
