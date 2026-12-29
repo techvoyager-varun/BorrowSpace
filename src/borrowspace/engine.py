@@ -14,7 +14,7 @@ from uuid import uuid4
 from . import storage
 from .journal import Journal, Move, Session
 from .planner import plan
-from .transfer import Conflict, Halt, inspect_copy, publish, relocate
+from .transfer import Conflict, Halt, inspect_copy, publish, relocate, sync_file
 
 RESERVE = 64 * 1024**2
 INDEX = "RESTORE.json"
@@ -185,8 +185,7 @@ def _prepare(job, key, home):
             with tmp.open("xb") as f:
                 marker = os.fstat(f.fileno()).st_ino
                 f.write(data)
-                f.flush()
-                os.fsync(f.fileno())
+                sync_file(f)
             publish(tmp, index)
         finally:
             if marker is not None and _stat(tmp) and tmp.lstat().st_ino == marker:

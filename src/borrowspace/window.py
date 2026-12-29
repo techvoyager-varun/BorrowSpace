@@ -1,5 +1,6 @@
 """BorrowSpace native desktop workflow."""
 
+import os
 import threading
 from collections import Counter, deque
 from datetime import datetime
@@ -349,8 +350,11 @@ class Window(QMainWindow):
         for v in self.volumes.values():
             if self.origin and v.key == self.origin.key:
                 continue
-            available += 1
             path = self.selected.get(v.key, v.root)
+            if os.name != "nt" and not os.access(path, os.W_OK | os.X_OK):
+                self.selected.pop(v.key, None)
+                continue
+            available += 1
             label = (
                 str(path)
                 if path != v.root

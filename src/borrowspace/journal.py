@@ -1,7 +1,9 @@
 """Durable, machine-local journal. Each method opens a short, thread-local transaction."""
 
 import json
+import os
 import sqlite3
+import sys
 import threading
 import time
 from contextlib import closing, contextmanager
@@ -67,6 +69,14 @@ class Journal:
         self.path = path
         self._local = threading.local()
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if os.name == "posix":
+            # Local journals contain full paths even when a custom data
+            # directory has permissive defaults.
+            fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            try:
+                os.fchmod(fd, 0o600)
+            finally:
+                os.close(fd)
         with self.connect() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS jobs(
@@ -97,6 +107,8 @@ class Journal:
     def _open(self):
         with closing(sqlite3.connect(self.path, timeout=10)) as db:
             db.execute("PRAGMA synchronous=FULL")
+            if sys.platform == "darwin":
+                db.execute("PRAGMA fullfsync=ON")
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA secure_delete=ON")
             yield db
