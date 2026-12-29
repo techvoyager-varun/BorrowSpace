@@ -100,6 +100,14 @@ def line():
     return sep
 
 
+def dropped_path(urls):
+    """Reject remote URLs and Windows shares before asking the filesystem anything."""
+    if len(urls) != 1 or not urls[0].isLocalFile() or urls[0].host():
+        return None
+    value = urls[0].toLocalFile()
+    return value if value and not value.startswith(("//", "\\\\")) else None
+
+
 class FolderBox(QPushButton):
     dropped = Signal(str)
 
@@ -127,13 +135,14 @@ class FolderBox(QPushButton):
             item.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
 
     def dragEnterEvent(self, event):
-        urls = event.mimeData().urls()
-        if len(urls) == 1 and urls[0].isLocalFile() and Path(urls[0].toLocalFile()).is_dir():
+        if dropped_path(event.mimeData().urls()):
             event.acceptProposedAction()
 
     def dropEvent(self, event):
-        self.dropped.emit(event.mimeData().urls()[0].toLocalFile())
-        event.acceptProposedAction()
+        path = dropped_path(event.mimeData().urls())
+        if path:
+            self.dropped.emit(path)
+            event.acceptProposedAction()
 
 
 STYLE = """

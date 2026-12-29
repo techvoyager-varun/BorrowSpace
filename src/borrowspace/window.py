@@ -305,6 +305,7 @@ class Window(QMainWindow):
         self.origin = None
         if self.folder:
             try:
+                storage.validate_path(self.folder)
                 if not self.folder.is_dir():
                     raise ValueError("Folder unavailable. Please select it again.")
                 self.origin = storage.volume(self.folder)
@@ -326,6 +327,7 @@ class Window(QMainWindow):
         self.volumes = {v.key: v for v in storage.list_volumes()}
         for key, p in list(self.selected.items()):
             try:
+                storage.validate_path(p)
                 v = storage.volume(p)
                 if not p.is_dir() or v.key != key or v.free <= RESERVE:
                     raise ValueError
