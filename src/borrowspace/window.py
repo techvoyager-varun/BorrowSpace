@@ -1,11 +1,11 @@
 """BorrowSpace native desktop workflow."""
 
 import threading
-from collections import Counter
+from collections import Counter, deque
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QThread, QTimer, Signal, Slot
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QThread, QTimer, Slot
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
@@ -38,17 +38,24 @@ class Gigabytes(QDoubleSpinBox):
 
 
 class Worker(QThread):
-    update = Signal(object)
-
     def __init__(self, work):
         super().__init__()
         self.stop = threading.Event()
         self.work = work
         self.result = self.error = None
+        # A producer may finish thousands of tiny files between UI frames.
+        # append and popleft are thread-safe, and no Qt signal is queued per file.
+        self._latest = deque(maxlen=1)
+
+    def take_progress(self):
+        try:
+            return self._latest.popleft()
+        except IndexError:
+            return None
 
     def run(self):
         try:
-            self.result = self.work(self.stop.is_set, self.update.emit)
+            self.result = self.work(self.stop.is_set, self._latest.append)
         except Exception as exc:
             self.error = exc
 
@@ -88,6 +95,10 @@ class Window(QMainWindow):
         self.engine = Engine(db)
         self.animate = animate
         self.busy = False
+        self.worker = None
+        self.progress_timer = QTimer(self)
+        self.progress_timer.setInterval(50)
+        self.progress_timer.timeout.connect(self.on_progress)
         self.folder = None
         self.source_key = None
         self.space = 10.0
@@ -405,17 +416,21 @@ class Window(QMainWindow):
             ):
                 raise ValueError("A selected drive changed. Check the drives and try again.")
             result = storage.scan(folder, cancel)
-            files = [f for f in result.files if f not in ignored and f.stat().st_size > 0]
+            files = [f for f in result.files if f not in ignored] if ignored else result.files
+            if cancel():
+                raise InterruptedError("Scan cancelled")
             if not files:
                 raise ValueError(
                     "No eligible files remain. Choose a different folder or reset exclusions."
                 )
             job = preview(folder, files, list(spares.values()), space, cancel, additional=True)
-            if job.source_volume != source_key or any(
-                m.volume not in spares or Path(m.dst).parents[2] != spares[m.volume]
-                for m in job.moves
-            ):
+            if job.source_volume != source_key:
                 raise ValueError("A drive changed during the scan. Review your selection.")
+            for m in job.moves:
+                if cancel():
+                    raise InterruptedError("Scan cancelled")
+                if m.volume not in spares or Path(m.dst).parents[2] != spares[m.volume]:
+                    raise ValueError("A drive changed during the scan. Review your selection.")
             return job, result
 
         self.task("Scanning your folder", scan, self.review_result, scanning=True)
@@ -456,9 +471,11 @@ class Window(QMainWindow):
 
             exclude_button = button("Exclude selected", exclude)
             exclude_button.setEnabled(False)
-            table.selectionModel().selectionChanged.connect(
-                lambda *_: exclude_button.setEnabled(bool(table.selected_files()))
+            selection = table.selectionModel()
+            selection.selectionChanged.connect(
+                lambda *_: exclude_button.setEnabled(selection.hasSelection())
             )
+            table.entries.modelReset.connect(lambda: exclude_button.setEnabled(False))
             tools.append(exclude_button)
             if self.excluded:
                 tools.append(button("Reset exclusions", self.reset))
@@ -514,7 +531,7 @@ class Window(QMainWindow):
         values = [
             (
                 "SELECTED",
-                f"{amount(job.size)}   ·   {len(job.moves):,} file{'s' if len(job.moves) != 1 else ''}",
+                f"{amount(sum(totals.values()))}   ·   {len(job.moves):,} file{'s' if len(job.moves) != 1 else ''}",
             )
         ]
         if len(totals) <= 3:
@@ -554,27 +571,27 @@ class Window(QMainWindow):
             message = "Reconnect the listed drives and resolve any conflicts before continuing."
         self.heading(title, message)
         self.metrics(job)
-        if job.errors:
+        errors = job.errors
+        if errors:
             self.body.addWidget(
                 text(
-                    f"{len(job.errors)} need attention. {short(job.errors[0].issue, 135)}",
+                    f"{len(errors)} need attention. {short(errors[0].issue, 135)}",
                     "notice",
                     True,
                 )
             )
         table = MoveTable(job, False)
         self.body.addWidget(table, 1)
-        detail = text("Select a file to see its original and temporary locations.", "muted", True)
+        hint = "Select a file to see its original and temporary locations."
+        detail = text(hint, "muted", True)
         detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
 
         def selection():
-            moves = table.selected_files()
-            if not moves:
-                return
-            m = moves[0]
-            detail.setText("\n".join(filter(None, (m.src, m.dst, m.issue))))
+            m = next(table.selected_files(), None)
+            detail.setText("\n".join(filter(None, (m.src, m.dst, m.issue))) if m else hint)
 
         table.selectionModel().selectionChanged.connect(selection)
+        table.entries.modelReset.connect(selection)
         self.body.addWidget(detail)
         if self.demo:
             self.body.addWidget(
@@ -660,22 +677,29 @@ class Window(QMainWindow):
         self.body.addWidget(row(None, cancel_button, None))
 
         self.on_done = on_done
-        worker.update.connect(self.on_progress, Qt.QueuedConnection)
         worker.finished.connect(self.on_finished, Qt.QueuedConnection)
+        self.progress_timer.start()
         worker.start()
 
-    @Slot(object)
-    def on_progress(self, event):
-        if self.sender() is not self.worker or self.worker.stop.is_set():
+    @Slot()
+    def on_progress(self):
+        if self.worker is None or self.worker.stop.is_set():
             return
-        self.bar.setRange(0, 1000)
-        self.bar.setValue(round(1000 * event.completed / max(1, event.total)))
+        event = self.worker.take_progress()
+        if event is None:
+            return
+        if self.bar.maximum() == 0:
+            self.bar.setRange(0, 1000)
+        # Leave the last segment empty until all bytes have been reported.
+        self.bar.setValue(min(1000, 1000 * event.completed // max(1, event.total)))
         self.status.setText(
             f"{event.stage}  ·  {short(event.file, 44)}  ·  {event.index:,} of {event.count:,}"
         )
 
     @Slot()
     def on_finished(self):
+        self.progress_timer.stop()
+        self.on_progress()  # Finish may arrive before the next timer tick.
         worker, self.worker = self.worker, None
         on_done, self.on_done = self.on_done, None
         self.nav.setEnabled(True)

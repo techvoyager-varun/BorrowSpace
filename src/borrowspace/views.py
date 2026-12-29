@@ -49,13 +49,15 @@ def meter(value, role=""):
 
 
 class MoveModel(QAbstractTableModel):
-    def __init__(self, job, review):
-        super().__init__()
+    def __init__(self, job, review, parent=None):
+        super().__init__(parent)
         self.job = job
         self.review = review
         self.cols = ["Original file", "Size", "Spare drive", "Status"]
-        self.rows = list(range(len(job.moves)))
-        self.order = list(self.rows)
+        self.order = list(range(len(job.moves)))
+        self.rows = self.order
+        self.query = ""
+        self._names = None
 
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self.rows)
@@ -68,23 +70,48 @@ class MoveModel(QAbstractTableModel):
             return self.cols[section]
         return None
 
+    def _folded_names(self):
+        # Sessions are immutable. Only build search keys if a name sort or
+        # filter needs them, then reuse them on subsequent keystrokes.
+        if self._names is None:
+            self._names = [m.src.casefold() for m in self.job.moves]
+        return self._names
+
+    def _visible_rows(self):
+        if not self.query:
+            return self.order
+        names = self._folded_names()
+        return [i for i in self.order if self.query in names[i]]
+
     def filter(self, query):
+        query = query.casefold().strip()
+        if query == self.query:
+            return
         self.beginResetModel()
-        q = query.casefold().strip()
-        self.rows = [i for i in self.order if q in self.job.moves[i].src.casefold()]
+        self.query = query
+        self.rows = self._visible_rows()
         self.endResetModel()
 
     def sort(self, col, order=Qt.AscendingOrder):
-        if col < 0:
+        if not 0 <= col < len(self.cols):
             return
 
+        moves = self.job.moves
+        names = self._folded_names() if col == 0 else None
+
         def key(i):
-            m = self.job.moves[i]
-            return (m.src.casefold(), m.size, m.mount, (not m.issue, m.state))[col]
+            if col == 0:
+                return names[i]
+            m = moves[i]
+            if col == 1:
+                return m.size
+            if col == 2:
+                return m.mount
+            return not m.issue, m.state
 
         self.beginResetModel()
         self.order.sort(key=key, reverse=order == Qt.DescendingOrder)
-        self.rows.sort(key=key, reverse=order == Qt.DescendingOrder)
+        self.rows = self._visible_rows()
         self.endResetModel()
 
     def data(self, index, role=Qt.DisplayRole):
@@ -97,7 +124,13 @@ class MoveModel(QAbstractTableModel):
             return QColor("#ad3516" if m.issue else "#16684c")
         if role != Qt.DisplayRole:
             return None
-        state = (
+        if index.column() == 0:
+            return str(Path(m.src).relative_to(self.job.folder))
+        if index.column() == 1:
+            return amount(m.size)
+        if index.column() == 2:
+            return m.mount
+        return (
             "Needs attention"
             if m.issue
             else {
@@ -107,15 +140,12 @@ class MoveModel(QAbstractTableModel):
                 "parked": "On spare drive",
             }[m.state]
         )
-        return (str(Path(m.src).relative_to(self.job.folder)), amount(m.size), m.mount, state)[
-            index.column()
-        ]
 
 
 class MoveTable(QTableView):
     def __init__(self, job, review):
         super().__init__()
-        self.entries = MoveModel(job, review)
+        self.entries = MoveModel(job, review, self)
         self.setModel(self.entries)
         self.setAccessibleName("Planned files" if review else "Session files")
         self.setShowGrid(False)
@@ -131,13 +161,17 @@ class MoveTable(QTableView):
         self.setColumnWidth(2, 145)
         self.setColumnWidth(3, 168)
         self.setMinimumHeight(142)
-        self.setSortingEnabled(True)
-        self.sortByColumn(
-            3 if job.errors else 1, Qt.AscendingOrder if job.errors else Qt.DescendingOrder
+        # Enabling sorting immediately sorts by the header's current column.
+        issues = any(m.issue for m in job.moves)
+        header.setSortIndicator(
+            3 if issues else 1, Qt.AscendingOrder if issues else Qt.DescendingOrder
         )
+        self.setSortingEnabled(True)
 
     def selected_files(self):
-        return [
-            self.entries.job.moves[self.entries.rows[i.row()]]
-            for i in self.selectionModel().selectedRows()
-        ]
+        # Whole-row selections stay compact in Qt, even after Ctrl+A. Avoid
+        # creating a QModelIndex for every file just to inspect the first one.
+        moves, rows = self.entries.job.moves, self.entries.rows
+        for block in self.selectionModel().selection():
+            for row in range(block.top(), block.bottom() + 1):
+                yield moves[rows[row]]

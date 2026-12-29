@@ -486,7 +486,10 @@ def scan(folder: Path, cancel: Callable[[], bool] | None = None) -> ScanResult:
                             pending.append(path)
                     else:
                         _check_file(path, info)
-                        result.files.append(path)
+                        if info.st_size:
+                            result.files.append(path)
+                        else:
+                            result.skipped += 1
                 except (OSError, ValueError):
                     result.skipped += 1
     return result
