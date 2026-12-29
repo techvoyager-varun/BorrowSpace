@@ -1,5 +1,6 @@
 """BorrowSpace native desktop workflow."""
 
+import os
 import threading
 from collections import Counter, deque
 from datetime import datetime
@@ -349,8 +350,11 @@ class Window(QMainWindow):
         for v in self.volumes.values():
             if self.origin and v.key == self.origin.key:
                 continue
-            available += 1
             path = self.selected.get(v.key, v.root)
+            if os.name != "nt" and not os.access(path, os.W_OK | os.X_OK):
+                self.selected.pop(v.key, None)
+                continue
+            available += 1
             label = (
                 str(path)
                 if path != v.root
@@ -554,7 +558,7 @@ class Window(QMainWindow):
             return
         self.session(job)
 
-    def session(self, job):
+    def session(self, job, *, saved=None):
         self.page(1)
         ready = job.phase == "parked"
         title = (
@@ -583,12 +587,33 @@ class Window(QMainWindow):
         table = MoveTable(job, False)
         self.body.addWidget(table, 1)
         hint = "Select a file to see its original and temporary locations."
+        if ready and not self.demo:
+            hint = (
+                "Select one file to save a working copy. Restore files returns the entire session."
+            )
+        if saved:
+            hint = f"Verified copy saved to {saved}. Open it in your usual app. The parked file is unchanged."
         detail = text(hint, "muted", True)
         detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        save = None
+
+        def selected_index():
+            ranges = table.selectionModel().selection()
+            if len(ranges) == 1 and ranges[0].top() == ranges[0].bottom():
+                return table.entries.rows[ranges[0].top()]
+            return None
 
         def selection():
             m = next(table.selected_files(), None)
-            detail.setText("\n".join(filter(None, (m.src, m.dst, m.issue))) if m else hint)
+            if save is not None:
+                save.setEnabled(selected_index() is not None)
+            if m is None:
+                detail.setText(hint)
+            elif self.demo:
+                detail.setText("\n".join((m.src, m.dst)))
+            else:
+                lines = (f"Original    {m.src}", f"Spare       {m.dst}", m.issue)
+                detail.setText("\n".join(filter(None, lines)))
 
         table.selectionModel().selectionChanged.connect(selection)
         table.entries.modelReset.connect(selection)
@@ -605,6 +630,31 @@ class Window(QMainWindow):
         buttons = [None]
         if ready:
             buttons.insert(0, text(f"{amount(job.parked)} on spare drives", "strong"))
+
+            def copy_selected():
+                index = selected_index()
+                if index is None:
+                    return
+                folder = QFileDialog.getExistingDirectory(
+                    self,
+                    "Choose a private folder for the copy",
+                    "",
+                    QFileDialog.ShowDirsOnly | QFileDialog.DontResolveSymlinks,
+                )
+                if folder:
+                    self.task(
+                        "Saving a verified copy",
+                        lambda cancel, report: self.engine.save_copy(
+                            index, Path(folder), cancel=cancel, progress=report
+                        ),
+                        lambda path: self.session(job, saved=path),
+                        restore=True,
+                        copying=True,
+                    )
+
+            save = button("Save a copy", copy_selected, "outline")
+            save.setEnabled(False)
+            buttons.append(save)
         if job.phase == "parking":
             buttons.extend(
                 (
@@ -665,7 +715,7 @@ class Window(QMainWindow):
         self.body.addWidget(self.bar)
         self.body.addStretch()
 
-    def task(self, title, work, on_done, restore=False, scanning=False):
+    def task(self, title, work, on_done, restore=False, scanning=False, copying=False):
         self.task_page(title, restore)
         worker = Worker(work)
         self.worker = worker
@@ -675,7 +725,8 @@ class Window(QMainWindow):
             cancel_button.setEnabled(False)
             self.status.setText("Stopping after the current operation…")
 
-        cancel_button = button("Cancel scan" if scanning else "Pause", cancel, "outline", "pause")
+        label = "Cancel copy" if copying else ("Cancel scan" if scanning else "Pause")
+        cancel_button = button(label, cancel, "outline", "pause")
         self.body.addWidget(row(None, cancel_button, None))
 
         self.on_done = on_done
@@ -821,7 +872,11 @@ class Window(QMainWindow):
                 "Each copy is checked before the original is removed. File bytes and modification times are copied. Permissions and other metadata may change. The spare drive can become the only working copy.",
             ),
             (
-                "4    Bring your files back",
+                "4    Use one file",
+                "After the move, select one row in Restore and choose Save a copy. Pick a private working folder, then open the verified copy in your usual app. Edits to this copy stay separate.",
+            ),
+            (
+                "5    Bring your files back",
                 "Open Restore after your update. If interrupted, reconnect the same drives and resume. If a new file occupies the original path, move it aside first. If the app is unavailable, each BorrowSpace folder has a RESTORE.json map and ordinary files.",
             ),
         ]:

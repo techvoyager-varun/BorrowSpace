@@ -1,12 +1,15 @@
-"""Build and smoke-test the Windows x64 portable release in a fresh directory."""
+"""Build, extract and smoke-test a portable BorrowSpace release on its target OS."""
 
 import hashlib
 import os
+import platform
+import plistlib
 import shutil
 import struct
 import subprocess
 import sys
 import sysconfig
+import tarfile
 import tempfile
 import tomllib
 import zipfile
@@ -16,6 +19,19 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DIST = ROOT / "dist"
+ICON = ROOT / "src/borrowspace/assets/icon.png"
+
+
+def target() -> tuple[str, str]:
+    """Name the architecture of the running interpreter, including on universal macOS."""
+    if sys.platform == "win32" and sysconfig.get_platform() == "win-amd64":
+        return "windows", "x64"
+    machine = platform.machine().lower()
+    if sys.platform == "linux" and machine == "x86_64" and sys.maxsize > 2**32:
+        return "linux", "x64"
+    if sys.platform == "darwin" and machine in {"x86_64", "arm64"}:
+        return "macos", "arm64" if machine == "arm64" else "x64"
+    raise SystemExit("Build on Windows x64, Linux x64, macOS x64 or macOS arm64.")
 
 
 def write_icon(path: Path) -> None:
@@ -23,7 +39,7 @@ def write_icon(path: Path) -> None:
     from PySide6.QtCore import QBuffer, QIODevice, Qt
     from PySide6.QtGui import QImage
 
-    image = QImage(str(ROOT / "src/borrowspace/assets/icon.png"))
+    image = QImage(str(ICON))
     if image.isNull() or image.width() != image.height():
         raise ValueError("Expected a square app icon.")
     sizes = (16, 24, 32, 48, 64, 128, 256)
@@ -42,9 +58,38 @@ def write_icon(path: Path) -> None:
     path.write_bytes(directory + pixels)
 
 
+def write_mac_icon(path: Path) -> None:
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QImage
+
+    image = QImage(str(ICON))
+    if image.width() != image.height() or image.width() < 1024:
+        raise ValueError("Expected a square app icon of at least 1024 pixels.")
+    icons = path.with_suffix(".iconset")
+    icons.mkdir()
+    for side in (16, 32, 128, 256, 512):
+        for scale, suffix in ((1, ""), (2, "@2x")):
+            png = icons / f"icon_{side}x{side}{suffix}.png"
+            if not image.scaledToWidth(side * scale, Qt.SmoothTransformation).save(str(png)):
+                raise RuntimeError(f"Failed to encode {png.name}.")
+    subprocess.run(["/usr/bin/iconutil", "-c", "icns", "-o", path, icons], check=True)
+
+
 def freeze(work: Path) -> Path:
-    icon = work / "BorrowSpace.ico"
-    write_icon(icon)
+    env = {**os.environ, "PYINSTALLER_CONFIG_DIR": str(work / "cache")}
+    if sys.platform == "win32":
+        icon = work / "BorrowSpace.ico"
+        write_icon(icon)
+        env["BORROWSPACE_BUILD_ICON"] = str(icon)
+    elif sys.platform == "darwin":
+        icon = work / "BorrowSpace.icns"
+        write_mac_icon(icon)
+        env["BORROWSPACE_BUILD_ICON"] = str(icon)
+        # Include the notices in Contents/Resources before PyInstaller signs the bundle.
+        notices = work / "notices"
+        notices.mkdir()
+        add_notices(notices)
+        env["BORROWSPACE_NOTICES"] = str(notices)
     subprocess.run(
         [
             sys.executable,
@@ -57,14 +102,10 @@ def freeze(work: Path) -> Path:
             str(HERE / "BorrowSpace.spec"),
         ],
         cwd=ROOT,
-        env={
-            **os.environ,
-            "PYINSTALLER_CONFIG_DIR": str(work / "cache"),
-            "BORROWSPACE_BUILD_ICON": str(icon),
-        },
+        env=env,
         check=True,
     )
-    return work / "BorrowSpace"
+    return work / ("BorrowSpace.app" if sys.platform == "darwin" else "BorrowSpace")
 
 
 def add_notices(app: Path) -> None:
@@ -73,14 +114,32 @@ def add_notices(app: Path) -> None:
     shutil.copyfile(ROOT / "LICENSE", app / "LICENSE.txt")
     licenses = app / "licenses"
     shutil.copytree(HERE / "licenses", licenses)
-    shutil.copyfile(Path(sys.base_prefix) / "LICENSE.txt", licenses / "Python.txt")
+    # setup-python's Unix installs do not always include the interpreter license.
+    candidates = (
+        Path(sys.base_prefix) / "LICENSE.txt",
+        Path(sysconfig.get_path("stdlib")) / "LICENSE.txt",
+        HERE / "CPython-3.12.txt",
+    )
+    python_license = next(path for path in candidates if path.is_file())
+    shutil.copyfile(python_license, licenses / "Python.txt")
     pyinstaller = metadata.distribution("pyinstaller")
     copying = next(p for p in pyinstaller.files if p.name == "COPYING.txt")
     shutil.copyfile(copying.locate(), licenses / "PyInstaller.txt")
+    system, arch = target()
     notices = (
         (HERE / "THIRD-PARTY-NOTICES.txt")
         .read_text(encoding="utf-8")
         .format(
+            system={"windows": "Windows", "linux": "Linux", "macos": "macOS"}[system],
+            arch=arch,
+            runtime="Contents/Frameworks" if system == "macos" else "_internal",
+            platform_note={
+                "windows": "Microsoft Visual C++ runtime components\n"
+                "Copyright Microsoft Corporation. All rights reserved.",
+                "macos": "After replacing a library in a copy, re-sign that local copy with\n"
+                'codesign --force --deep --sign - "BorrowSpace.app".',
+                "linux": "",
+            }[system],
             python=sys.version.split()[0],
             qt=qVersion(),
             qt_series=qVersion().rsplit(".", 1)[0],
@@ -89,40 +148,111 @@ def add_notices(app: Path) -> None:
             pyinstaller=pyinstaller.version,
         )
     )
-    (app / "THIRD-PARTY-NOTICES.txt").write_text(notices, encoding="utf-8")
+    (app / "THIRD-PARTY-NOTICES.txt").write_text(notices.rstrip() + "\n", encoding="utf-8")
+
+
+def pack(app: Path, archive: Path) -> None:
+    if sys.platform == "darwin":
+        subprocess.run(
+            ["/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", app, archive],
+            check=True,
+        )
+    elif sys.platform == "linux":
+        # PyInstaller creates relative symlinks to shared libraries. Keep them and +x.
+        with tarfile.open(archive, "w:gz", dereference=False) as package:
+            package.add(app, arcname=app.name)
+    else:
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as package:
+            for path in sorted(app.rglob("*")):
+                if path.is_file():
+                    package.write(path, path.relative_to(app.parent))
 
 
 def smoke_test(archive: Path, work: Path) -> None:
-    # Verify the delivered ZIP in a different location, with spaces in the path.
+    # Verify the actual release archive in a separate location with spaces in the path.
     destination = work / "unpacked app"
-    with zipfile.ZipFile(archive) as package:
-        package.extractall(destination)
-    exe = destination / "BorrowSpace" / "BorrowSpace.exe"
-    runtime = exe.parent / "_internal"
+    destination.mkdir()
+    app = destination / "BorrowSpace"
+    runtime = app / "_internal"
+    notices = app
+    plugins = runtime / "PySide6/Qt/plugins/platforms"
+    if sys.platform == "darwin":
+        subprocess.run(["/usr/bin/ditto", "-x", "-k", archive, destination], check=True)
+        contents = destination / "BorrowSpace.app/Contents"
+        exe = contents / "MacOS/BorrowSpace"
+        runtime = contents / "Frameworks"
+        notices = contents / "Resources"
+        plugins = runtime / "PySide6/Qt/plugins/platforms"
+        native, pattern = "cocoa", "libq{}.dylib"
+        info = plistlib.loads((contents / "Info.plist").read_bytes())
+        if (
+            info["CFBundleExecutable"] != exe.name
+            or not (notices / info["CFBundleIconFile"]).is_file()
+        ):
+            raise RuntimeError("Invalid executable or icon in Info.plist.")
+    elif sys.platform == "linux":
+        with tarfile.open(archive, "r:gz") as package:
+            package.extractall(destination, filter="data")
+        exe = app / "BorrowSpace"
+        native, pattern = "xcb", "libq{}.so"
+    else:
+        with zipfile.ZipFile(archive) as package:
+            package.extractall(destination)
+        exe = app / "BorrowSpace.exe"
+        plugins = runtime / "PySide6/plugins/platforms"
+        native, pattern = "windows", "q{}.dll"
     expected = [
+        exe,
         runtime / "borrowspace/assets/icon.png",
-        runtime / "PySide6/plugins/platforms/qwindows.dll",
-        runtime / "PySide6/plugins/platforms/qoffscreen.dll",
-        exe.parent / "licenses/LGPL-3.0.txt",
-        exe.parent / "licenses/GPL-3.0.txt",
+        plugins / pattern.format(native),
+        plugins / pattern.format("offscreen"),
+        notices / "LICENSE.txt",
+        notices / "THIRD-PARTY-NOTICES.txt",
+        notices / "licenses/LGPL-3.0.txt",
+        notices / "licenses/GPL-3.0.txt",
+        notices / "licenses/Python.txt",
+        notices / "licenses/PyInstaller.txt",
     ]
     for required in expected:
         if not required.is_file():
             raise FileNotFoundError(f"Missing from packaged release: {required}")
 
     env = os.environ.copy()
-    for key in ("PYTHONHOME", "PYTHONPATH", "QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH"):
+    for key in (
+        "PYTHONHOME",
+        "PYTHONPATH",
+        "VIRTUAL_ENV",
+        "QT_PLUGIN_PATH",
+        "QT_QPA_PLATFORM_PLUGIN_PATH",
+        "LD_LIBRARY_PATH",
+        "DYLD_LIBRARY_PATH",
+        "DYLD_FRAMEWORK_PATH",
+    ):
         env.pop(key, None)
-    # A development installation of Qt or Python must not mask missing DLLs.
-    windows = Path(os.environ["SYSTEMROOT"])
-    env["PATH"] = os.pathsep.join([str(windows / "System32"), str(windows)])
-    env["QT_QPA_PLATFORM"] = "offscreen"
-    subprocess.run([str(exe), "--smoke-test"], cwd=destination, env=env, check=True, timeout=60)
+    # A development installation of Qt or Python must not mask missing libraries.
+    if sys.platform == "win32":
+        windows = Path(os.environ["SYSTEMROOT"])
+        env["PATH"] = os.pathsep.join([str(windows / "System32"), str(windows)])
+    else:
+        env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+    checks = [("offscreen", "--smoke-test")]
+    if env.get("BORROWSPACE_NATIVE_TEST") == "1":
+        checks.append((native, "--native-smoke-test"))
+    for backend, flag in checks:
+        print(f"Testing extracted app with Qt {backend}", flush=True)
+        subprocess.run(
+            [str(exe), flag],
+            cwd=destination,
+            env={**env, "QT_QPA_PLATFORM": backend},
+            check=True,
+            timeout=60,
+        )
 
 
 def main() -> None:
-    if sysconfig.get_platform() != "win-amd64" or sys.version_info[:2] != (3, 12):
-        raise SystemExit("Use Windows x64 and CPython 3.12 to build this release.")
+    if sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 12):
+        raise SystemExit("Use CPython 3.12 to build this release.")
+    system, arch = target()
 
     from borrowspace import __version__
 
@@ -134,12 +264,11 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="stage-", dir=DIST) as temp:
         work = Path(temp)
         app = freeze(work)
-        add_notices(app)
-        archive = work / f"BorrowSpace-{__version__}-windows-x64.zip"
-        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as package:
-            for path in sorted(app.rglob("*")):
-                if path.is_file():
-                    package.write(path, path.relative_to(work))
+        if system != "macos":
+            add_notices(app)
+        suffix = "tar.gz" if system == "linux" else "zip"
+        archive = work / f"BorrowSpace-{__version__}-{system}-{arch}.{suffix}"
+        pack(app, archive)
         smoke_test(archive, work)
         with archive.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()

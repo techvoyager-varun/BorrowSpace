@@ -114,6 +114,28 @@ def test_changed_source(pair):
     assert a.exists() and not b.exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Unix permissions")
+def test_private_file_permissions_survive_both_directions(pair):
+    a, b = pair
+    a.chmod(0o600)
+    digest = move(a, b)
+    assert b.stat().st_mode & 0o777 == 0o600
+    move(b, a, digest)
+    assert a.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Unix exclusive rename")
+def test_publish_uses_a_single_rename_without_leaving_hard_links(pair, monkeypatch):
+    a, b = pair
+    monkeypatch.setattr(os, "link", lambda *a, **k: pytest.fail("Unexpected hard link"))
+    transfer.publish(a, b)
+    assert not a.exists() and b.stat().st_nlink == 1
+    a.write_bytes(b"new contents")
+    with pytest.raises(FileExistsError):
+        transfer.publish(a, b)
+    assert b.read_bytes() == b"hello" * 900000 and a.read_bytes() == b"new contents"
+
+
 def test_cancel_at_verification_and_retry(pair):
     a, b = pair
     recorded = []

@@ -62,7 +62,10 @@ def _guarded_reader(path, retire):
 
 
 def _identity(st):
-    return st.st_ino, st.st_size, st.st_mtime_ns
+    identity = st.st_ino, st.st_size, st.st_mtime_ns
+    # Windows stat and fstat can encode st_dev differently. The coordinator
+    # compares Windows volume GUIDs separately before retiring a source.
+    return identity if os.name == "nt" else (*identity, st.st_dev, st.st_ctime_ns)
 
 
 def _unchanged(path, f, start):
@@ -109,6 +112,44 @@ def _sync_dir(directory):
             os.close(fd)
 
 
+def _publish_posix(staging: Path, target: Path):
+    """Use a single exclusive rename, avoiding a crash window with two hard links."""
+    import ctypes
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    src, dst = os.fsencode(staging), os.fsencode(target)
+    if sys.platform == "darwin":
+        rename = libc.renamex_np
+        rename.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+        result = rename(src, dst, 4)  # RENAME_EXCL
+    elif sys.platform.startswith("linux") and hasattr(libc, "renameat2"):
+        rename = libc.renameat2
+        rename.argtypes = [
+            ctypes.c_int,
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.c_char_p,
+            ctypes.c_uint,
+        ]
+        # AT_FDCWD and RENAME_NOREPLACE. A filesystem without support fails closed.
+        result = rename(-100, src, -100, dst, 1)
+    else:
+        raise OSError("Exclusive rename is unavailable on this system.")
+    if result:
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), target)
+
+
+def sync_file(stream):
+    stream.flush()
+    os.fsync(stream.fileno())
+    if sys.platform == "darwin":
+        import fcntl
+
+        # Ask macOS to flush the device cache as well as the filesystem buffers.
+        fcntl.fcntl(stream.fileno(), fcntl.F_FULLFSYNC)
+
+
 def publish(staging: Path, target: Path):
     """Publish on the same volume. Never replace another file."""
     validate_path(target)
@@ -119,8 +160,7 @@ def publish(staging: Path, target: Path):
         if not move(str(staging), str(target), 8):  # MOVEFILE_WRITE_THROUGH, no replacement
             raise ctypes.WinError(ctypes.get_last_error())
     else:
-        os.link(staging, target, follow_symlinks=False)
-        staging.unlink()
+        _publish_posix(staging, target)
     _sync_dir(target.parent)
 
 
@@ -146,25 +186,27 @@ def inspect_copy(path, expected, tick=lambda n: None):
         return digest
 
 
-def _stage(reader, info, target, expected, checkpoint, tick, restore_mtime):
+def _stage(reader, info, target, expected, checkpoint, tick, restore_mtime, verify_tmp=None):
     validate_path(target)
     tmp = target.with_name(f".bs-{uuid4().hex}.partial")
     created = None
     try:
-        with tmp.open("xb") as out:
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(tmp, flags, 0o600), "wb") as out:
             created = os.fstat(out.fileno()).st_ino
-            if os.name != "nt":
-                os.fchmod(out.fileno(), stat.S_IMODE(info.st_mode) & 0o777)
             digest = _stream(reader, lambda n: tick("Copying", n), out)
             if expected and expected != digest:
                 raise Conflict("The stored file has changed. The original path was left untouched.")
-            out.flush()
-            os.fsync(out.fileno())
+            if os.name != "nt":
+                os.fchmod(out.fileno(), stat.S_IMODE(info.st_mode) & 0o777)
+            sync_file(out)
         # A new file can inherit unsupported attributes such as NTFS compression.
         # Reject it while it is still disposable and before recording its digest.
         validate_file(tmp)
         mtime = info.st_mtime_ns if restore_mtime is None else restore_mtime
         os.utime(tmp, ns=(info.st_atime_ns, mtime), follow_symlinks=os.name == "nt")
+        if verify_tmp:
+            verify_tmp(tmp, digest)
         checkpoint(digest)
         publish(tmp, target)
         return digest
@@ -175,6 +217,33 @@ def _stage(reader, info, target, expected, checkpoint, tick, restore_mtime):
                     tmp.unlink()
             except OSError:
                 pass
+
+
+def copy_for_use(source, target, *, size, expected, mtime, tick, check_volumes):
+    """Leave the parked file intact. Verify the saved file at its final location."""
+    if not expected or target.exists():
+        raise Conflict("Choose a new location. A saved checksum and an unused name are required.")
+    check_volumes()
+    with _read(source) as (reader, info):
+        if info.st_size != size:
+            raise Conflict("The parked file has changed. Check your backup.")
+
+        def staged(path, digest):
+            inspect_copy(path, digest, lambda n: tick("Checking copy", n))
+
+        def ready(digest):
+            check_volumes()
+            _unchanged(source, reader, info)
+
+        _stage(reader, info, target, expected, ready, tick, mtime, verify_tmp=staged)
+        try:
+            inspect_copy(target, expected, lambda n: tick("Verifying", n))
+            check_volumes()
+        except (Halt, OSError, ValueError) as exc:
+            raise Conflict(
+                f"Could not confirm the saved copy at {target}. Leave it aside and retry "
+                "in a new folder. The parked file is unchanged."
+            ) from exc
 
 
 def relocate(

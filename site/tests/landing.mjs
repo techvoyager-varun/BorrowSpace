@@ -18,7 +18,14 @@ after(async () => {
   await Promise.all([browser?.close(), server?.close()])
 })
 
-const releases = 'https://github.com/techvoyager-varun/BorrowSpace/releases'
+const project = 'https://github.com/techvoyager-varun/BorrowSpace'
+const asset = `${project}/releases/download/v${pkg.version}/BorrowSpace-${pkg.version}-`
+const packages = [
+  ['Windows x64 ZIP', 'windows-x64.zip'],
+  ['macOS Apple silicon (arm64) ZIP', 'macos-arm64.zip'],
+  ['macOS Intel (x64) ZIP', 'macos-x64.zip'],
+  ['Ubuntu / Linux x64 TAR.GZ', 'linux-x64.tar.gz'],
+]
 const original = ['6 GB free', '12 GB free', '12 GB free']
 const moved = ['30 GB free', '0 GB free', '0 GB free']
 const staticTypes = ['document', 'font', 'image', 'script', 'stylesheet']
@@ -88,8 +95,7 @@ for (const mobile of [false, true]) {
       await page.locator('#stack.ready').waitFor()
     }
     const download = page.getByRole('link', { name: 'Download for Windows' })
-    assert.equal(await download.getAttribute('href'),
-      `${releases}/download/v${pkg.version}/BorrowSpace-${pkg.version}-windows-x64.zip`)
+    assert.equal(await download.getAttribute('href'), asset + 'windows-x64.zip')
 
     const free = () => page.locator('#simulation .meter strong').allTextContents()
     const checkWidth = async () => assert.ok(
@@ -120,6 +126,18 @@ for (const mobile of [false, true]) {
       assert.ok(await fallback.isVisible())
       assert.ok(!requests.some(url => url.includes('/sculpture-')))
     }
+    await page.getByRole('link', { name: 'All downloads' }).click()
+    await page.waitForURL('**/BorrowSpace/#downloads')
+    const downloads = page.getByRole('region', { name: 'Downloads' })
+    for (const [name, file] of packages) {
+      const link = downloads.getByRole('link', { name, exact: true })
+      assert.equal(await link.getAttribute('href'), asset + file)
+      assert.ok(await link.isVisible())
+    }
+    const guide = downloads.getByRole('link', { name: 'Installation guide' })
+    assert.equal(await guide.getAttribute('href'), project + '/blob/main/docs/INSTALL.md')
+    await checkWidth()
+
     await page.getByRole('link', { name: 'FAQ' }).click()
     await page.waitForURL('**/BorrowSpace/#faq')
     const questions = page.locator('#faq details')

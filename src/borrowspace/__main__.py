@@ -36,8 +36,8 @@ def _check_round_trip(folder: Path) -> bool:
 
 
 def main():
-    smoke = "--smoke-test" in sys.argv
-    if smoke:
+    smoke = "--smoke-test" in sys.argv or "--native-smoke-test" in sys.argv
+    if "--smoke-test" in sys.argv:
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
     app = QApplication([sys.argv[0]])
     app.setApplicationName("BorrowSpace")

@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 from dataclasses import replace
 from pathlib import Path
@@ -17,6 +18,17 @@ def recovered():
     )
     source = SimpleNamespace(key="source-id", root="/source")
     return replace(Session.new(Path("private"), source, 72, files), phase="restoring")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Unix permissions")
+def test_journal_is_private_on_create_and_reopen(tmp_path):
+    path = tmp_path / "local" / "sessions.sqlite"
+    Journal(path)
+    assert path.parent.stat().st_mode & 0o077 == 0
+    assert path.stat().st_mode & 0o777 == 0o600
+    path.chmod(0o644)
+    Journal(path)
+    assert path.stat().st_mode & 0o777 == 0o600
 
 
 def test_journal_reopens_and_protects_pending_sessions(tmp_path):
