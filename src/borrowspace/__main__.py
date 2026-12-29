@@ -9,6 +9,7 @@ from PySide6.QtCore import QLockFile, QStandardPaths
 from PySide6.QtGui import QFont, QPalette
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from . import APP_ID, APP_NAME, DATA_NAME
 from .journal import Journal
 from .transfer import relocate
 from .window import Window
@@ -35,27 +36,36 @@ def _check_round_trip(folder: Path) -> bool:
     return True
 
 
+def configure_app(app: QApplication) -> Path:
+    # Qt derives AppLocalDataLocation from applicationName. Keep existing journals,
+    # the single-instance lock and wireless keys together across upgrades.
+    app.setApplicationName(DATA_NAME)
+    data = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
+    app.setApplicationName(APP_NAME)
+    app.setApplicationDisplayName(APP_NAME)
+    app.setDesktopFileName(APP_ID)
+    return data
+
+
 def main():
     wireless_check = "--wireless-smoke-test" in sys.argv
     smoke = wireless_check or "--smoke-test" in sys.argv or "--native-smoke-test" in sys.argv
     if "--smoke-test" in sys.argv or wireless_check:
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
     app = QApplication([sys.argv[0]])
-    app.setApplicationName("BorrowSpace")
+    data = configure_app(app)
     app.setStyle("Fusion")
     app.setPalette(QPalette(app.style().standardPalette()))
     if sys.platform == "win32":
         app.setFont(QFont("Segoe UI", 10))
     temp = tempfile.TemporaryDirectory() if smoke else None
-    folder = Path(
-        temp.name if temp else QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)
-    )
+    folder = Path(temp.name) if temp else data
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock = QLockFile(str(folder / "app.lock"))
     lock.setStaleLockTime(0)
     if not lock.tryLock(0):
         QMessageBox.information(
-            None, "BorrowSpace", "Another window is open or the data folder is unavailable."
+            None, APP_NAME, "Another window is open or the data folder is unavailable."
         )
         return 1
     try:
@@ -70,7 +80,12 @@ def main():
 
                 return 0 if check(w, folder.resolve()) else 4
             app.processEvents()
-            if w.windowIcon().isNull() or w.grab().isNull():
+            if (
+                w.windowTitle() != APP_NAME
+                or app.applicationDisplayName() != APP_NAME
+                or w.windowIcon().isNull()
+                or w.grab().isNull()
+            ):
                 return 2
             w.start_demo()
             app.processEvents()

@@ -60,7 +60,7 @@ def _safe_name(name):
 
 def _check_source(path):
     if storage.in_storage(path):
-        raise ValueError("Keep files inside BorrowSpace storage in place.")
+        raise ValueError("Keep files inside Borrow Space storage in place.")
     _safe_name(path.name)
     info = storage.validate_file(path)
     if info.st_size < 1:
@@ -200,7 +200,9 @@ def _write_file(path, chunks, verify):
     """Stage beside a new destination. Never replace a pre-existing name."""
     storage.validate_path(path)
     if storage.in_storage(path) or path.exists() or not path.parent.is_dir():
-        raise ValueError("Choose a new name in a private local folder outside BorrowSpace storage.")
+        raise ValueError(
+            "Choose a new name in a private local folder outside Borrow Space storage."
+        )
     volume = storage.volume_key(path.parent)
     tmp = path.with_name(".bs-" + secrets.token_hex(16) + ".partial")
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
@@ -424,7 +426,7 @@ class Library:
     def recover(self, vault, path, password):
         with _read(Path(path)) as (stream, info):
             if info.st_size > MAX_BACKUP or info.st_size < len(MAGIC) + 44:
-                raise ValueError("Choose a BorrowSpace key backup.")
+                raise ValueError("Choose a Borrow Space key backup.")
             if stream.read(len(MAGIC)) != MAGIC:
                 raise ValueError("Invalid key backup.")
             salt, nonce = stream.read(16), stream.read(12)

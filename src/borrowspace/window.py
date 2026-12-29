@@ -1,6 +1,7 @@
-"""BorrowSpace native desktop workflow."""
+"""Borrow Space native desktop workflow."""
 
 import os
+import sys
 import threading
 from collections import Counter, deque
 from datetime import datetime
@@ -24,7 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import __version__, storage
+from . import APP_NAME, __version__, storage
 from .engine import RESERVE, Engine, preview
 from .transfer import Halt
 from .views import GB, MoveTable, meter, sample
@@ -87,7 +88,7 @@ def scroll(child):
 class Window(QMainWindow):
     def __init__(self, db, animate=True):
         super().__init__()
-        self.setWindowTitle("BorrowSpace")
+        self.setWindowTitle(APP_NAME)
         self.setWindowIcon(QIcon(str(ASSETS / "icon.png")))
         self.resize(1080, 758)
         self.setMinimumSize(830, 620)
@@ -118,7 +119,7 @@ class Window(QMainWindow):
         logo.setPixmap(self.windowIcon().pixmap(36, 36))
         bar.addWidget(logo)
         bar.addSpacing(4)
-        bar.addWidget(text("BorrowSpace", "brand"))
+        bar.addWidget(text(APP_NAME, "brand"))
         bar.addStretch()
         self.tabs = []
         for title, fn in [
@@ -173,7 +174,7 @@ class Window(QMainWindow):
 
     def warn(self, message):
         box_ = QMessageBox(self)
-        box_.setWindowTitle("BorrowSpace")
+        box_.setWindowTitle(APP_NAME)
         box_.setTextFormat(Qt.PlainText)
         box_.setText(str(message))
         box_.setIcon(QMessageBox.Warning)
@@ -707,7 +708,7 @@ class Window(QMainWindow):
                 self.empty(
                     "Move undone",
                     f"Restored {len(job.moves) - untouched:,} of {len(job.moves):,} planned files. "
-                    f"BorrowSpace never moved or verified the other {untouched:,}. Check your original folder.",
+                    f"{APP_NAME} never moved or verified the other {untouched:,}. Check your original folder.",
                 )
                 return
             self.empty(
@@ -881,9 +882,11 @@ class Window(QMainWindow):
         self.page(-1)
         self.heading(
             "How it works",
-            f"BorrowSpace {__version__}   /   Local drives and optional wireless storage",
+            f"{APP_NAME} {__version__}   /   Local drives and optional wireless storage",
             button("Back", self.home, "outline", "back"),
         )
+        if sys.platform == "linux" and getattr(sys, "frozen", False):
+            self.menu_shortcut()
         for title, copy in [
             (
                 "Two computers on one private network",
@@ -910,7 +913,7 @@ class Window(QMainWindow):
             ),
             (
                 "5    Bring your files back",
-                "Open Restore after your update. If interrupted, reconnect the same drives and resume. If a new file occupies the original path, move it aside first. If the app is unavailable, each BorrowSpace folder has a RESTORE.json map and ordinary files.",
+                "Open Restore after your update. If interrupted, reconnect the same drives and resume. If a new file occupies the original path, move it aside first. If the app is unavailable, each storage folder has a RESTORE.json map and ordinary files.",
             ),
         ]:
             frame, content = box(role="panel", pad=16, gap=4)
@@ -918,6 +921,38 @@ class Window(QMainWindow):
             content.addWidget(text(copy, "muted", True))
             self.body.addWidget(frame)
         self.body.addStretch()
+
+    def menu_shortcut(self):
+        from PySide6.QtCore import QStandardPaths
+
+        from .launcher import Launcher
+
+        try:
+            menu = QStandardPaths.writableLocation(QStandardPaths.ApplicationsLocation)
+            launcher = Launcher(Path(menu), Path(sys.executable), ASSETS / "icon.png")
+            installed = launcher.installed()
+        except (OSError, ValueError) as error:
+            self.body.addWidget(text(str(error), "muted", True))
+            return
+
+        def change():
+            try:
+                if installed:
+                    launcher.remove()
+                else:
+                    launcher.add()
+            except (OSError, ValueError) as error:
+                self.warn(error)
+                return
+            self.guide()
+
+        label = "Remove from Applications" if installed else "Add to Applications"
+        hint = (
+            "Remove the shortcut before moving this folder."
+            if installed
+            else f"Find {APP_NAME} in your desktop’s app menu."
+        )
+        self.body.addWidget(row(text(hint, "muted", True), None, button(label, change, "outline")))
 
     def closeEvent(self, event):
         if self.busy:

@@ -585,7 +585,7 @@ def scan(folder: Path, cancel: Callable[[], bool] | None = None) -> ScanResult:
     if not folder.is_dir():
         raise NotADirectoryError(str(folder))
     if in_storage(folder):
-        raise ValueError("Choose a folder outside BorrowSpace storage.")
+        raise ValueError("Choose a folder outside Borrow Space storage.")
     root_info = _entry_info(folder)
     if folder.name.startswith(".") or getattr(root_info, "st_file_attributes", 0) & (
         stat.FILE_ATTRIBUTE_HIDDEN

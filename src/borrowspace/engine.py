@@ -96,7 +96,7 @@ def preview(
     seen = set()
     source_device = folder.stat().st_dev
     if any(part.casefold().startswith(("borrowspace-", ".borrowspace")) for part in folder.parts):
-        raise ValueError("Choose a folder outside BorrowSpace storage.")
+        raise ValueError("Choose a folder outside Borrow Space storage.")
     for f in files:
         _check(cancel)
         if not f.is_relative_to(folder) or any(
@@ -139,6 +139,7 @@ def preview(
 
 
 def _manifest(job, key):
+    # Existing recovery maps are compared byte for byte, including the original label.
     if job.map_version == 2:
         data = {
             "version": 2,
@@ -156,7 +157,9 @@ def _manifest(job, key):
         }
         return (json.dumps(data, indent=2, ensure_ascii=True) + "\n").encode()
     if job.map_version != 1:
-        raise ValueError("Unrecognized recovery map version. Use the matching BorrowSpace release.")
+        raise ValueError(
+            "Unrecognized recovery map version. Use the matching Borrow Space release."
+        )
     # Preserve the original byte format so 0.1.0 sessions can resume and clean up.
     data = {
         "version": 1,
@@ -270,7 +273,7 @@ class Engine:
                 name.casefold().startswith(("borrowspace-", ".borrowspace"))
                 for name in directory.parts
             ):
-                raise Conflict("Choose a separate working folder outside BorrowSpace storage.")
+                raise Conflict("Choose a separate working folder outside Borrow Space storage.")
             disk = storage.volume(directory)
             target = directory / source.name
             storage.validate_path(target)

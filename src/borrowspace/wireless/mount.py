@@ -15,7 +15,7 @@ _WINDOWS = sys.platform == "win32"
 _MAC = sys.platform == "darwin"
 _DRIVER = "WinFsp" if _WINDOWS else "macFUSE" if _MAC else "FUSE3 (fusermount3)"
 _HELP = (
-    f"Install rclone and {_DRIVER}, then restart BorrowSpace. You can still open the local link."
+    f"Install rclone and {_DRIVER}, then restart Borrow Space. You can still open the local link."
 )
 
 
@@ -68,7 +68,7 @@ class Mount:
     def __init__(self, root_url: str):
         match = re.fullmatch(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})/[A-Za-z0-9_-]+/", root_url)
         if not match or int(match[1]) > 65535:
-            raise ValueError("Expected a local BorrowSpace folder link.")
+            raise ValueError("Expected a local Borrow Space folder link.")
         self._root_url = root_url
         self._lock = Lock()
         self._closed = Event()

@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from .. import APP_NAME
 from ..widgets import amount, box, button, line, row, text
 from ..window import Worker, short
 from .access import _INLINE, Access
@@ -92,7 +93,7 @@ class Wireless(QDialog):
             QComboBox QAbstractItemView { background:white; color:#22241f; }
             QPlainTextEdit { font-family:Consolas, Menlo, monospace; }
         """)
-        self.setWindowTitle("Wireless storage · BorrowSpace")
+        self.setWindowTitle(f"Wireless storage · {APP_NAME}")
         self.resize(938, 656)
         self.setMinimumSize(756, 555)
         self.peer = self.host = self.job = self.library = None
@@ -139,7 +140,7 @@ class Wireless(QDialog):
         offer.addWidget(text("This computer has space", "section"))
         offer.addWidget(
             text(
-                "Choose a private folder on a local drive. BorrowSpace creates an encrypted "
+                f"Choose a private folder on a local drive. {APP_NAME} creates an encrypted "
                 "storage folder inside it. Existing files stay private.",
                 "body",
                 True,
@@ -475,7 +476,7 @@ class Wireless(QDialog):
             self,
             "Save keys to a separate private drive",
             "Wireless recovery.bskeys",
-            "BorrowSpace keys (*.bskeys)",
+            f"{APP_NAME} keys (*.bskeys)",
             options=QFileDialog.DontResolveSymlinks,
         )
         if not path:
@@ -496,7 +497,7 @@ class Wireless(QDialog):
             self,
             "Choose a trusted key backup",
             "",
-            "BorrowSpace keys (*.bskeys)",
+            f"{APP_NAME} keys (*.bskeys)",
             options=QFileDialog.DontResolveSymlinks,
         )
         if path and (key := password(self)):
