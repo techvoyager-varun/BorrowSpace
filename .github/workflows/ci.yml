@@ -2,6 +2,8 @@ name: BorrowSpace CI
 
 on:
   push:
+    branches: [main]
+    paths-ignore: ["site/**", "**.md", ".github/workflows/pages.yml", ".github/ISSUE_TEMPLATE/**"]
   pull_request:
   workflow_dispatch:
 
@@ -33,6 +35,11 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.12.20"
+      - name: Install Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libdbus-1-3
       - run: uv sync --frozen
       - name: Lint and check formatting
         if: runner.os == 'Linux'
