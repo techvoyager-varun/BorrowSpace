@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12, <3.15"
 
 [[package]]
@@ -30,7 +30,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cryptography", specifier = ">=48.0.1,<51" },
+    { name = "cryptography", specifier = ">=50.0.0,<51" },
     { name = "pyside6-essentials", specifier = ">=6.8,<7" },
 ]
 
