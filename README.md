@@ -36,9 +36,9 @@ BorrowSpace and choose two drives with 12 GB of usable space each.
 
 | Step | What you do | What to check |
 | :--- | :--- | :--- |
-| **01 &nbsp; Plan** | Choose a folder and select **Preview moves**. | Each file fits on one drive. |
-| **02 &nbsp; Move** | Exclude anything you need, then approve the list. | Wait for **Files on spare drives**. |
-| **03 &nbsp; Restore** | Finish the update, then choose **Restore files**. | Check the returned files before reusing the drives. |
+| **Plan** | Choose a folder and select **Preview moves**. | Each file fits on one drive. |
+| **Move** | Exclude files you need, then approve the list. | Wait for **Files on spare drives**. |
+| **Restore** | Finish the update and select **Restore files**. | Check the files before reusing the drives. |
 
 **Keep a separate backup.** BorrowSpace removes each original after verifying
 the copy. Anyone who can read the spare drive can read its files.

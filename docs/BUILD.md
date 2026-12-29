@@ -58,9 +58,10 @@ from python.org. Its framework includes both processor architectures.
 Select it in Terminal and check that both are present.
 
 ```sh
-export UV_PYTHON=/Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12
+framework=/Library/Frameworks/Python.framework/Versions/3.12
+export UV_PYTHON="$framework/bin/python3.12"
 export UV_PYTHON_PREFERENCE=only-system UV_PYTHON_DOWNLOADS=never
-/usr/bin/lipo -verify_arch x86_64 arm64 "$UV_PYTHON"
+/usr/bin/lipo "$framework/Python" -verify_arch x86_64 arm64
 ```
 
 **All platforms** — Install the locked dependencies and launch the app.
@@ -118,9 +119,9 @@ It extracts the archive into a fresh folder, checks the executable,
 assets, licenses and Qt plugins, then launches the extracted app.
 
 On macOS, PyInstaller builds one `universal2` app. CI checks every bundled
-Mach-O binary with `/usr/bin/lipo -verify_arch x86_64 arm64`, verifies the
-ad hoc signature with `codesign` and runs the app on Intel. The Apple
-silicon code is checked for inclusion but has no native CI run.
+Mach-O binary with `lipo FILE -verify_arch x86_64 arm64`, verifies the
+ad hoc signature with `codesign` and runs the app on Intel. CI does
+not run the app on Apple silicon.
 
 After the checks pass, `dist/` contains the archive and a one-line
 `SHA256SUMS.txt` for that build. Run the [checksum command for your platform](INSTALL.md#verify-the-download)
