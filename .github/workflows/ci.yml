@@ -91,13 +91,19 @@ jobs:
         if: runner.os == 'macOS'
         timeout-minutes: 9
         run: |
-          label="BorrowSpace-$(uuidgen)"
-          image="$RUNNER_TEMP/$label.dmg"
-          hdiutil create -quiet -size 512m -fs APFS -volname "$label" -format UDRW "$image"
-          hdiutil attach -nobrowse "$image"
+          for attempt in 1 2 3; do
+            label="BS-$(uuidgen | cut -c1-8)"
+            image="$RUNNER_TEMP/$label.sparseimage"
+            if hdiutil create -size 1g -type SPARSE -fs APFS -volname "$label" "$image"; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep 2
+          done
+          hdiutil attach -nobrowse -owners on "$image"
           disk="/Volumes/$label"
           trap 'hdiutil detach "$disk"' EXIT
-          uv run --frozen python tools/benchmark.py --spare "$disk" --files 1024
+          uv run --frozen python -u tools/benchmark.py --spare "$disk" --files 1024
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: BorrowSpace-${{ matrix.package }}
