@@ -13,8 +13,9 @@ information, [report privately](SECURITY.md).
 ## Start the desktop app
 
 Use CPython 3.12 and [uv](https://docs.astral.sh/uv/getting-started/installation/).
-The release targets Windows x64, Ubuntu 24.04 x64 and macOS 15 on Apple
-silicon and Intel. On Ubuntu, check the [Qt dependencies](docs/BUILD.md#ubuntu-dependencies)
+The release targets Windows x64, Ubuntu 24.04 x64 and macOS. A single
+universal Mac package includes both Apple silicon and Intel code.
+On Ubuntu, check the [Qt dependencies](docs/BUILD.md#ubuntu-dependencies)
 and use an X11 or XWayland desktop. Run these commands from the repository
 root in PowerShell or a terminal.
 
@@ -60,8 +61,9 @@ uv run --frozen python -m borrowspace --smoke-test
 
 Follow the [build guide](docs/BUILD.md#package-and-test-the-archive) on
 the target operating system. The [CI matrix](.github/workflows/ci.yml)
-builds all four archives and checks the extracted app with offscreen and
-native Qt. Linux uses Xvfb for the X11 test. The Linux and macOS jobs also
+builds three archives and checks the extracted app with offscreen and
+native Qt. Linux uses Xvfb for the X11 test. The Mac job checks both
+architectures and runs on Intel. The Linux and macOS jobs also
 exercise a 1,024-file round trip on a temporary ext4 or APFS volume. These
 checks complement manual tests with a separate physical drive.
 
@@ -75,7 +77,7 @@ Use Node 24 and an installed copy of Chrome for the browser tests.
 From [site](site), run `npm ci` and `npm run dev` for a local preview.
 Run `npm run build` followed by `npm test` to check the production files,
 including the 3D demo, fallback view, reduced motion, recording playback
-and all four platform links.
+and all three platform links.
 The [walkthrough guide](docs/BUILD.md#recreate-the-walkthrough) explains
 how to regenerate the animation using the desktop sample.
 
