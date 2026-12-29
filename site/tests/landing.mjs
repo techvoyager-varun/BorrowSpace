@@ -19,9 +19,11 @@ after(async () => {
 })
 
 const project = 'https://github.com/techvoyager-varun/BorrowSpace'
-const asset = `${project}/releases/download/v${pkg.version}/BorrowSpace-${pkg.version}-`
+const release = `${project}/releases/download/v${pkg.version}/`
+const asset = `${release}BorrowSpace-${pkg.version}-`
 const packages = [
-  ['Windows x64 ZIP', 'windows-x64.zip'],
+  ['Windows Setup (x64) EXE', 'windows-x64-setup.exe'],
+  ['Windows Portable (x64) ZIP', 'windows-x64.zip'],
   ['Mac Universal Apple silicon and Intel ZIP', 'macos-universal2.zip'],
   ['Ubuntu / Linux x64 TAR.GZ', 'linux-x64.tar.gz'],
 ]
@@ -94,7 +96,8 @@ for (const mobile of [false, true]) {
       await page.locator('#stack.ready').waitFor()
     }
     const download = page.getByRole('link', { name: 'Download for Windows' })
-    assert.equal(await download.getAttribute('href'), asset + 'windows-x64.zip')
+    assert.equal(await download.getAttribute('href'), asset + 'windows-x64-setup.exe')
+    assert.ok(await page.getByText('Unsigned x64 EXE', { exact: true }).isVisible())
 
     const free = () => page.locator('#simulation .meter strong').allTextContents()
     const checkWidth = async () => assert.ok(
@@ -136,6 +139,9 @@ for (const mobile of [false, true]) {
     }
     const guide = downloads.getByRole('link', { name: 'Installation guide' })
     assert.equal(await guide.getAttribute('href'), project + '/blob/main/docs/INSTALL.md')
+    const checksums = downloads.getByRole('link', { name: 'SHA256SUMS.txt' })
+    assert.equal(await checksums.getAttribute('href'), release + 'SHA256SUMS.txt')
+    await checkWidth()
 
     const access = page.getByRole('region', { name: 'Need a file?' })
     const fileGuide = project + '/blob/main/docs/USING-FILES.md'
@@ -160,6 +166,8 @@ for (const mobile of [false, true]) {
       await question.locator('summary').click()
       assert.ok(await question.locator('p').first().isVisible())
     }
+    const setupGuide = page.getByRole('link', { name: 'Windows setup guide' })
+    assert.equal(await setupGuide.getAttribute('href'), project + '/blob/main/docs/INSTALL.md#windows')
     await checkWidth()
     // Chrome can revalidate the favicon on hash navigation with routing enabled.
     assert.deepEqual(requests.slice(initialRequests).filter(url => url !== base + 'icon.svg'), [])

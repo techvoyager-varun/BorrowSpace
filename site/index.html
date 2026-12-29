@@ -57,7 +57,7 @@
           <h1 id="title">Make room.<br>Get it back<span>.</span></h1>
           <p class="lede">Free up space for a big update. BorrowSpace moves files to spare drives and puts them back in their original folders when you’re done.</p>
           <div class="actions">
-            <a class="button download" href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip">
+            <a class="button download" href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64-setup.exe">
               <svg aria-hidden="true"><use href="#windows"/></svg>
               Download for Windows
             </a>
@@ -70,7 +70,7 @@
           </div>
           <div class="meta">
             <a class="version" href="https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2" aria-label="Release notes for version 0.1.2">v0.1.2 <svg aria-hidden="true" class="arrow"><use href="#external"/></svg></a>
-            <span>Unsigned x64 ZIP</span>
+            <span>Unsigned x64 EXE</span>
             <a class="all-downloads" href="#downloads">All downloads
               <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v13m-5-5 5 5 5-5" stroke="currentColor" stroke-width="1.7" fill="none"/></svg>
             </a>
@@ -199,16 +199,22 @@
             Installation guide <svg class="arrow" aria-hidden="true"><use href="#external"/></svg>
           </a>
         </div>
-        <div class="packages">
-          <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip">
-            <strong>Windows</strong><span>x64</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
-          </a>
-          <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip">
-            <strong>Mac Universal</strong><span>Apple silicon and Intel</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
-          </a>
-          <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz">
-            <strong>Ubuntu / Linux</strong><span>x64</span><small>TAR.GZ <svg aria-hidden="true"><use href="#save"/></svg></small>
-          </a>
+        <div class="download-options">
+          <div class="packages">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64-setup.exe">
+              <strong>Windows</strong><span>Setup (x64)</span><small>EXE <svg aria-hidden="true"><use href="#save"/></svg></small>
+            </a>
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip">
+              <strong>Windows</strong><span>Portable (x64)</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
+            </a>
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip">
+              <strong>Mac Universal</strong><span>Apple silicon and Intel</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
+            </a>
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz">
+              <strong>Ubuntu / Linux</strong><span>x64</span><small>TAR.GZ <svg aria-hidden="true"><use href="#save"/></svg></small>
+            </a>
+          </div>
+          <p>These downloads have no verified publisher signature. Keep system protections on. You can check your file against <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
         </div>
       </section>
 
@@ -222,9 +228,11 @@
         <div class="questions">
           <details>
             <summary>How do I run BorrowSpace?</summary>
-            <p>Choose the <a href="#downloads">download for your computer</a>. The Mac Universal ZIP works on Macs with Apple silicon or Intel processors.</p>
-            <p>Check your file against <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt">SHA256SUMS.txt</a>. Windows users can extract the ZIP and open <code>BorrowSpace.exe</code>. On macOS, open the ZIP and move the app to Applications. On Linux, extract the archive and run <code>./BorrowSpace/BorrowSpace</code> from the extraction folder.</p>
-            <p>These packages have no verified publisher signature. The Mac app is not notarized. Leave system protections enabled. See the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/INSTALL.md">installation guide</a> or <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/BUILD.md">build from source</a>.</p>
+            <p>Choose the <a href="#downloads">download for your computer</a>. If your system blocks the app, leave its protections on. See the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/INSTALL.md">installation guide</a> or <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/BUILD.md">build from source</a>.</p>
+            <p><strong>Windows.</strong> Double-click the setup EXE and follow the prompts. It installs for your account only. Open BorrowSpace from the Start menu. To uninstall, go to <strong>Settings → Apps</strong>. See the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/INSTALL.md#windows">Windows setup guide</a> for details.</p>
+            <p><strong>Windows portable.</strong> Right-click the ZIP, choose <strong>Extract All</strong> and open <code>BorrowSpace.exe</code> in the extracted folder. Keep the other files alongside it.</p>
+            <p><strong>Mac.</strong> Open the ZIP, drag BorrowSpace to Applications and open it there. The app works on Apple silicon and Intel Macs. It isn’t notarized.</p>
+            <p><strong>Ubuntu.</strong> In Files, right-click the archive and choose <strong>Extract Here</strong>. Open the extracted BorrowSpace folder and double-click the <strong>BorrowSpace</strong> executable.</p>
             <p>Open <strong>Try a sample → Simulate move → Simulate restore</strong> before choosing real files. The sample uses invented data.</p>
           </details>
           <details>

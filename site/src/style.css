@@ -262,7 +262,8 @@ h3 { font-size: clamp(22px, 1.79vw, 28px); line-height: 1.26; letter-spacing: -.
 }
 .guide-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; font-weight: 550; font-size: 17px }
 .guide-link svg { color: #c3380b }
-.packages, .questions { margin-top: -14px; min-width: 0 }
+.download-options, .questions { margin-top: -14px; min-width: 0 }
+.download-options p { margin: 18px 0 0; color: var(--body); font-size: 15px; line-height: 1.5; text-wrap: pretty }
 .questions .example {
   border-bottom: 1px solid var(--rule);
   padding-block: 16px 25px;
@@ -309,8 +310,8 @@ summary:hover::after, details[open] summary::after { color: #c3380b }
 details[open] summary::after { background-size: 100% 2px, 0 0 }
 details p { margin: 0 6% 14px 0; overflow-wrap: anywhere }
 details p:last-child { margin-bottom: 28px }
-details a { text-decoration: underline; text-underline-offset: 3px }
-details a:hover { color: #b63610 }
+details a, .download-options p a { text-decoration: underline; text-underline-offset: 3px }
+details a:hover, .download-options p a:hover { color: #b63610 }
 code { font-size: .91em; color: var(--ink) }
 footer { padding-block: 33px 38px; border-top: 1px solid var(--rule) }
 footer .brand { font-size: 21px }
