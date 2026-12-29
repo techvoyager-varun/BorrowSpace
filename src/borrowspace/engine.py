@@ -4,6 +4,7 @@ import json
 import os
 import time
 from collections import defaultdict
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from uuid import uuid4
@@ -149,11 +150,17 @@ def _prepare(job, key, home):
     data = _manifest(job, key)
     if not _stat(index):
         tmp = home / f".bs-{uuid4().hex}.partial"
-        with tmp.open("xb") as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        publish(tmp, index)
+        marker = None
+        try:
+            with tmp.open("xb") as f:
+                marker = os.fstat(f.fileno()).st_ino
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            publish(tmp, index)
+        finally:
+            if marker is not None and _stat(tmp) and tmp.lstat().st_ino == marker:
+                tmp.unlink()
     if index.stat().st_size != len(data) or index.read_bytes() != data:
         raise Conflict(f"The recovery map in {home} differs from this session.")
 
@@ -183,6 +190,25 @@ def _cleanup(job):
             pass
 
 
+@contextmanager
+def _exclusive(path):
+    # Lock ownership ends on handle close, including abnormal process exits.
+    with path.with_suffix(".run.lock").open("a+b") as lock:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise Conflict("A transfer is already running.") from exc
+        yield
+
+
 class Engine:
     def __init__(self, journal: Journal):
         self.db = journal
@@ -191,6 +217,10 @@ class Engine:
         self.db.begin(job)
 
     def run(self, *, restore=False, cancel=lambda: False, progress=lambda event: None) -> Session:
+        with _exclusive(self.db.path):
+            return self._run(restore, cancel, progress)
+
+    def _run(self, restore, cancel, progress):
         job = self.db.get()
         if not job:
             raise ValueError("There is no active transfer.")

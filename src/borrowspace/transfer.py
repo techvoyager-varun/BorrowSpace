@@ -191,10 +191,10 @@ def relocate(
         with _read(target) as (dest, final):
             if final.st_size != size or _stream(dest, lambda n: tick("Verifying", n)) != digest:
                 raise Conflict(f"Different contents at {target}. No file was overwritten.")
+            tick("Verified", size)
             check_volumes()
             _unchanged(source, src, info)
             _unchanged(target, dest, final)
-            tick("Verified", size)
             _retire(source, src)
     _sync_dir(source.parent)
     return digest
