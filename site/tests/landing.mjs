@@ -85,7 +85,7 @@ for (const mobile of [false, true]) {
     }
     const download = page.getByRole('link', { name: 'Download for Windows' })
     assert.equal(await download.getAttribute('href'),
-      `${releases}/latest/download/BorrowSpace-${pkg.version}-windows-x64.zip`)
+      `${releases}/download/v${pkg.version}/BorrowSpace-${pkg.version}-windows-x64.zip`)
 
     const free = () => page.locator('#simulation .meter strong').allTextContents()
     const checkWidth = async () => assert.ok(

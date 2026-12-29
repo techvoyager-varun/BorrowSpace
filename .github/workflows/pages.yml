@@ -37,7 +37,7 @@ jobs:
         working-directory: site
         run: |
           version=$(node -p "require('./package.json').version")
-          url="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/BorrowSpace-$version-windows-x64.zip"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/BorrowSpace-$version-windows-x64.zip"
           if curl --silent --show-error --fail --location --head --retry 2 --output /dev/null "$url"; then
             echo "published=true" >> "$GITHUB_OUTPUT"
           elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
