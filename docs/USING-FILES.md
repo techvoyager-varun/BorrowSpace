@@ -3,11 +3,47 @@
   &nbsp; / &nbsp; <a href="INSTALL.md">Install</a> &nbsp; · &nbsp; <a href="RECOVERY.md">Recover files</a>
 </p>
 
-# Use a file while it’s on a spare drive
+# Use a file while it’s stored elsewhere
 
-**Need just one file?** Open **Restore**, select one row and choose
-**Save a copy**. You can use that copy on this computer or take it to
-another one. The receiving computer only needs an app that can open the file.
+| Where is your file? | Quickest route |
+| --- | --- |
+| A local spare drive | [Restore → Save a copy](#find-the-file-in-restore) makes one verified working copy. |
+| Another computer paired through Wireless | [Wireless → Read](#read-a-wireless-file) opens one file on demand while connected. |
+| A drive you have, without the app | [Read the map](#read-the-map-on-each-drive) to find and copy the file manually. |
+
+## Read a wireless file
+
+[Connect to the same host folder](WIRELESS.md). Select one file in **Wireless**
+on the borrowing computer and choose **Read** or double-click the row. Keep
+both computers awake and both apps open.
+
+| To… | Choose |
+| --- | --- |
+| Inspect text or bytes | **Show text** or **Show bytes**. Use **Previous** and **Next** for 4 KiB pages, or enter a decimal byte offset and choose **Go**. |
+| View a PDF, image or compatible video | **Open in browser**. Accept the temporary link on this computer. Examples include PDF, JPEG, PNG, MP4 and WebM. Playback depends on the browser. |
+| Use a desktop viewer | **Open as folder**. Open the single read-only file with your app. This optional feature requires rclone plus WinFsp on Windows, macFUSE on macOS or FUSE3 with `fusermount3` on Linux. |
+
+BorrowSpace fetches and verifies blocks as needed. A viewer may still request
+or cache the entire file. Keep the local link private. Close the viewer or
+browser tab first, then choose **Close file** to return to your library.
+
+### Keep a copy or return host space
+
+Select one row in the wireless library. For a download, choose a private local
+folder where the original name is available. Allow room for the file plus
+64 MiB. Edits to a working copy remain separate.
+
+| Action | On this computer | On the host |
+| --- | --- | --- |
+| **Save a copy** | Saves a verified file you can edit or use offline | Keeps the encrypted file |
+| **Bring back** | Downloads and verifies a file in your chosen folder | Removes the encrypted file after verification |
+| **Return space** | Checks an existing local file you select. An edited copy will fail if the bytes differ. | Removes the encrypted file only after a match |
+
+**Free space** works in the other direction. It removes eligible, verified
+local originals. Review [wireless backup and recovery](RECOVERY.md#recover-wireless-files)
+before using it.
+
+## Use a file on a local spare drive
 
 For example, you moved a folder of school documents, photos and videos
 across two spare drives. Your laptop still needs the space for an update,
@@ -24,7 +60,7 @@ whole, so you can take just the PDF and leave the rest in place.
 | You have the original computer | [Save a verified copy](#find-the-file-in-restore) |
 | You want to read a document, edit a photo or open a project | [Open the working copy](#open-the-working-copy) |
 | You have the spare drives but no app | [Read the map on each drive](#read-the-map-on-each-drive) |
-| You want to use USB or Wi-Fi | [Copy it to another computer](#copy-it-to-another-computer) |
+| You want to send a working copy by USB or Wi-Fi | [Copy it to another computer](#copy-it-to-another-computer) |
 | You want to play a video | [Watch a movie](#watch-a-movie) |
 | You want to use a game or save file | [Games and saved progress](#games-and-saved-progress) |
 | One archive was already split into parts | [Collect all the parts](#collect-all-the-parts) |
@@ -144,12 +180,20 @@ systems, place **only the working copy** in that share. On the receiving
 computer, open the shared folder in your file manager. Copy the file to
 a local folder, wait for the transfer to finish and open it there.
 
-Keep the numbered folders, maps and journal out of the share. BorrowSpace
-does not provide network storage, streaming or remote access. A computer on
-the same Wi-Fi network cannot act as a spare drive. The website uses sample
-data and accepts no personal files.
+Keep numbered folders, maps, journals and key backups out of the share.
+A local move stays separate from [Wireless](WIRELESS.md). To store a working
+copy on your other computer through BorrowSpace, pair the computers and
+choose **Store files** on the computer holding that copy. The borrower
+opens the file with the matching keys. The host sees an encrypted file.
 
 ## Watch a movie
+
+**Stored wirelessly?** Try **Read → Open in browser** on the borrower.
+A compatible player can request parts of the video as you seek. For a
+desktop player, try **Open as folder**. If playback stalls or you need
+offline access, choose **Close file → Save a copy**.
+
+**On a local spare drive?** Follow these steps.
 
 1. Find the video in **Restore** or the drive’s map. In the example above,
    `Summer/Trip.mp4` is in `00000/Trip.mp4` on the portable SSD.
@@ -189,12 +233,12 @@ BorrowSpace cannot join or reconstruct missing parts.
 
 ## Keep the sessions separate
 
-If a desktop and a laptop each need space, start an independent session on
-each machine. Use separate trusted drives or clearly named destination folders
+For local moves, start an independent session on each machine.
+Use separate trusted drives or clearly named destination folders
 such as `Desktop spare` and `Laptop spare`. Keep a separate backup of both
 sources. Avoid switching the same drive between machines while work is running.
 
-Return each drive to the computer that started its session. Keep each local
+Return each spare drive to the computer that started its session. Keep each local
 journal in place. BorrowSpace cannot merge sessions or import a map on a
 different computer. If one computer is unavailable, use the
 [manual recovery steps](RECOVERY.md#manual-recovery) to copy its files into
@@ -202,8 +246,8 @@ a fresh folder on another machine.
 
 ## Restore the originals and keep your changes
 
-Save edits under a new name and back them up separately. Reconnect all
-the original drives to the first computer and sign in to the same account.
+Save edits under a new name and back them up separately. For local moves,
+reconnect the original drives and sign in to the same account on the first computer.
 When there is room again, choose **Restore → Restore files**. Check the
 restored originals before bringing your revisions back. BorrowSpace
 does not sync edits or merge versions.

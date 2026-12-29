@@ -3,21 +3,22 @@
 </p>
 
 <p align="center">
-  <strong>Temporarily move files to spare drives and restore them to their original folders.</strong><br>
-  Free and open source for Windows, macOS and Linux. Works offline without an account.
+  <strong>Borrow space from a spare drive or a second computer on your Wi-Fi.</strong><br>
+  Free and open source for Windows, macOS and Linux. Local moves work offline. No account required.
 </p>
 
 <p align="center">
   <a href="#downloads"><strong>Download</strong></a> &nbsp; / &nbsp;
   <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo">Watch demo</a> &nbsp; / &nbsp;
   <a href="docs/INSTALL.md">Install</a> &nbsp; / &nbsp;
+  <a href="docs/WIRELESS.md">Wireless</a> &nbsp; / &nbsp;
   <a href="docs/USING-FILES.md">Use a file</a> &nbsp; / &nbsp;
   <a href="docs/RECOVERY.md">Recover files</a>
 </p>
 
 ## Downloads
 
-**[Download Windows Setup ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64-setup.exe)** &nbsp; · &nbsp; [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
+**[Download Windows Setup ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64-setup.exe)** &nbsp; · &nbsp; [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
 
 Open the EXE, click **Install**, then **Finish**. Launch **BorrowSpace** from Start.
 Choose **Try a sample → Simulate move → Simulate restore** to see how it works
@@ -25,14 +26,43 @@ without touching your files. No commands or spare drives needed for the sample.
 
 | Platform | Processor | Download | First launch |
 | :--- | :--- | :--- | :--- |
-| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
-| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
-| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
-| **Ubuntu / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
+| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
+| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
+| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
+| **Ubuntu / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
 
-[Release 0.1.2](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
+[Release 0.2.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.2.0) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
 
 Windows and Linux builds are unsigned. The Mac build is ad hoc signed and has no Apple notarization.
+
+## Borrow space from another computer
+
+**New in 0.2.0** · [Two-computer guide](docs/WIRELESS.md) · [Read a file directly](docs/WIRELESS.md#read-without-restoring) · [Reconnect](docs/WIRELESS.md#reconnect-or-change-computers)
+
+Your laptop is full, but your desktop has space. Open **Wireless** on both
+computers and keep them awake on your trusted private network.
+
+| On the computer with space | On the computer that needs space |
+| :--- | :--- |
+| Choose your Wi-Fi adapter and a storage limit. | Enter the private invitation and choose **Connect**. |
+| Choose **Share space** and select a private folder. | Select **Store files** to send encrypted copies. |
+| Send the single-use invitation privately. | Select a file and choose **Read** to open it on demand. |
+
+<details>
+<summary><strong>See the wireless connection screen</strong></summary>
+
+![Share space from one computer and connect from another](docs/images/wireless.png)
+
+</details>
+
+**Freeing space is a separate step.** Keep a backup of your files, choose
+**Back up keys** and keep the password safe. Select **Free space** to check
+each remote copy against its original before removing that original.
+
+The host stores encrypted data under random names. The borrowing computer
+holds the keys. Read text and bytes in the app, open supported media in a
+browser or [mount one file read-only](docs/WIRELESS.md#open-as-folder) with
+optional software. Other apps can cache or download the entire file.
 
 ## Make room for an update
 
@@ -50,7 +80,7 @@ BorrowSpace and choose two drives with 12 GB of usable space each.
 **Keep a separate backup.** BorrowSpace removes each original after verifying
 the copy. Anyone who can read the spare drive can read its files.
 
-### Take a 14-second tour
+### Take a 14-second tour of local moves
 
 <p align="center">
   <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo"><img src="docs/images/walkthrough.gif" width="720" alt="The desktop sample shows six files moving across two drives and returning to their original folders."></a>
@@ -76,9 +106,9 @@ and open the verified copy in your usual app. Your edits stay separate.
 | Watch a video or use a game save | [Movies](docs/USING-FILES.md#watch-a-movie) · [Games and saved progress](docs/USING-FILES.md#games-and-saved-progress) |
 | Resume an interrupted transfer | [Resume or undo](docs/RECOVERY.md#resume-or-undo-a-transfer) · [Manual recovery](docs/RECOVERY.md#manual-recovery) |
 
-## How files are protected
+## How local drive moves are protected
 
-- **Local transfers.** No uploads, accounts or app telemetry. BorrowSpace adds no encryption.
+- **Local transfers.** No uploads, accounts or app telemetry. Local spares contain readable files.
 - **Verified copies.** Every move includes a flush and a SHA-256 read-back.
 - **Recovery.** A local journal tracks progress. Each drive carries its own readable map.
 

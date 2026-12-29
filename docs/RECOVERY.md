@@ -6,11 +6,15 @@
 # Recover your files
 
 > [!WARNING]
-> **Keep every copy until you know which one is complete.** A spare drive may
-> hold your only working copy. Leave the numbered folders, recovery maps and
-> temporary files in place.
+> **Keep every copy until you know which one is complete.** Leave the
+> local databases, numbered folders, maps, temporary files, wireless
+> storage and key backups in place. Avoid formatting or resetting a drive.
 
-[Resume or undo](#resume-or-undo-a-transfer) · [Resolve a conflict](#resolve-a-conflict) · [Manual recovery](#manual-recovery)
+| Where the file was stored | Start here |
+| --- | --- |
+| Local drive, same computer and account | [Resume or undo](#resume-or-undo-a-transfer) · [Resolve a conflict](#resolve-a-conflict) |
+| Local drive, original computer or journal unavailable | [Manual recovery from the maps](#manual-recovery) |
+| Another computer through **Wireless** | [Reconnect or recover keys](#recover-wireless-files) · [Check interrupted operations](#after-a-wireless-interruption) |
 
 ## Resume or undo a transfer
 
@@ -50,8 +54,8 @@ when the process exits.
 
 ## After a crash or power loss
 
-Version 0.1.2 processes up to eight small files together. Several files can
-have two copies, a stale status or a `.bs-<id>.partial` file at the same time.
+Since 0.1.2, local transfers group up to eight small files. Several files
+can have two copies, a stale status or a `.bs-<id>.partial` file at once.
 A partial file may contain incomplete data or part of a recovery map.
 
 On retry, BorrowSpace uses saved checksums to compare copies or verify a
@@ -76,11 +80,56 @@ trusted spare drive in File Explorer, Finder or your Linux file manager.
 
 | Map version | How to read the path |
 | --- | --- |
-| `2` · Sessions started in 0.1.1 or 0.1.2 | `relative` starts inside your chosen folder. For `Summer/Trip.mp4`, create `Summer` inside your recovery folder. The map omits the original root and volume ID. |
+| `2` · Sessions started in 0.1.1 or later | `relative` starts inside your chosen folder. For `Summer/Trip.mp4`, create `Summer` inside your recovery folder. The map omits the original root and volume ID. |
 | `1` · Sessions started in 0.1.0 | `original` contains the full former path. Check which drive each letter now represents. The map also includes the original volume ID. |
 
 Upgrading preserves the map format of an active session. BorrowSpace cannot
 import a map or reconstruct paths from **History**. If a map is missing, keep
 the numbered folders and use your backup to identify the files.
+
+## Recover wireless files
+
+Wireless storage uses a separate library. **Restore**, **History** and
+`RESTORE.json` cover local moves only. For the full setup, see
+[Wireless](WIRELESS.md).
+
+1. **On the host**, find the original `BorrowSpace Wireless` folder.
+   Keep its `vault-id` and encrypted `.bsw` files together. Open **Wireless**
+   and choose **Share space** with the same **parent folder**. For example,
+   if the files live in `D:\Spare\BorrowSpace Wireless`, choose `D:\Spare`.
+2. **On the borrower**, use the same account and computer if possible.
+   Keep `wireless.sqlite` in the [local data folder](INSTALL.md#upgrade).
+   Enter a fresh invitation and choose **Connect**. The list comes from
+   this computer’s library for the connected host folder.
+3. **On a new computer or with missing records**, choose **Import keys**.
+   Open a trusted `.bskeys` backup for that host folder and enter its
+   password. Imported files have **No link**. They cannot authorize
+   removal of a local original or recreate its original folder path.
+4. **Recover one file at a time.** Choose **Save a copy** and a private
+   folder with no file of the same name. Check the verified copy against
+   your backup. This leaves the host copy in place. [Review the options](USING-FILES.md#read-a-wireless-file)
+   before returning host space.
+
+An old key backup may list files already returned and omit newer ones.
+If the library still works but you lost your password, use **Back up keys**
+again with a new filename and password. Recovery requires the encrypted
+host files **and** a way to unlock them, either the library or a usable
+key backup. If either part is missing, use your originals or file backup.
+
+## After a wireless interruption
+
+Choose **Stop** if an operation is running and wait for the current step.
+Reconnect both computers and check each file before retrying. Wireless
+operations do not resume automatically. A transfer may have finished
+before the file list had time to update.
+
+| Last action | What to check |
+| --- | --- |
+| **Store files** | Originals stay local. Check which entries appeared. Retry only missing files and make a fresh key backup. A host file without a matching library entry may remain after an interruption. |
+| **Free space** | Some originals may already be gone. Check the original folder for each file. Recover missing ones with **Save a copy** before trying further removals. |
+| **Read** | Close the viewer. Reconnect and reopen the file. A successful preview verifies only the blocks read. |
+| **Save a copy** or **Bring back** | Look for a completed file in the chosen folder. Keep any partials. If uncertain, retry **Save a copy** in a fresh folder. |
+| **Return space** | Keep the matching local file. The host may already have removed its copy even if the library still lists it. |
+| A check fails or a record looks wrong | Keep both folders and the library intact. Compare against your separate backup. Never rename encrypted objects or edit the databases to force a match. |
 
 [Privacy guide](PRIVACY.md) · [Report possible data loss privately](../SECURITY.md)

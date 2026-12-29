@@ -6,22 +6,28 @@
 # Safety and security
 
 > [!IMPORTANT]
-> **Use private local drives and keep a separate backup.** After verification,
-> the spare drive may hold your only working copy. Anyone with read access can
-> see the files and recovery map. BorrowSpace adds no encryption.
+> **Keep a separate backup of the actual files.** After a local move or
+> wireless **Free space**, a different device may hold your only working
+> copy. A recovery map or key backup alone cannot replace a lost file.
+
+[Report privately](#report-a-problem-privately) · [Local drives](#before-your-first-move) · [Wireless storage](#wireless-storage) · [Recovery](docs/RECOVERY.md)
 
 ## Report a problem privately
 
 If a file disappears unexpectedly, personal information is exposed or you
 suspect a security flaw, [send a private report on GitHub](https://github.com/techvoyager-varun/BorrowSpace/security/advisories/new).
-For a running transfer, choose **Pause** and follow the
-[recovery guide](docs/RECOVERY.md).
+Choose **Pause** for a local transfer or **Stop** for a wireless operation.
+Preserve both ends and follow the [recovery guide](docs/RECOVERY.md).
 
 Include the app version, operating system, filesystem types and the last action
 you took. Use generated files to reproduce the problem. Leave out real files,
-personal paths, screenshots with private details, journals, maps and drive IDs.
+personal paths, screenshots with private details, databases, maps and drive
+IDs. Never send an invitation, local viewer link, key backup or password.
 
 ## Before your first move
+
+Local moves work offline. BorrowSpace adds no encryption to files on
+spare drives. Anyone with read access can see the files and maps.
 
 1. [Install BorrowSpace](docs/INSTALL.md) for your platform. Check the
    filesystem requirements and choose **Try a sample**.
@@ -45,8 +51,8 @@ another computer](docs/USING-FILES.md) for how to copy and edit it safely.
 
 ## How BorrowSpace checks each copy
 
-Version 0.1.2 handles up to eight files of 1 MiB or less together. Larger
-files move individually. For each new copy, BorrowSpace performs these steps.
+Since 0.1.2, BorrowSpace handles up to eight local files of 1 MiB or less
+together. Larger files move individually. Each copy goes through these steps.
 
 1. Write a temporary file, calculate its SHA-256 checksum and flush it to disk.
 2. Save all staged checksums for the group in one durable journal transaction
@@ -60,3 +66,37 @@ Each file finishes independently. An interruption can leave several copies
 or partial files. Keep the local journal and every copy until you verify
 the restore. See [recovery](docs/RECOVERY.md), [privacy](docs/PRIVACY.md)
 and [performance](docs/PERFORMANCE.md) for details.
+
+## Wireless storage
+
+[Wireless](docs/WIRELESS.md) is optional in 0.2.0. Use two trusted computers
+on the same private network. Both machines must be available to read stored
+files. The host can stop sharing, lose the drive or remove stored data.
+
+| Before you… | Check this |
+| --- | --- |
+| **Share space** | Choose the intended private IPv4 adapter, storage limit and a private local folder. Existing encrypted files count toward the limit. Keep firewall protections enabled. |
+| **Connect** | Exchange the single-use invitation privately. Anyone with the code and network access could connect first. If the code reached the wrong person, choose **Stop sharing** and start again. |
+| **Free space** | Keep a separate file backup. Use **Back up keys** after adding files. Save the `.bskeys` file on a separate private drive. Choose a unique password of at least 12 characters and keep it elsewhere. |
+| Open a file in another app | Only use a trusted viewer. A temporary local link exposes the selected file to programs with that link on this computer. A viewer may save a full copy. |
+
+### What the checks cover
+
+- **Pairing.** The borrower checks the host’s TLS 1.3 certificate against
+  the fingerprint in the invitation before sending its secret. The code
+  expires after 10 minutes or one successful connection. The app relies
+  on you to get the invitation from the intended computer.
+- **Storage.** The borrower encrypts each file with a fresh AES-256-GCM
+  key in 256 KiB blocks. The host verifies the encrypted copy on disk.
+  The borrower keeps the keys in its local, unencrypted `wireless.sqlite`.
+  The host can still see sizes and activity.
+- **Removing a local original.** **Free space** reads the full wireless
+  file, verifies it and compares each byte with the unchanged local file.
+  Files finish individually. Stopping midway does not undo earlier removals.
+- **Returning host space.** **Bring back** creates and verifies a local copy.
+  **Return space** takes a local file you already have. Both require matching
+  size and SHA-256 before requesting removal of the encrypted host copy.
+
+Read [what each device retains](docs/PRIVACY.md#wireless-storage) and
+[how to reconnect or recover keys](docs/RECOVERY.md#recover-wireless-files)
+before relying on another computer.

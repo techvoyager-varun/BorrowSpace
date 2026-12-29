@@ -5,12 +5,16 @@
 
 # Privacy in BorrowSpace
 
-**The desktop app works offline.** Version 0.1.2 scans, plans, moves and
-verifies files on your computer. It has no sign-in, file uploads, analytics
-or automatic crash reporting.
+**BorrowSpace 0.2.0 works offline by default.** Scanning, planning and
+moving files between local drives need no network connection. The app has
+no sign-in, analytics or automatic crash reporting. [Wireless](WIRELESS.md)
+is an optional connection between two computers you choose.
 
-**Choose private local drives.** BorrowSpace adds no encryption. Anyone with
-read access to a spare folder can read its files, names and recovery map.
+| Where you put a file | Who can read it |
+| --- | --- |
+| [Local spare drive](#what-stays-on-disk) | Anyone who can read that folder can see the files, their names and the recovery map. |
+| [Wireless host](#wireless-storage) | The borrower keeps the names and keys. The host stores encrypted files and can see sizes, counts and access patterns. |
+| [Working copy or viewer](#opening-a-wireless-file) | Saved copies are ordinary files. A viewer can keep bytes it reads, even after you disconnect. |
 
 ## What stays on disk
 
@@ -27,7 +31,7 @@ restore your files automatically.
 
 ### What someone can see on a spare drive
 
-- **Sessions started in 0.1.1 or 0.1.2** use map version 2. It omits the
+- **Sessions started in 0.1.1 or later** use map version 2. It omits the
   source drive ID and top-level folder path. File names and subfolder names
   remain visible. A map may list planned files that have yet to arrive.
 - **Sessions started in 0.1.0** keep version 1 maps after an upgrade. These
@@ -48,17 +52,51 @@ and files on your drives stay in place. The app uses
 to reduce remnants in the database. It cannot guarantee erasure from an SSD,
 snapshots, backups or previous copies of the journal.
 
+## Wireless storage
+
+Opening **Wireless** lists local network adapters. **Share space** starts
+a listener on the chosen private IPv4 address. **Connect** uses a single-use
+invitation containing that address, a port, a certificate fingerprint and a
+secret. The invitation expires after 10 minutes if unused. A paired connection
+can last longer. There is no public directory or discovery service.
+
+| Location | What stays there | When it changes |
+| --- | --- | --- |
+| Host’s `BorrowSpace Wireless` folder | A `vault-id` and randomly named, encrypted `.bsw` files | **Stop sharing** ends access. The files stay until returned. |
+| Borrower’s `wireless.sqlite` | Names, sizes, modification times, checksums, storage IDs, file keys and key backup status | Kept beside `sessions.sqlite`. A successful **Bring back** or **Return space** removes that file’s record. |
+| Linked local original | Its path, volume and file ID are also in `wireless.sqlite` | **Free space** clears the link after removing the verified original. |
+| Your `.bskeys` backup | A password-protected snapshot of the connected library’s keys, names, checksums and metadata, without original paths or file contents | Remains wherever you saved it. Later changes do not update old backups. |
+
+**Protect the borrower’s account.** BorrowSpace does not encrypt the local
+databases. Anyone with the library and matching host files can recover the
+contents. Keep the key backup and password separate. **Clear history** only
+removes local session summaries. It leaves wireless records and backups intact.
+
+The borrower encrypts each file before sending it over TLS. The host sees
+the borrower’s network address, transfer timing and which encrypted ranges
+are read. The host can withhold, change or lose the stored data. Keep an
+independent file backup and review the [trust limits](../SECURITY.md#wireless-storage).
+
+## Opening a wireless file
+
+**Read** fetches authenticated blocks on demand. Between reads the built-in
+reader keeps up to 8 MiB of decrypted blocks in memory. **Open in browser**
+and **Open as folder** make one decrypted file available through a temporary
+HTTP link on `127.0.0.1` on the borrowing computer. Keep that link private.
+
+Browsers, players and other local programs can read the entire file, cache it,
+download it or record its name and link. Close viewers, then choose **Close file**
+to end access. Closing the file cannot erase a viewer’s history or copies.
+Clipboard managers and clipboard sync can also retain invitations.
+
 ## Other apps and devices
 
-Keep selected folders outside shared or synced locations. BorrowSpace skips
-many known cloud folders and offline placeholders. Custom sync locations can
-still appear. Operating systems, file pickers, indexing, antivirus and backup software
-may maintain their own records or contact their own services.
-
-**Save a copy** uses a folder you choose. The app does not add its location
-to session history. The file manager and apps you use to open it may keep
-recent-file lists. If you transfer a working copy over Wi-Fi, your chosen
-sharing software handles that transfer. BorrowSpace provides no network service.
+Choose private folders outside shared or synced locations. BorrowSpace skips
+many known cloud folders and offline placeholders, but custom sync locations
+can still appear. File pickers, indexing, antivirus, backup tools and operating
+systems may keep records or contact their own services. **Save a copy** leaves
+a readable file in the folder you choose. BorrowSpace does not add that path
+to session history.
 
 ## Website and downloads
 
@@ -83,11 +121,14 @@ You can install and use the app directly from GitHub without visiting the site.
 ## How we check this
 
 [Desktop tests](../tests/test_privacy.py) check imports, remote file drops
-and Python socket events during startup and a generated file transfer.
+and Python socket events during startup and a local file transfer.
+[Pairing tests](../tests/test_wireless_peer.py) use loopback connections.
+[Wireless file tests](../tests/test_wireless_library.py) exercise key recovery,
+changed files and on-demand reads.
 [Browser tests](../site/tests/landing.mjs) inspect requests and browser
 storage. [Journal tests](../tests/test_journal.py) cover migration, record
 deletion and interrupted transactions. These checks cover specific behaviors
 and cannot guarantee how every system is configured.
 
 [Report sensitive issues privately](../SECURITY.md). Share invented examples
-and leave out personal paths, real files, journals and recovery maps.
+and leave out real files, paths, databases, maps, invitations, links and keys.

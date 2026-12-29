@@ -5,6 +5,11 @@
 
 # How BorrowSpace moves a file
 
+| Storage | How it works | Where to look |
+| :--- | :--- | :--- |
+| Spare drive | Verified whole files and a local session journal | [Follow a local move](#1-find-a-fit) |
+| Another computer | Encrypted blocks and a private key library | [Wireless transfers](#wireless-transfers) |
+
 Follow a single file, `Summer/Trip.mp4`, from the selected folder to a
 spare drive and back. The app can track one active session at a time.
 
@@ -92,6 +97,26 @@ file at an original location requires your attention.
 When the session finishes, the app tries to remove matching recovery maps
 and empty numbered folders. It leaves unrelated files in place. The journal
 keeps a limited summary and removes completed file records.
+
+## Wireless transfers
+
+1. The [host](../src/borrowspace/wireless/peer.py) listens on the private
+   adapter you select. The invitation carries the address, a SHA-256
+   certificate fingerprint and a random single-use secret. The borrower
+   checks the fingerprint before sending the secret over TLS 1.3.
+2. The [library](../src/borrowspace/wireless/library.py) assigns a fresh
+   AES-256-GCM key to each object. Each 256 KiB block uses its index as a
+   12-byte nonce. The object ID and original length are authenticated.
+   The host checks the encrypted bytes after publishing to disk. The
+   borrower keeps the original after upload.
+3. **Read** requests only the blocks needed and verifies their authentication
+   tags. [Browser access](../src/borrowspace/wireless/access.py) and the
+   [optional folder](../src/borrowspace/wireless/mount.py) use a temporary
+   single-file link bound to the borrower’s loopback address.
+4. **Free space** requires a key backup. It reads and verifies the entire
+   encrypted copy and compares it against the local file before removal.
+   [Bring back or recover a file](WIRELESS.md#reconnect-or-change-computers)
+   while connected to the original storage folder.
 
 ## What the recovery tests check
 

@@ -3,7 +3,7 @@
   &nbsp; / &nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp; · &nbsp; <a href="PERFORMANCE.md">Benchmarks</a>
 </p>
 
-# Build BorrowSpace 0.1.2
+# Build BorrowSpace 0.2.0
 
 To use the prebuilt app, follow the [installation guide](INSTALL.md).
 To build it yourself, install [CPython 3.12](https://www.python.org/downloads/)
@@ -12,10 +12,10 @@ target operating system. Windows can produce both an installer and a portable ZI
 
 | Build target | CI runner | Files written to `dist/` |
 | --- | --- | --- |
-| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.1.2-windows-x64-setup.exe` |
-| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.1.2-windows-x64.zip` |
-| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.1.2-linux-x64.tar.gz` |
-| macOS, Apple silicon and Intel | `macos-15-intel` | `BorrowSpace-0.1.2-macos-universal2.zip` |
+| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.2.0-windows-x64-setup.exe` |
+| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.2.0-windows-x64.zip` |
+| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.2.0-linux-x64.tar.gz` |
+| macOS, Apple silicon and Intel | `macos-15-intel` | `BorrowSpace-0.2.0-macos-universal2.zip` |
 
 ## Ubuntu dependencies
 
@@ -82,9 +82,16 @@ uv run --frozen ruff check .
 uv run --frozen ruff format --check .
 uv run --frozen pytest -q -rs
 uv run --frozen python -m borrowspace --smoke-test
+uv run --frozen python -m borrowspace --wireless-smoke-test
 ```
 
-The smoke test renders the sample screen offscreen and moves a generated file
+The wireless check starts a loopback-only host in a temporary directory,
+stores synthetic bytes through TLS, reads across a block boundary and
+returns the host space. It requires neither Wi-Fi nor a mount driver.
+The [optional mount test](../tests/test_wireless_mount.py) uses a locally
+installed rclone and driver when `BORROWSPACE_TEST_MOUNT=1`.
+
+The offline smoke test renders the sample screen offscreen and moves a generated file
 out and back within one temporary folder. For tests across separate drives,
 see [Contributing](../CONTRIBUTING.md#test-file-transfers).
 
@@ -130,7 +137,11 @@ files with the ZIP, checks the Start shortcut and Installed apps version,
 launches the GUI and runs the uninstaller. It checks that a fixture in
 the separate app data folder survives. The test runs only on hosted CI.
 
-On macOS, PyInstaller builds one `universal2` app. CI checks every bundled
+On macOS, PyInstaller builds one `universal2` app. CFFI publishes separate
+wheels for each processor. The build fetches both CPython 3.12 wheels from
+PyPI, checks their sizes and SHA-256 values against [uv.lock](../uv.lock)
+and combines their extensions with `lipo` in a temporary folder. The
+installed interpreter remains unchanged. CI checks every bundled
 Mach-O binary with `lipo FILE -verify_arch x86_64 arm64`, verifies the
 ad hoc signature with `codesign` and runs the app on Intel. CI does
 not run the app on Apple silicon.
@@ -142,7 +153,7 @@ Use a fresh output directory to avoid mixing builds.
 
 Prefer a graphical check? Use [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
 for the current release. To verify independently, save the package and its
-matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt)
+matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/SHA256SUMS.txt)
 in one folder. Run the matching command from that folder. On a mismatch
 or error, stop. A hash match alone cannot identify the publisher.
 
@@ -150,11 +161,11 @@ or error, stop. A hash match alone cannot identify the publisher.
 <summary><strong>Windows · PowerShell</strong></summary>
 
 Choose the setup filename below, or set `$file` to
-`"BorrowSpace-0.1.2-windows-x64.zip"` for the portable build.
+`"BorrowSpace-0.2.0-windows-x64.zip"` for the portable build.
 
 ```powershell
 & {
-    $file = "BorrowSpace-0.1.2-windows-x64-setup.exe"
+    $file = "BorrowSpace-0.2.0-windows-x64-setup.exe"
     $lines = @(Get-Content -LiteralPath ".\SHA256SUMS.txt" -ErrorAction Stop |
         Where-Object { $_.EndsWith("  $file", [StringComparison]::Ordinal) })
     if ($lines.Count -ne 1) { throw "Expected exactly one checksum for $file." }
@@ -172,7 +183,7 @@ Choose the setup filename below, or set `$file` to
 **Ubuntu**
 
 ```sh
-archive=BorrowSpace-0.1.2-linux-x64.tar.gz
+archive=BorrowSpace-0.2.0-linux-x64.tar.gz
 awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
     END { if (n == 1) print line }' SHA256SUMS.txt | sha256sum -c -
 ```
@@ -180,7 +191,7 @@ awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
 **macOS**
 
 ```sh
-archive=BorrowSpace-0.1.2-macos-universal2.zip
+archive=BorrowSpace-0.2.0-macos-universal2.zip
 awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
     END { if (n == 1) print line }' SHA256SUMS.txt | shasum -a 256 -c -
 ```

@@ -3,7 +3,7 @@
   &nbsp; / &nbsp; <a href="RECOVERY.md">Recovery</a> &nbsp; · &nbsp; <a href="PRIVACY.md">Privacy</a>
 </p>
 
-# Install BorrowSpace 0.1.2
+# Install BorrowSpace 0.2.0
 
 [Windows](#windows) · [Windows portable](#windows-portable) · [macOS](#macos) · [Ubuntu](#ubuntu) · [Upgrade](#upgrade) · [Uninstall](#remove-borrowspace)
 
@@ -13,15 +13,22 @@ without a terminal, Python or a BorrowSpace account.
 
 | Computer | Download | How it opens |
 | :--- | :--- | :--- |
-| **Windows x64** | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64-setup.exe) | Adds BorrowSpace to Start for your account |
-| Windows x64 · portable | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip) | Run from an extracted folder |
-| **macOS** · Apple silicon or Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip) | Drag the app into Applications |
-| **Ubuntu 24.04 x64** | [Linux TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz) | Extract the folder in Home |
+| **Windows x64** | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64-setup.exe) | Adds BorrowSpace to Start for your account |
+| Windows x64 · portable | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64.zip) | Run from an extracted folder |
+| **macOS** · Apple silicon or Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-macos-universal2.zip) | Drag the app into Applications |
+| **Ubuntu 24.04 x64** | [Linux TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-linux-x64.tar.gz) | Extract the folder in Home |
 
 Download from the [project website](https://techvoyager-varun.github.io/BorrowSpace/#downloads) or the
-[GitHub release](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2). GitHub’s **Source code**
+[GitHub release](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.2.0). GitHub’s **Source code**
 links are for developers. If you already have files on a spare drive,
 read [Upgrade](#upgrade) before opening the new version.
+
+## Two computers on Wi-Fi
+
+Install the current version on both computers and select **Wireless**.
+[Follow the connection guide](WIRELESS.md) to share space and read files
+on demand. The optional [read-only folder](WIRELESS.md#open-as-folder)
+uses additional software. The built-in reader works out of the box.
 
 ## Open the app
 
@@ -33,7 +40,7 @@ system protection blocks the app, stop and leave the protection on.
 
 ### Windows
 
-1. Save [BorrowSpace-0.1.2-windows-x64-setup.exe](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64-setup.exe)
+1. Save [BorrowSpace-0.2.0-windows-x64-setup.exe](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64-setup.exe)
    in **Downloads**. Windows 10 or 11 on an Intel or AMD x64 PC is required.
 2. In **File Explorer → Downloads**, double-click the setup file. Choose
    **Install**. Setup installs for your account without administrator rights.
@@ -46,7 +53,7 @@ Your session records live in a [separate folder](#upgrade).
 
 ### Windows portable
 
-1. Save the [portable ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-windows-x64.zip).
+1. Save the [portable ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64.zip).
    Right-click it in File Explorer and choose **Extract All → Extract**.
 2. In the newly extracted folder, open **BorrowSpace** and double-click
    **BorrowSpace.exe**. If Windows hides file extensions, choose the item
@@ -60,7 +67,7 @@ original computer under your Windows account.
 
 ### macOS
 
-1. Save the [Mac Universal ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-macos-universal2.zip).
+1. Save the [Mac Universal ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-macos-universal2.zip).
    The same download contains code for Apple silicon and Intel.
 2. In **Finder → Downloads**, double-click the ZIP if your browser hasn’t
    already extracted it. Drag **BorrowSpace** into **Applications**.
@@ -72,7 +79,7 @@ still pending. Use separate APFS storage for real transfers.
 
 ### Ubuntu
 
-1. Save the [Linux archive](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/BorrowSpace-0.1.2-linux-x64.tar.gz).
+1. Save the [Linux archive](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-linux-x64.tar.gz).
    Use a desktop session with X11 or XWayland.
 2. In **Files → Downloads**, right-click the archive and choose **Extract** or
    **Extract Here**. Move the extracted folder to a location in **Home**
@@ -100,7 +107,7 @@ The check is available for the version currently on the website. For
 independent checks or older versions, use the checksum file from that
 version’s release.
 
-[SHA256SUMS.txt for 0.1.2](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.1.2/SHA256SUMS.txt) · [Manual checks](BUILD.md#check-a-download-manually)
+[SHA256SUMS.txt for 0.2.0](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/SHA256SUMS.txt) · [Manual checks](BUILD.md#check-a-download-manually)
 
 ## Choose compatible drives
 
@@ -167,8 +174,7 @@ close BorrowSpace and keep all spare folders and the journal in place.
 | Ubuntu | Extract into a fresh folder and launch the new executable there. |
 
 Open **Restore** on the original computer under the same account and check
-that the active session appears before resuming. Sessions from 0.1.0 and
-0.1.1 keep their maps. The first upgrade from 0.1.0 converts completed
+that the active session appears before resuming. Sessions from the 0.1 series keep their maps. The first upgrade from 0.1.0 converts completed
 records into summaries. Use the newer version afterward.
 
 ### Where recovery data lives
@@ -184,7 +190,15 @@ replaces `~/.local/share`.
 | Ubuntu | `~/.local/share/BorrowSpace/sessions.sqlite` |
 | macOS | `~/Library/Application Support/BorrowSpace/sessions.sqlite` |
 
+**Wireless** stores `wireless.sqlite` next to the journal. Keep it private.
+It contains decryption keys. [Back up the keys](WIRELESS.md#store-files-and-free-space)
+before replacing a computer or removing any app data.
+
 ## Remove BorrowSpace
+
+For wireless files, choose **Bring back** for each file you still need and
+check the local copies. [Reconnect the original host](WIRELESS.md#reconnect-or-change-computers)
+if necessary. Removing the app leaves the encrypted storage folder intact.
 
 Restore or undo any active session first. Check that your files are back.
 To remove completed summaries too, select **History → Clear history**.

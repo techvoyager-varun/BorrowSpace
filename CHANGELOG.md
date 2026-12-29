@@ -7,6 +7,27 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
+## [0.2.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.2.0) · 29 December 2026
+
+**Wireless storage** lets a second computer lend disk space over a trusted
+private network. [Set up both computers](docs/WIRELESS.md) or
+[update an existing installation](docs/INSTALL.md#upgrade).
+
+| Added | What changed |
+| :--- | :--- |
+| **Share space** | Choose a private adapter, folder and limit. Pair once with a ten-minute invitation. |
+| **Store files** | Encrypt each block on the borrowing computer and send it directly over TLS 1.3. The host verifies the stored bytes. |
+| **Read** | Jump to a byte offset, open supported media in a browser or use an optional read-only folder. |
+| **Back up keys** | Export password-protected keys before using **Free space**. Keep an independent backup of your files. |
+| **Bring back** | Verify the local copy before returning space on the host. **Save a copy** keeps both. |
+
+Local drive moves still work offline. Wireless storage has a separate
+library and recovery process. Local scans skip wireless folders and key backups.
+
+[Compare 0.1.2 → 0.2.0](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.1.2...v0.2.0)
+
+---
+
 ## [0.1.2](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.1.2) · 29 December 2026
 
 **Faster transfers for folders full of small files.** Moving and restoring
