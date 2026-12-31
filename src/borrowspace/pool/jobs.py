@@ -13,7 +13,6 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from .. import transfer
 from ..wireless.library import _check_source, _safe_name
 from .blocks import BLOCK, OVERHEAD, WIRELESS, Part, read_block, seal, write_block
-from .download import ResumeUnavailable, download
 from .store import (
     _clean,
     _count,
@@ -215,6 +214,8 @@ def _transfer(pool, source, name, web, tick, ident=None):
         else:
             name, web, expected_size, expected_id, key = _record(db, ident)
         if web:
+            from .download import download
+
             remote = stack.enter_context(download(source))
             size = _size(remote.size)
             identity = remote.identity()
@@ -237,6 +238,8 @@ def _transfer(pool, source, name, web, tick, ident=None):
                 # must roll back with the first checkpoint if the write fails.
                 _upgrade(db)
         elif size != expected_size or identity != expected_id:
+            from .download import ResumeUnavailable
+
             raise ResumeUnavailable(
                 "Choose the same source and version. The transfer remains paused."
             )

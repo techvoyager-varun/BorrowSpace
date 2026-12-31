@@ -35,6 +35,8 @@ from .library import Library, Reader
 from .peer import Host, Peer, _address
 from .trust import HOST, TrustStore
 from .trust_ui import approve_host, manage_host, request_space
+from .trust_ui import manage_computer as manage_computer
+from .trust_ui import request_hint as request_hint
 
 
 def interfaces():

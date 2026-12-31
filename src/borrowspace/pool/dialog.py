@@ -441,7 +441,7 @@ class VirtualDrive(QDialog):
         layout.addWidget(self.cleanup_row)
 
     def tools_page(self):
-        from ..wireless.trust_ui import manage_computer
+        from ..wireless.dialog import manage_computer
         from .folders_ui import open_folders
         from .jobs_dialog import open_transfers
 
@@ -727,7 +727,7 @@ class VirtualDrive(QDialog):
         self.connection.setVisible(wireless)
         if wireless:
             self.connection.setText("Disconnect" if drive.online else "Reconnect")
-            from ..wireless.trust_ui import request_hint
+            from ..wireless.dialog import request_hint
 
             self.drive_hint.setText(f"Storage ID {drive.vault_id[:8]}" + request_hint(drive))
         elif drive:
