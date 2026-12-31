@@ -100,16 +100,25 @@ def discover(ident, folder, limit, volume, used, *, peers=None, measure=True):
     folder = Path(folder)
     if not folder.is_absolute() or storage.in_storage(folder):
         raise ValueError("Invalid drive record.")
-    drive = Drive(ident, folder, limit, used, 0, False, volume)
+    offline = Drive(ident, folder, limit, used, 0, False, volume)
     try:
+        # On minimal Linux systems 0.6.1 sometimes recorded the reusable
+        # XFS device number. Only the original folder and an exact member
+        # marker can associate that record with a live UUID.
+        if re.fullmatch(r"xfs:[0-9]+", volume):
+            current = storage.volume(offline.root)
+            if current.fs != "xfs":
+                return offline
+            volume = current.key
+        drive = Drive(ident, folder, limit, used, 0, False, volume)
         drive.check()
         if not measure:
             return Drive(ident, folder, limit, used, 0, True, volume)
         disk = storage.volume(drive.root)
         if disk.key != volume:
-            return drive
+            return offline
     except (OSError, ValueError):
-        return drive
+        return offline
     available = max(0, disk.free - RESERVE)
     if limit:
         available = max(0, min(limit - used, available))

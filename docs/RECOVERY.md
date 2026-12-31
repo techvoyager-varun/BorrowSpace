@@ -46,6 +46,19 @@ drives, use **Files → Check access → Local only → Test offline**. To check
 each original part and a second copy, use **Tools → Protect files**, select
 the destinations and choose **Review → Test copies**.
 
+### Older XFS drives on Linux
+
+Some Linux systems without device UUID links recorded a number such as
+`xfs:2048` for a drive. Linux can reuse that number for another disk.
+After upgrading from 0.6.1, reconnect the original disk at its original
+folder. Keep `member.id` intact. The virtual drive checks this marker before
+saving the filesystem UUID on the next write. Save a fresh recovery kit.
+
+If an older **Make space** session cannot identify the drive, keep the
+journal and use [manual recovery](#manual-recovery). If a queued import
+cannot match its source, check the original file before restarting it.
+Never rename a replacement disk or copy a marker to force a match.
+
 ### Rescue complete files
 
 Use **Rescue files** when some devices are unavailable or you only need

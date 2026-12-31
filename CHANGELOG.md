@@ -14,6 +14,7 @@ These fixes are in the source tree. The published 0.6.1 installers remain unchan
 | Area | Fix |
 | --- | --- |
 | [Move and restore](docs/RECOVERY.md#after-a-crash-or-power-loss) | Check the recovery map again and flush a matching destination before removing the source. On Linux, detect an unplugged disk even when cached files still appear readable. |
+| [Attached drives](docs/INSTALL.md) | Recognize Btrfs subvolumes by their shared filesystem UUID. Distinguish XFS drives even if Linux reuses the same device number after a swap. |
 | [Virtual drive](docs/VIRTUAL-DRIVE.md#recover-the-library) | Persist catalog commits and block removals across volumes. If a versioned kit fails during a direct edit or deletion, keep the blocks needed by the previous kit. |
 | [Wireless access](docs/WIRELESS-DRIVE.md#reconnect-a-computer) | Give a stalled read time to switch to a verified copy, avoid unnecessary reads after short seeks and confirm the host is still available before freeing a local file. |
 | [Mounted folders](docs/MOUNT.md#when-something-gets-in-the-way) | Protect open files during renames. On Linux, retry unmounting a failed worker after closing any open files. |

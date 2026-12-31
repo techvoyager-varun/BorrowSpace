@@ -4,6 +4,7 @@ import os
 import struct
 import sys
 from pathlib import Path, PurePosixPath
+from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
@@ -56,8 +57,6 @@ def test_unknown_mount_table_is_not_treated_as_local(monkeypatch):
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux block device table")
 def test_unplugged_disk_with_stale_mount_and_cached_metadata(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-
     devices = tmp_path / "block"
     devices.mkdir()
     monkeypatch.setattr(storage, "_SYS_BLOCK", devices)
@@ -65,6 +64,50 @@ def test_unplugged_disk_with_stale_mount_and_cached_metadata(tmp_path, monkeypat
     mount = storage._Mount("8:17", "ext4", "/dev/sdb1", True)
     with pytest.raises(OSError, match="disconnected"):
         storage._linux_identity(root, mount)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux filesystem ioctls")
+@pytest.mark.parametrize(
+    ("fs", "request_id", "size", "offset"),
+    [("xfs", 0x80705864, 112, 64), ("btrfs", 0x8400941F, 1024, 16)],
+)
+def test_reused_device_number_does_not_identify_a_replacement_disk(
+    tmp_path, monkeypatch, fs, request_id, size, offset
+):
+    import fcntl
+
+    block = os.makedev(8, 16)
+    devices = tmp_path / "block"
+    devices.mkdir()
+    (devices / "8:16").touch()
+    monkeypatch.setattr(storage, "_SYS_BLOCK", devices)
+    mount = storage._Mount("0:24" if fs == "btrfs" else "8:16", fs, "/dev/sdb", True)
+    original_stat = Path.stat
+
+    def stat(path, **kwargs):
+        if path == tmp_path:
+            return SimpleNamespace(st_dev=os.makedev(0, 25) if fs == "btrfs" else block)
+        if str(path) == mount.source:
+            return SimpleNamespace(st_rdev=block)
+        return original_stat(path, **kwargs)
+
+    ids = iter([1, 2, 1, 0])
+
+    def ioctl(fd, op, buf):
+        assert op == request_id and len(buf) == size
+        buf[offset : offset + 16] = UUID(int=next(ids)).bytes
+
+    monkeypatch.setattr(Path, "stat", stat)
+    monkeypatch.setattr(fcntl, "ioctl", ioctl)
+    first = storage._linux_identity(tmp_path, mount)
+    assert first == str(UUID(int=1))
+    assert storage._linux_identity(tmp_path, mount) != first
+    assert storage._linux_identity(tmp_path, mount) == first
+    with pytest.raises(ValueError, match="Cannot identify"):
+        storage._linux_identity(tmp_path, mount)
+    (devices / "8:16").unlink()
+    with pytest.raises(OSError, match="disconnected"):
+        storage._linux_identity(tmp_path, mount)
 
 
 def mac_info(root="/Volumes/My Disk", flags=0x1000, fs=b"apfs", uid=1):

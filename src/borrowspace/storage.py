@@ -213,13 +213,40 @@ def _linux_mount(path: PurePosixPath) -> tuple[PurePosixPath, _Mount]:
 _SYS_BLOCK = Path("/sys/dev/block")
 
 
+def _mounted_uuid(root: Path, fs: str) -> str:
+    """Read the UUID of the mounted filesystem without opening a raw disk."""
+    import fcntl
+
+    # Linux UAPI for x86-64 and arm64. XFS statvfs.f_fsid can be just
+    # the reusable device number. Btrfs subvolumes share a filesystem UUID.
+    if fs == "xfs":
+        request, size, offset = 0x80705864, 112, 64  # XFS_IOC_FSGEOMETRY_V1
+    else:
+        request, size, offset = 0x8400941F, 1024, 16  # BTRFS_IOC_FS_INFO
+    buf = bytearray(size)
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.ioctl(fd, request, buf)
+    finally:
+        os.close(fd)
+    identifier = UUID(bytes=bytes(buf[offset : offset + 16]))
+    if not identifier.int:
+        raise ValueError(f"Cannot identify the local filesystem at {root}.")
+    return str(identifier)
+
+
 def _linux_identity(root: Path, mount: _Mount) -> str:
     device = root.stat().st_dev
-    if f"{os.major(device)}:{os.minor(device)}" != mount.device:
+    if mount.fs == "btrfs":
+        # mountinfo and stat can report different synthetic devices for
+        # the same subvolume. Check the backing block device for removal.
+        block = Path(mount.source).stat().st_rdev
+        if not block:
+            raise ValueError(f"Cannot identify the backing device at {root}.")
+    elif f"{os.major(device)}:{os.minor(device)}" != mount.device:
         raise ValueError("The mounted drive changed. Refresh the drive list.")
-    # Btrfs subvolumes on one drive have distinct, synthetic st_dev values.
-    # Use their shared device UUID so they cannot act as one another's spare.
-    block = Path(mount.source).stat().st_rdev if mount.fs == "btrfs" else device
+    else:
+        block = device
     # A removed USB disk can still appear in mountinfo. The old filesystem
     # and even a recently verified file may be readable from the page cache.
     # Require the live block device where Linux exposes its device table.
@@ -227,6 +254,8 @@ def _linux_identity(root: Path, mount: _Mount) -> str:
         device_path = _SYS_BLOCK / f"{os.major(block)}:{os.minor(block)}"
         if not device_path.exists():
             raise OSError("Storage disconnected. Reconnect the original drive and retry.")
+    if mount.fs in {"xfs", "btrfs"}:
+        return _mounted_uuid(root, mount.fs)
     try:
         for link in Path("/dev/disk/by-uuid").iterdir():
             try:
@@ -239,7 +268,7 @@ def _linux_identity(root: Path, mount: _Mount) -> str:
     # Some minimal systems lack udev links. Never identify a disk by its
     # reassignable device number alone after a disconnect.
     fsid = os.statvfs(root).f_fsid
-    if not fsid or mount.fs == "btrfs":
+    if not fsid:
         raise ValueError(f"Cannot identify the local filesystem at {root}.")
     return f"{mount.fs}:{fsid}"
 

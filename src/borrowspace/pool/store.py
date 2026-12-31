@@ -113,6 +113,23 @@ def _upgrade(db):
         db.execute("PRAGMA user_version=3")
 
 
+def _pin_xfs_members(db):
+    """Replace obsolete numeric XFS keys only after checking their member markers."""
+    rows = db.execute(
+        "SELECT id,folder,quota,volume FROM members WHERE volume GLOB 'xfs:[0-9]*'"
+    ).fetchall()
+    if not rows:
+        return
+    with db:
+        for row in rows:
+            drive = discover(*row, 0, measure=False)
+            if not drive.online:
+                continue
+            if db.execute("SELECT 1 FROM members WHERE volume=?", (drive.volume,)).fetchone():
+                raise ValueError("Two storage folders identify the same XFS drive.")
+            db.execute("UPDATE members SET volume=? WHERE id=?", (drive.volume, drive.id))
+
+
 def _members(db, peers):
     rows = db.execute(
         """SELECT m.id,m.folder,m.quota,m.volume,
@@ -561,6 +578,7 @@ class Pool:
                 raise OSError(
                     "Save a new kit in Recovery before changing files or retrying cleanup."
                 )
+            _pin_xfs_members(db)
             try:
                 yield db
             finally:
@@ -722,6 +740,11 @@ class Pool:
             raise ValueError("Choose an existing local folder outside Borrow Space storage.")
         volume = storage.volume(folder)
         with self._writer() as db:
+            if (
+                volume.fs == "xfs"
+                and db.execute("SELECT 1 FROM members WHERE volume GLOB 'xfs:[0-9]*'").fetchone()
+            ):
+                raise ValueError("Reconnect the original XFS drives before adding another.")
             if db.execute("SELECT 1 FROM members WHERE volume=?", (volume.key,)).fetchone():
                 raise ValueError("Choose a folder on a different drive.")
             drive = Drive(secrets.token_hex(16), folder, limit, 0, 0, False, volume.key)
