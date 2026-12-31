@@ -217,7 +217,7 @@ assets, licenses and Qt plugins, then launches the extracted app.
 
 The [Windows installer](../packaging/BorrowSpace.iss) uses that same staged
 folder and reads its version from the executable. A clean Windows runner
-[runs Setup twice](../packaging/test_setup.ps1), compares the installed
+[tests installation, upgrades and reinstalls](../packaging/test_setup.ps1), compares the installed
 files with the ZIP, checks the Start shortcut and Installed apps version,
 launches the GUI and runs the uninstaller. It checks that a fixture in
 the separate app data folder survives. The test runs only on hosted CI.

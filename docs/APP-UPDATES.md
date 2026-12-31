@@ -109,9 +109,9 @@ account credentials or browser cookies. See [Privacy](PRIVACY.md).
 | No notice at startup | Check **Guide → App updates**. If automatic checks are off, choose **Check now**. An unreadable or damaged preference file also turns off automatic checks. |
 | Finish transfers, unmount drives and stop sharing | Close open files and links, stop background sharing and finish the active operation. Choose **Update now** again when the app is idle. |
 | No newer stable version | Check the running version in Guide. Preview releases and older versions are ignored. |
-| Unable to verify the release | Keep using the installed app. Wait for publication to finish and retry. If the error continues, [report the version and platform](../SECURITY.md) without including private data. |
+| Couldn’t verify this release | Keep using the installed app. Wait for publication to finish and retry. If the error continues, [report the version and platform](../SECURITY.md) without including private data. |
 | Update unavailable | Check space for the archive and extracted app. Try again after reconnecting. Networks that require a proxy can use [manual downloads](INSTALL.md). |
-| Installation unavailable | Close the running app and use the official installer or archive. Retain your existing app data. Never bypass a system warning. |
+| Couldn’t install this update | Close the running app and use the official installer or archive. Retain your existing app data. Never bypass a system warning. |
 
 Need room for a Windows or macOS update? See
 [Plan space for an operating system update](UPDATES.md).

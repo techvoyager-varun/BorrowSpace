@@ -39,7 +39,10 @@ def _preferences(path):
     if stat.S_ISREG(info.st_mode) and info.st_size <= 24:
         try:
             mode, stamp = path.read_text(encoding="ascii").split()
-            if mode in ("daily", "notify", "off") and stamp.isdecimal():
+            if mode == "daily" and stamp.isdecimal():
+                # Versions 0.6.0–0.6.1 recorded the last check, not a download.
+                return "download", 0
+            if mode in ("download", "notify", "off") and stamp.isdecimal():
                 return mode, int(stamp)
         except (OSError, ValueError):
             pass
@@ -67,7 +70,7 @@ class Updates(QObject):
         self.path = window.db.path.with_name("update-check")
         mode, self.last_download = _preferences(self.path)
         self.automatic = mode != "off"
-        self.auto_download = mode == "daily"
+        self.auto_download = mode == "download"
         self.message = "Check for a stable version when you’re ready."
         self.job = self.release = self.work = None
         self.progress = 0
@@ -90,7 +93,9 @@ class Updates(QObject):
     def due(self):
         # Always check on a normal launch, even after a same-day release.
         # Only automatic package downloads share a daily limit across launches.
-        if self.automatic and not self.window.busy:
+        deferred = self.automatic and self.window.busy
+        self.daily.setInterval(60_000 if deferred else DAY * 1000)
+        if self.automatic and not deferred:
             self.check()
 
     def save(self, mode, timestamp):
@@ -106,7 +111,7 @@ class Updates(QObject):
             self.changed.emit()
             return False
         self.automatic = mode != "off"
-        self.auto_download = mode == "daily"
+        self.auto_download = mode == "download"
         self.last_download = timestamp
         return True
 
@@ -119,7 +124,7 @@ class Updates(QObject):
         self.changed.emit()
 
     def set_downloads(self, enabled):
-        if self.automatic and self.save("daily" if enabled else "notify", self.last_download):
+        if self.automatic and self.save("download" if enabled else "notify", self.last_download):
             if enabled:
                 self._maybe_download()
             elif self.job and self.release and not self.pending_install and not self.installing:
@@ -134,8 +139,8 @@ class Updates(QObject):
             and not self.job
             and not self.closing
             and _packaged()
-            and not 0 <= time.time() - self.last_download < DAY
-            and self.save("daily", int(time.time()))
+            and time.time() - self.last_download >= DAY
+            and self.save("download", int(time.time()))
         ):
             self.download()
 
@@ -272,6 +277,11 @@ class Updates(QObject):
         if (
             self.window.busy
             or getattr(self.window, "background_sharing", None) is not None
+            or any(
+                getattr(panel, "mount", None) is not None
+                or getattr(panel, "bridge", None) is not None
+                for panel in self.window.findChildren(QDialog)
+            )
             or (
                 active is not None
                 and not (isinstance(active, UpdateDialog) and active.control is self)

@@ -5,6 +5,7 @@ import json
 import plistlib
 import sys
 import tarfile
+import time
 from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
@@ -216,12 +217,9 @@ def test_deferred_close_cannot_cancel_a_new_transfer(qtbot, tmp_path, monkeypatc
     w.busy, w.worker = False, None
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Windows uses the Setup program")
-def test_native_atomic_swap_preserves_original_and_fails_closed(tmp_path, monkeypatch, service):
+@pytest.fixture
+def app_builder():
     mac = sys.platform == "darwin"
-    name = APP_NAME + (".app" if mac else "")
-    current = tmp_path.resolve() / name
-    release = check.latest()
     exe = Path("Contents/MacOS" if mac else ".") / APP_NAME
 
     def build(root, version):
@@ -246,8 +244,20 @@ def test_native_atomic_swap_preserves_original_and_fails_closed(tmp_path, monkey
             icon = root / "_internal/borrowspace/assets/icon.png"
             icon.parent.mkdir(parents=True)
             icon.touch()
+        return exe
 
-    build(current, __version__)
+    return build
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows uses the Setup program")
+def test_native_atomic_swap_preserves_original_and_fails_closed(
+    tmp_path, monkeypatch, service, app_builder
+):
+    name = APP_NAME + (".app" if sys.platform == "darwin" else "")
+    current = tmp_path.resolve() / name
+    release = check.latest()
+
+    exe = app_builder(current, __version__)
     (current / "my notes").write_text("keep")
     monkeypatch.setattr(sys, "executable", str(current / exe))
     monkeypatch.setattr(sys, "frozen", True, raising=False)
@@ -258,7 +268,9 @@ def test_native_atomic_swap_preserves_original_and_fails_closed(tmp_path, monkey
         assert isinstance(failure.value, (tarfile.ReadError, update_install.zipfile.BadZipFile))
         assert (current / exe).read_text() == __version__
         monkeypatch.setattr(
-            update_install, "_unpack", lambda path, work, name: build(work / name, release.version)
+            update_install,
+            "_unpack",
+            lambda path, work, name: app_builder(work / name, release.version),
         )
         old = update_install.install(release, path)
         assert (old / exe).read_text() == __version__
@@ -302,7 +314,7 @@ def test_daily_opt_in_still_checks_each_launch_without_repeated_downloads(
 ):
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     path = tmp_path / "update-check"
-    path.write_text("daily 0")
+    path.write_text(f"daily {int(time.time())}")
     for first in (True, False):
         w = Window(Journal(tmp_path / "journal.sqlite"), animate=False)
         qtbot.addWidget(w)
@@ -317,6 +329,29 @@ def test_daily_opt_in_still_checks_each_launch_without_repeated_downloads(
         if first:
             work = Path(controller.work.name)
         assert controller.request_close() and not work.exists()
+
+
+def test_clock_rollback_does_not_repeat_a_download(qtbot, monkeypatch, tmp_path, service):
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    (tmp_path / "update-check").write_text(f"download {int(time.time()) + 3600}")
+    w = Window(Journal(tmp_path / "journal.sqlite"), animate=False)
+    qtbot.addWidget(w)
+    w.updates.start()
+    qtbot.waitUntil(lambda: w.updates.job is None)
+    assert w.updates.auto_download and w.updates.release and not w.updates.work
+
+
+def test_busy_check_retries_when_idle(qtbot, tmp_path, service):
+    w = Window(Journal(tmp_path / "journal.sqlite"), animate=False)
+    qtbot.addWidget(w)
+    state = w.updates
+    w.busy = True
+    state.start()
+    assert not state.job and state.daily.interval() == 60_000
+    w.busy = False
+    state.daily.timeout.emit()
+    qtbot.waitUntil(lambda: state.job is None)
+    assert state.release and state.daily.interval() == 86_400_000
 
 
 def test_update_preference_changes_are_persistent_and_independent(
@@ -340,7 +375,9 @@ def test_update_preference_changes_are_persistent_and_independent(
     assert w.updates.request_close()
 
 
-def test_one_click_updates_only_after_verification(qtbot, tmp_path, service, monkeypatch):
+def test_one_click_updates_only_after_verification(
+    qtbot, tmp_path, service, monkeypatch, app_builder
+):
     from borrowspace import windows_update
 
     monkeypatch.setattr(sys, "frozen", True, raising=False)
@@ -349,14 +386,23 @@ def test_one_click_updates_only_after_verification(qtbot, tmp_path, service, mon
     qtbot.addWidget(w)
     w.show()
     state = w.updates
-    installed = []
+    verified = []
+    verify = update_install.verify_file
 
-    def apply(release, package):
-        check.verify_file(release, package)
-        installed.append(package)
-        return tmp_path / "setup.exe"
+    def record(release, package):
+        verify(release, package)
+        verified.append(package)
 
-    monkeypatch.setattr(update_install, "install", apply)
+    monkeypatch.setattr(update_install, "verify_file", record)
+    if sys.platform == "win32":
+        monkeypatch.setattr(QStandardPaths, "writableLocation", lambda *_: str(tmp_path))
+    else:
+        current = tmp_path.resolve() / (APP_NAME + (".app" if sys.platform == "darwin" else ""))
+        exe = current / app_builder(current, __version__)
+        monkeypatch.setattr(sys, "executable", str(exe))
+        monkeypatch.setattr(
+            update_install, "_unpack", lambda path, work, name: app_builder(work / name, "11.10.9")
+        )
     finished = []
     monkeypatch.setattr(windows_update, "launch", lambda path: finished.append(path) or True)
     from PySide6.QtWidgets import QMessageBox
@@ -364,15 +410,23 @@ def test_one_click_updates_only_after_verification(qtbot, tmp_path, service, mon
     monkeypatch.setattr(QMessageBox, "information", lambda *args: finished.append(args[1]))
     state.start()
     qtbot.waitUntil(lambda: state.job is None)
-    assert not installed and state.work is None
+    assert not verified and state.work is None
+    release = state.release
     assert w.update_banner.isVisible() and w.update_banner.go.text() == "Update now"
     w.update_banner.go.click()
     qtbot.waitUntil(lambda: not w.isVisible())
-    assert len(installed) == len(finished) == 1
-    assert not installed[0].exists() and not state.work and not state.job
+    assert len(finished) == 1 and verified and not verified[0].exists()
+    assert not state.work and not state.job
+    if sys.platform == "win32":
+        assert len(verified) == 2 and finished[0] == verified[1]
+        assert finished[0].read_bytes() == service[0][release.url]
+    else:
+        assert exe.read_text() == release.version
 
 
-@pytest.mark.parametrize("interruption", ["busy", "sharing", "modal", "cancel", "close dialog"])
+@pytest.mark.parametrize(
+    "interruption", ["busy", "sharing", "modal", "mount", "bridge", "cancel", "close dialog"]
+)
 def test_change_during_one_click_never_forces_install(
     qtbot, tmp_path, service, monkeypatch, interruption
 ):
@@ -412,6 +466,10 @@ def test_change_during_one_click_never_forces_install(
             w.busy = True
         elif interruption == "sharing":
             w.background_sharing = object()
+        elif interruption in ("mount", "bridge"):
+            panel = QDialog(w)
+            qtbot.addWidget(panel)
+            setattr(panel, interruption, object())
         elif interruption == "modal":
             modal = QDialog(w)
             qtbot.addWidget(modal)
@@ -426,7 +484,7 @@ def test_change_during_one_click_never_forces_install(
     qtbot.waitUntil(lambda: state.job is None)
     assert not called and not state.installing and not state.pending_install
     assert w.isVisible()
-    assert bool(state.work) == (interruption in ("busy", "sharing", "modal"))
+    assert bool(state.work) == (interruption in ("busy", "sharing", "modal", "mount", "bridge"))
     w.busy = False
     w.background_sharing = None
     assert state.request_close()
