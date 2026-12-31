@@ -57,6 +57,11 @@ on available space and the size of each block.
    safely eject drives you will leave behind. Choose **Refresh** and open
    a file. For a video, jump near the end before you leave.
 
+If preparation stops, reconnect the original devices, select the same
+files and destinations and run **Review** again. The planner counts
+completed batches toward the next attempt. Wait for a successful test
+before relying on the offline copies.
+
 Carry the original laptop with its library and every device in the tested
 set. An encrypted storage folder on a USB drive needs the library keys.
 For an ordinary standalone file to open on a different computer, use

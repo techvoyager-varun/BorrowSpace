@@ -46,6 +46,7 @@ def _plan(db, drives, item, chosen, protect):
     deps = Counter()
     extra = Counter()
     steps = []
+    next_swap = 0
     missing = shortfall = copies = required = 0
     for primary, others in _groups(db, item):
         deps[primary.disk] += primary.length
@@ -58,6 +59,30 @@ def _plan(db, drives, item, chosen, protect):
         required += size
         options = [k for k in targets if k != primary.disk]
         disk = max(options, key=available.get, default=None)
+        if (
+            protect
+            and disk is not None
+            and available[disk] < size
+            and available.get(primary.disk, 0) >= size
+        ):
+            # Only the primary still has room. An earlier block from another
+            # origin can use that space, leaving its planned slot for this one.
+            # All earlier blocks are full-sized. Once only one disk has room
+            # it stays the only candidate, so scan earlier plans just once.
+            while next_swap < len(steps):
+                index = next_swap
+                next_swap += 1
+                previous, target = steps[index]
+                old_size = previous.length + OVERHEAD
+                if primary.disk in (previous.disk, target) or available[primary.disk] < old_size:
+                    continue
+                steps[index] = previous, primary.disk
+                available[primary.disk] -= old_size
+                extra[primary.disk] += old_size
+                available[target] += old_size
+                extra[target] -= old_size
+                disk = target
+                break
         if disk is None or available[disk] < size:
             shortfall += size if disk is None else size - max(available[disk], 0)
             if disk is not None:

@@ -70,6 +70,23 @@ def test_offline_seeks_reuse_coverage_until_layout_changes(library, monkeypatch)
         pool.read(item, 0, 20)
 
 
+def test_three_locations_can_protect_one_another_with_exact_space(library):
+    pool, local, remote, sample, pair = library
+    third = pool.add_wireless(pair("third"), 2 * UNIT)
+    chosen = {local.id, remote.id, third.id}
+    for ident in chosen:
+        pool.set_limit(ident, 2 * UNIT)
+    sample.write_bytes(b"abc" * BLOCK)
+    item = pool.store(sample)
+    assert item.drives == 3
+    plan = m.preview(pool, item, chosen, protect=True)
+    assert plan.shortfall == 0
+    assert dict(plan.allocations) == dict.fromkeys(chosen, UNIT)
+    m.prepare(pool, item, chosen, protect=True)
+    for ident in chosen:
+        m.verify_set(pool, item, chosen - {ident})
+
+
 def test_prefer_local_spare_and_spread(library):
     pool, local, remote, sample, _ = library
     pool.set_policy("local")
