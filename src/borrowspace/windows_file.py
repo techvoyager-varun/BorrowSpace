@@ -52,6 +52,8 @@ class _Registration(c.Structure):
 
 
 class _Policies(c.Structure):
+    # In cfapi.h both CF_HYDRATION_POLICY and CF_POPULATION_POLICY are
+    # pairs of USHORT fields. The final three policies use 32-bit enums.
     _fields_ = [
         ("size", _DWORD),
         ("hydration", _WORD),
@@ -265,7 +267,16 @@ class WindowsFile:
                 self._cloud, self._kernel = _libraries()
                 self._create()
             except Exception:
-                self._cleanup()
+                # Roll registration back even if a transient Windows error
+                # interrupts the first disconnect. Each step is idempotent.
+                for delay in (0, 0.05, 0.2):
+                    if delay:
+                        time.sleep(delay)
+                    try:
+                        self._cleanup()
+                        break
+                    except OSError:
+                        continue
                 raise OSError(errno.EIO, _UNAVAILABLE) from None
             return self
 

@@ -57,6 +57,8 @@ class WindowsView(_MountProcess):
         try:
             return super().start()
         except OSError:
+            if self.cleanup_warning:
+                raise OSError(self.cleanup_warning) from None
             raise OSError(
                 "Windows could not provide a temporary file. Check that the temporary "
                 "folder is local NTFS and has free space. Try Direct stream or choose "

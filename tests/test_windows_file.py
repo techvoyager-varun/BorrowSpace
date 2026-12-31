@@ -28,6 +28,39 @@ native = pytest.mark.skipif(
 )
 
 
+def test_sync_policy_layout_matches_cfapi_header():
+    assert c.sizeof(win._Policies) == 24
+    assert [getattr(win._Policies, key).offset for key, _ in win._Policies._fields_] == [
+        0,
+        4,
+        6,
+        8,
+        10,
+        12,
+        16,
+        20,
+    ]
+
+
+def test_temporary_file_preserves_disk_reserve_on_every_platform(tmp_path, monkeypatch):
+    monkeypatch.setattr(win.shutil, "disk_usage", lambda _: SimpleNamespace(free=win._RESERVE))
+    with pytest.raises(OSError) as exc:
+        win._space(tmp_path)
+    assert exc.value.errno == errno.ENOSPC
+
+
+def test_registration_failure_retries_interrupted_cleanup(monkeypatch):
+    monkeypatch.setattr(win, "available", lambda: True)
+    monkeypatch.setattr(win, "_libraries", lambda: (Mock(), Mock()))
+    view = WindowsFile(FileView("secret.txt", 8, Mock()))
+    monkeypatch.setattr(view, "_create", Mock(side_effect=OSError("secret")))
+    monkeypatch.setattr(view, "_cleanup", Mock(side_effect=[OSError("secret"), None]))
+    with pytest.raises(OSError) as exc:
+        view.start()
+    assert view._cleanup.call_count == 2 and exc.value.errno == errno.EIO
+    assert "secret" not in str(exc.value)
+
+
 def test_no_provider_off_windows_or_with_no_disk_space(monkeypatch):
     if sys.platform != "win32":
         assert not win.available()
