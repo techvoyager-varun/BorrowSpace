@@ -552,6 +552,8 @@ def test_read_only_folder_unmounts_before_closing_the_link(ui, monkeypatch):
     events = []
 
     class ReadOnly:
+        running = True
+
         def __init__(self, url):
             assert url.startswith("http://127.0.0.1:")
             self.path = ui.root / "folder"
@@ -574,6 +576,9 @@ def test_read_only_folder_unmounts_before_closing_the_link(ui, monkeypatch):
     d.folder.click()
     ui.finish()
     assert d.mount and d.bridge and not d.remove.isEnabled()
+    d.mount.running = False
+    d.poll()
+    assert "disconnected" in d.note.text() and "Unmount" in d.note.text()
     d.stop.click()
     ui.finish()
     assert not d.mount and not d.bridge

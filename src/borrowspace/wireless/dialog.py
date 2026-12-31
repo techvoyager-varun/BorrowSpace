@@ -749,7 +749,10 @@ class Wireless(QDialog):
         from .mount import Mount
 
         if self.mount:
-            self.folder_ready(self.mount)
+            if self.mount.running:
+                self.folder_ready(self.mount)
+            else:
+                self.note.setText("Folder disconnected. Choose Close file, then reopen the file.")
             return
         existing = self.bridge
         try:
@@ -775,18 +778,29 @@ class Wireless(QDialog):
 
     def end_read(self):
         if self.mount:
-            self.mount.close()
-            self.mount = None
+            try:
+                self.mount.close()
+            except OSError:
+                # Stop serving data immediately, even if an app still has
+                # the disconnected folder open. Keep the mount for retry.
+                self.pages.setEnabled(False)
+                self.stop.setText("Retry unmount")
+                self.note.setText("Close apps using the folder, then choose Retry unmount.")
+            else:
+                self.mount = None
+                self.pages.setEnabled(True)
+                self.stop.setText("Disconnect" if self.peer else "Close")
         self.stop_bridge()
         if self.reader:
             self.reader.close()
         self.reader = None
         self.data = b""
         self.body.clear()
+        return self.mount is None
 
     def close_file(self):
-        self.end_read()
-        self.refresh("File closed.")
+        if self.end_read():
+            self.refresh("File closed.")
 
     def work(self, title, fn, done, *, cleanup=None):
         if self.job:
@@ -870,11 +884,16 @@ class Wireless(QDialog):
                 self.note.setText(
                     f"{self.operation} · {index}/{count} · {amount(n)} of {amount(total)} · {speed}/s"
                 )
+        elif self.mount and not self.reader:
+            # Wait for explicit retry instead of retrying each timer tick.
+            return
         elif self.peer and self.peer.closed:
-            self.disconnect_peer()
-            self.note.setText(
-                "Connection ended. Reconnect with a new invitation from the same host folder."
-            )
+            if self.disconnect_peer():
+                self.note.setText(
+                    "Connection ended. Reconnect with a new invitation from the same host folder."
+                )
+        elif self.mount and not self.mount.running:
+            self.note.setText("Folder disconnected. Choose Close file, then reopen the file.")
         elif self.host:
             self.badge.setText(self.host.status)
             self.nearby.update()
@@ -950,7 +969,9 @@ class Wireless(QDialog):
             self.stop.setEnabled(False)
             self.note.setText("Stopping after the current step…")
             return
-        if self.host or self.peer:
+        if self.mount and not self.reader and self.peer and not self.peer.closed:
+            self.close_file()
+        elif self.host or self.peer or self.mount:
             self.disconnect_peer()
         else:
             self.reject()
@@ -972,13 +993,17 @@ class Wireless(QDialog):
         self.code.clear()
         self.pages.setCurrentIndex(0)
         self.badge.setText("Not connected")
+        if self.mount:
+            return False
         self.stop.setText("Close")
         self.note.setText("Disconnected. Use the original host folder when reconnecting.")
+        return True
 
     def done(self, result):
         if self.job:
             self.stop_or_close()
             return
+        if not self.disconnect_peer():
+            return
         self.clock.stop()
-        self.disconnect_peer()
         super().done(result)

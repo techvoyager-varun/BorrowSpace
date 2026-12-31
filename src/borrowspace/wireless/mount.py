@@ -10,6 +10,9 @@ from pathlib import Path
 from threading import Event, Lock
 from time import monotonic
 
+from .. import _mount_cleanup
+from . import access
+
 _START_TIMEOUT = 12
 _WINDOWS = sys.platform == "win32"
 _MAC = sys.platform == "darwin"
@@ -74,6 +77,11 @@ class Mount:
         self._closed = Event()
         self._process = None
         self._parent = None
+        self._mount_id = None
+
+    @property
+    def running(self) -> bool:
+        return self._process is not None and self._process.poll() is None
 
     def start(self) -> "Mount":
         with self._lock:
@@ -105,7 +113,9 @@ class Mount:
                     "--vfs-read-chunk-size=1M",
                     "--vfs-read-chunk-size-limit=1M",
                     "--contimeout=3s",
-                    "--timeout=15s",
+                    # Let the bridge finish a reconnect or time out first.
+                    # A shorter timeout reissues a still-active range request.
+                    f"--timeout={access._TIMEOUT + 5}s",
                     "--retries=1",
                     "--low-level-retries=1",
                     "--poll-interval=0",
@@ -131,6 +141,7 @@ class Mount:
             try:
                 files = list(self.path.iterdir())
                 if len(files) == 1 and files[0].is_file() and not self._closed.is_set():
+                    self._mount_id = _mount_cleanup.mount_id(self.path)
                     return self
             except OSError:
                 pass  # The mountpoint may not exist until the driver is ready.
@@ -141,6 +152,7 @@ class Mount:
         raise OSError(f"Could not open the read-only folder. {_HELP}")
 
     def _cleanup(self):
+        _mount_cleanup.detach_failed(self.path, self._mount_id)
         # Never traverse or recursively remove a mountpoint.
         for folder in (self.path, self._parent):
             with suppress(OSError):
@@ -152,7 +164,7 @@ class Mount:
             if self._parent is None:
                 return
             proc = self._process
-            if proc is not None and proc.poll() is None:
+            if self.running:
                 # Foreground rclone unmounts on SIGTERM. WinFsp detaches on process exit.
                 with suppress(ProcessLookupError):
                     proc.terminate()
@@ -160,6 +172,9 @@ class Mount:
                     proc.wait(timeout=3)
                 except subprocess.TimeoutExpired:
                     proc.kill()
-                    proc.wait(timeout=2)
+                    try:
+                        proc.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        raise OSError("Close open files, then retry unmounting.") from None
             self._cleanup()
             self._parent = None
