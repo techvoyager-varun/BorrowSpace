@@ -79,7 +79,21 @@ jobs:
             libegl1 libgl1 libxkbcommon0 libdbus-1-3 libx11-xcb1 libxcb-cursor0 \
             libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
             libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xkb1 \
-            libxkbcommon-x11-0 libxrender1 libfontconfig1 libsm6 libice6 xvfb xauth
+            libxkbcommon-x11-0 libxrender1 libfontconfig1 libsm6 libice6 xvfb xauth fuse3
+          test -c /dev/fuse
+          echo 'BORROWSPACE_TEST_POOL_MOUNT=1' >> "$GITHUB_ENV"
+      - name: Prepare WinFsp for native virtual drive tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'winfsp.msi'
+          Invoke-WebRequest -Uri 'https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi' -OutFile $installer
+          if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne '36ce01f9eedbbe6842b7fb4bedc79d7d4f71983e8aceb6877b46a07b331c7e19') {
+            throw 'Unexpected WinFsp installer checksum.'
+          }
+          $setup = Start-Process msiexec.exe -ArgumentList "/i `"$installer`" /qn /norestart" -WindowStyle Hidden -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "WinFsp installation failed with exit code $($setup.ExitCode)." }
+          'BORROWSPACE_TEST_POOL_MOUNT=1' >> $env:GITHUB_ENV
       - run: uv sync --frozen
       - name: Check native Apple silicon Python
         if: matrix.os == 'macos-26'
@@ -128,6 +142,7 @@ jobs:
           sudo chown "$(id -u):$(id -g)" "$disk"
           sudo udevadm settle
           uv run --frozen python tools/benchmark.py --spare "$disk" --files 1024
+          uv run --frozen python tools/benchmark_pool.py "$RUNNER_TEMP" "$disk"
       - name: Verify 1,024 files across a temporary APFS volume
         if: runner.os == 'macOS'
         timeout-minutes: 9
@@ -145,6 +160,7 @@ jobs:
           disk="/Volumes/$label"
           trap 'hdiutil detach "$disk"' EXIT
           uv run --frozen python -u tools/benchmark.py --spare "$disk" --files 1024
+          uv run --frozen python tools/benchmark_pool.py "$RUNNER_TEMP" "$disk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.package != ''
         with:
