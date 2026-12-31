@@ -87,6 +87,50 @@ def test_verified_revision_survives_restart_and_failed_retest_invalidates(tmp_pa
     pool.close()
 
 
+@pytest.mark.parametrize("failed_protection", [True, False])
+def test_failed_access_check_overrides_prior_badges(tmp_path, failed_protection):
+    pool = Pool(tmp_path / "catalog.sqlite")
+    local = pool.add_drive(tmp_path, 5 * BLOCK)
+    shared = tmp_path / "second"
+    shared.mkdir()
+    host = Host(shared, "127.0.0.1", loopback=True, limit=5 * BLOCK).start()
+    try:
+        remote = pool.add_wireless(PoolPeer.connect(host.invite, loopback=True))
+        source = tmp_path / "keep.txt"
+        source.write_bytes(b"important")
+        pool.set_policy("local")
+        item = pool.store(source)
+        connected = {local.id, remote.id}
+
+        def badge():
+            return access.status(item, access.history(pool)[item.id], connected)
+
+        mobility.prepare(pool, item, {remote.id}, protect=True)
+        mobility.verify_set(pool, item, {local.id})
+        assert badge() == "Both tested"
+        with pool._db() as db:
+            blob = db.execute("SELECT blob FROM parts WHERE file_id=?", (item.id,)).fetchone()[0]
+        path = local.block_path(blob)
+        saved = path.read_bytes()
+        path.write_bytes(b"unreadable")
+        with pytest.raises(OSError):
+            mobility.verify_set(
+                pool,
+                item,
+                {remote.id if failed_protection else local.id},
+                protect=failed_protection,
+            )
+        assert badge() == "Test again"
+        path.write_bytes(saved)
+        mobility.verify_set(pool, item, {local.id})
+        assert badge() == "Offline tested"
+        mobility.verify_set(pool, item, {remote.id}, protect=True)
+        assert badge() == "Both tested"
+    finally:
+        pool.close()
+        host.close()
+
+
 def test_empty_file_does_not_need_storage_to_read(tmp_path):
     pool = Pool(tmp_path / "pool.sqlite")
     pool.add_drive(tmp_path)
