@@ -1,7 +1,7 @@
 [project]
 name = "borrowspace"
-version = "0.2.0"
-description = "Temporarily move selected files across spare drives, verify each transfer and restore them later."
+version = "0.3.0"
+description = "Store a file across local drives, move and restore files, or borrow space from another computer on a private network."
 authors = [{ name = "Varun Rawat" }]
 requires-python = ">=3.12,<3.15"
 license = "MIT"

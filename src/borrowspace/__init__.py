@@ -1,6 +1,6 @@
 """Borrow Space desktop application."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 APP_NAME = "Borrow Space"
 # Keep desktop integration and existing per-user data independent of the display name.
