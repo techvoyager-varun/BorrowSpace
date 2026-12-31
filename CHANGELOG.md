@@ -7,7 +7,7 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
-## 0.6.1 · Unreleased
+## Unreleased
 
 **Stability fixes for the 0.6 series.** The changes below are in the
 [source build](docs/BUILD.md). The [published downloads](README.md#downloads)
@@ -17,7 +17,7 @@ remain at 0.6.0. The library and recovery kit formats are unchanged.
 | --- | --- |
 | [Make space and Restore](docs/RECOVERY.md) | Retry incomplete writes and directory flushes before removing a source. Recheck the remaining drive after an interruption. History excludes files that never moved. |
 | [Paused transfers](docs/TRANSFERS.md) | After a disk-full error, the writer can remove its own verified partial block so it no longer prevents drive removal. Unrecognized data stays in place. |
-| [Wireless storage](docs/WIRELESS-DRIVE.md) | Check each computer used by the file before clearing a transfer checkpoint or replacing a revision. A failed check preserves the paused transfer or the previous file. |
+| [Wireless storage](docs/WIRELESS-DRIVE.md) | Check every staged remote block for missing or short data before publication. A failed check preserves the paused transfer or the previous revision. Pause remains available during this step. |
 | [Writable mount](docs/FOLDERS.md#limits) | Prevent direct writes that could leave a truncated folder snapshot. Windows checks for new writes after a flush before allowing deletion. |
 | [Device replacement](docs/BALANCE.md) | A failed final kit save keeps the previous recovery path available. The last location cannot be removed while the library still contains empty files or folders. |
 | [Moving parts](docs/STORAGE-TOOLS.md) | Storage returns detect edits made after review. Returns and swaps recheck staged data before retiring the previous parts. |

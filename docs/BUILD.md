@@ -11,15 +11,18 @@ and [uv](https://docs.astral.sh/uv/getting-started/installation/) on the
 target operating system. Windows can produce both an installer and a portable ZIP.
 
 **[Download 0.6.0](../README.md#downloads)** for the published app.
-Building from the current branch produces **0.6.1**, an unreleased
-[maintenance build](../CHANGELOG.md). Use disposable data when testing.
+Development builds keep the last published version number until release
+so the updater can offer the next stable package. They can include
+[unreleased fixes](../CHANGELOG.md#unreleased). Record the commit with
+`git rev-parse HEAD` when sharing test results and keep test builds in a
+separate folder.
 
 | Build target | CI runner | Files written to `dist/` |
 | --- | --- | --- |
-| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.6.1-windows-x64-setup.exe` |
-| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.6.1-windows-x64.zip` |
-| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.6.1-linux-x64.tar.gz` |
-| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.6.1-macos-universal2.zip` |
+| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.6.0-windows-x64-setup.exe` |
+| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.6.0-windows-x64.zip` |
+| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.6.0-linux-x64.tar.gz` |
+| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.6.0-macos-universal2.zip` |
 
 Use the [0.6.0 tag](https://github.com/techvoyager-varun/BorrowSpace/tree/v0.6.0)
 for the matching source. Independently built binaries may differ from the
