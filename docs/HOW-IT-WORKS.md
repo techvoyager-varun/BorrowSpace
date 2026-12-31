@@ -107,13 +107,21 @@ the source of an import. It can store one logical file in multiple locations.
 
 | Operation | How Virtual drive handles it |
 | --- | --- |
-| Place | Alternate 1 MiB blocks across available local volumes. Skip a volume when the next block exceeds its limit or free space after the reserve. |
+| Place | Alternate 1 MiB blocks across available locations. Skip a location when the next block exceeds its limit or free space after the reserve. |
 | Protect | Encrypt with a per-file AES-256-GCM key and a fresh nonce per block. Authenticate the file ID, position, storage ID, block ID and length. Each block adds 28 bytes before filesystem overhead. |
 | Stage | Record cleanup entries before writing. Flush each new block and read it back to check its SHA-256 digest. At most four block writes run together. |
 | Publish | Commit the new block map and revision together in SQLite. Until then the old revision remains readable. Clean up previous blocks only after commit. |
 | Read | Locate the blocks covering the requested byte range. Check their identity, length, digest and authentication tags before returning plaintext. |
 | Edit | Write replacement blocks for the affected range. One write commits at a time. An application saving in multiple calls can still leave a partially edited file if it stops. |
 | Recover | An interrupted operation can leave unreferenced blocks. Cleanup requires the original volume, marker and known digest. Altered files remain untouched. |
+
+The [0.4.0 preview](WIRELESS-DRIVE.md) supports a mix of local and
+wireless locations. The planner counts complete encrypted blocks and the
+largest usable remainder. Two half-block gaps cannot hold one full block.
+The host verifies uploaded ciphertext before confirming a write.
+An interrupted read can retry once. If an upload loses its confirmation,
+the previous file map stays in place and cleanup checks the staged object
+against its recorded digest after reconnection.
 
 This is capacity pooling without redundancy. The catalog and every drive
 holding a part of the file must survive. A library backup is a snapshot.

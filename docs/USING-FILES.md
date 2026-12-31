@@ -8,6 +8,7 @@
 | Where is your file? | Quickest route |
 | --- | --- |
 | Virtual drive | [Virtual drive → Files](VIRTUAL-DRIVE.md#open-a-file) opens one file, even when several drives hold its parts. |
+| Virtual drive with a computer (0.4.0 preview) | [Reconnect the computer](WIRELESS-DRIVE.md#reconnect-a-computer), then [open or export the file](WIRELESS-DRIVE.md#open-a-file). |
 | A local spare drive | [Restore → Save a copy](#find-the-file-in-restore) makes one verified working copy. |
 | Another computer paired through Wireless | [Wireless → Read](#read-a-wireless-file) opens one file on demand while connected. |
 | A drive used with Make space, without the app | [Read the map](#read-the-map-on-each-drive) to find and copy the file manually. |

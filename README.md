@@ -79,6 +79,21 @@ library** file. Losing one drive can make an entire virtual file unreadable.
 Wireless uses a separate library in 0.3.0. A second computer cannot
 hold part of a virtual file in this release.
 
+## One file across computers
+
+**0.4.0 preview** · [Set up both computers](docs/WIRELESS-DRIVE.md) · [Build from source](docs/BUILD.md#run-from-source)
+
+In this preview, choose **Virtual drive → Storage → Add computer** to
+combine laptop space, USB drives and trusted computers on your private
+network. A 20 GB download can use about 5 GB locally and 15 GB remotely.
+Allow extra space for encryption and keep both computers awake.
+
+![Storage showing separate limits for a laptop and a wireless computer](docs/images/wireless-drive.png)
+
+Use the same preview on both computers. The downloads above are the
+stable 0.3.0 release. Back up the original files before testing. A library
+with wireless locations needs the newer app to open it.
+
 ## Watch Borrow Space in action
 
 <p align="center">

@@ -14,6 +14,8 @@ computers and use the same trusted private network. Ethernet works too.
 can read only the sections it needs. To split a file across your laptop and
 an attached external drive, use [Virtual drive](VIRTUAL-DRIVE.md) instead.
 In 0.3.0, a wireless host cannot be part of a virtual drive.
+To split a file between computers in the 0.4.0 preview, follow the
+[wireless virtual drive guide](WIRELESS-DRIVE.md) instead.
 
 [Connect](#connect-the-computers) · [Store files](#store-files-and-free-space) · [Read directly](#read-without-restoring) · [Open as folder](#open-as-folder) · [Reconnect](#reconnect-or-change-computers) · [Recover](#when-something-goes-wrong)
 

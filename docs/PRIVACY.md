@@ -27,6 +27,24 @@ your private network.
 | `.bspool` library backup | A password-encrypted snapshot of the catalog and keys. Keep the password and independent file backups separately. |
 | **Save a copy** and **Add files** | Exports and original files remain ordinary files outside the encrypted library. A temporary export can survive a crash. |
 
+### Wireless locations in the 0.4.0 preview
+
+The [wireless virtual drive](WIRELESS-DRIVE.md) stores a folder identifier
+in the local catalog. Invitations, network addresses and session credentials
+are excluded from that catalog and its backup. Keep invitations private.
+Someone with access to a clipboard manager may still see copied text.
+
+The other computer can see the connecting address, encrypted block sizes,
+counts and timing. It can stop sharing, delete blocks or refuse access.
+It does not receive your catalog, filenames or file keys through this
+protocol. Keep independent copies of important data.
+
+Read-only access can keep eight verified blocks in memory and request
+the next block while you read. Closing the reader releases its cache.
+The optional mount uses private process pipes to exchange encrypted
+blocks with the desktop app. Your operating system or player can still
+cache the readable contents.
+
 **Download** makes an HTTPS request only after you start it. DNS providers
 can see the requested domain. The site and any redirect destinations can
 see your IP address and requests to them. Borrow Space does not keep a
