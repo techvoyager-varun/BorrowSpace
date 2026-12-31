@@ -2,7 +2,7 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: ["site/**"]
+    paths: ["site/**", ".github/workflows/pages.yml"]
   pull_request:
     paths: ["site/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
@@ -39,8 +39,10 @@ jobs:
           version=$(node -p "require('./package.json').version")
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version"
           verified="$(mktemp -d)"
-          for name in SHA256SUMS.txt "BorrowSpace-$version-"{windows-x64-setup.exe,windows-x64.zip,macos-universal2.zip,linux-x64.tar.gz}; do
-            if ! curl --proto '=https' --silent --show-error --fail --location --retry 2 --output "$verified/$name" "$base/$name"; then
+          for name in SHA256SUMS.txt{,.sig} "BorrowSpace-$version-"{windows-x64-setup.exe,windows-x64.zip,macos-universal2.zip,linux-x64.tar.gz}; do
+            limit=268435456
+            if [[ "$name" == SHA256SUMS.txt* ]]; then limit=1024; fi
+            if ! curl --proto '=https' --proto-redir '=https' --max-filesize "$limit" --silent --show-error --fail --location --retry 2 --output "$verified/$name" "$base/$name"; then
               if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then exit 1; fi
               echo "::notice::Waiting for $name before publishing the download page."
               exit 0

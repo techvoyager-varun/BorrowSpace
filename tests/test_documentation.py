@@ -76,7 +76,7 @@ def test_guides_refer_to_existing_site_sections_and_downloadable_videos():
                 assert link.fragment in ids, (page.name, href)
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    for name in ("demo", "virtual-drive", "wireless-drive", "offline"):
+    for name in ("demo", "virtual-drive", "wireless-drive", "offline", "overview"):
         video = f"{name}.mp4"
         section = "demo" if name == "demo" else f"{name}-demo"
         assert f"/BorrowSpace/#{section}" in readme
@@ -84,6 +84,9 @@ def test_guides_refer_to_existing_site_sections_and_downloadable_videos():
         assert f'href="./{video}"' in html
         with (site / "public" / video).open("rb") as stream:
             assert stream.read(8)[4:] == b"ftyp"
+
+    with (site / "public/overview.webp").open("rb") as stream:
+        assert stream.read(12)[8:] == b"WEBP"
 
 
 def test_current_downloads_stay_on_the_same_release():
@@ -101,4 +104,33 @@ def test_current_downloads_stay_on_the_same_release():
     for file in ("README.md", "docs/INSTALL.md", "site/index.html"):
         links = LINK.findall((ROOT / file).read_text(encoding="utf-8"))
         downloads = {href for href in links if "/releases/download/" in href}
-        assert downloads == {prefix + name for name in expected}, file
+        signature = prefix + "SHA256SUMS.txt.sig"
+        required = {prefix + name for name in expected}
+        if file != "README.md" or signature in downloads:
+            required.add(signature)
+        assert downloads == required, file
+
+
+def test_website_checks_the_same_release_key_as_the_app():
+    from borrowspace.release_check import PUBLIC_KEY
+
+    script = (ROOT / "site/scripts/verify-release.mjs").read_text(encoding="utf-8")
+    assert f"Buffer.from('{PUBLIC_KEY.hex()}', 'hex')" in script
+    workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+    assert "SHA256SUMS.txt{,.sig}" in workflow
+    assert "node scripts/verify-release.mjs" in workflow
+
+
+def test_site_guide_links_have_real_documents_and_section_titles():
+    html = (ROOT / "site/index.html").read_text(encoding="utf-8")
+    prefix = "https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/"
+    for link in LINK.findall(html):
+        if not link.startswith(prefix):
+            continue
+        parsed = urlsplit(link.removeprefix(prefix))
+        page = ROOT / "docs" / parsed.path
+        assert page.is_file(), link
+        if parsed.fragment:
+            headings = re.findall(r"^#+ (.*)$", page.read_text(encoding="utf-8"), re.MULTILINE)
+            anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+            assert parsed.fragment in anchors, link
