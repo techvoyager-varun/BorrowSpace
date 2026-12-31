@@ -47,6 +47,11 @@ def test_no_network_libraries_in_offline_core():
         for node in ast.walk(ast.parse(file.read_text(encoding="utf8"))):
             if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("wireless"):
                 if file.parent == source / "pool":
+                    if node.module == "wireless.peer":
+                        assert file.name == "dialog.py" and [n.name for n in node.names] == [
+                            "PoolPeer"
+                        ]
+                        continue
                     assert node.module in {
                         "wireless.access",
                         "wireless.library",

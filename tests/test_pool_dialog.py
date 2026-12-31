@@ -1,9 +1,10 @@
 """Virtual drive desktop workflow with real encrypted files and synthetic volumes."""
 
-from contextlib import closing, contextmanager
+import errno
+from contextlib import ExitStack, closing, contextmanager
 from http.client import HTTPConnection
 from io import BytesIO
-from threading import Event
+from threading import Event, current_thread, main_thread
 from types import SimpleNamespace
 
 import pytest
@@ -15,6 +16,7 @@ from borrowspace.journal import Journal, Move, Session
 from borrowspace.pool import dialog, download, mount
 from borrowspace.pool.blocks import BLOCK
 from borrowspace.window import Window
+from borrowspace.wireless.peer import Host, PoolPeer
 
 
 @pytest.fixture
@@ -139,7 +141,8 @@ def test_split_file_browser_seek_offline_verify_save_delete(ui, monkeypatch):
         d.refresh()
         ui.finish()
         assert "1 offline" in d.capacity.text()
-        for action in (d.mount_button, d.browser, d.folder, d.check, d.remove, d.save):
+        assert d.mount_button.isEnabled()
+        for action in (d.browser, d.folder, d.check, d.remove, d.save):
             assert not action.isEnabled()
 
     d.refresh()
@@ -259,6 +262,8 @@ def test_download_uses_typed_name_and_redacts_private_links(ui, qtbot, monkeypat
         seen.append(url)
         if len(seen) == 1:
             raise OSError(url)
+        if len(seen) == 2:
+            raise OSError(errno.ENOSPC, url)
         yield SimpleNamespace(read=BytesIO(data).read, size=len(data))
 
     monkeypatch.setattr(dialog.Download, "exec", fill)
@@ -268,8 +273,12 @@ def test_download_uses_typed_name_and_redacts_private_links(ui, qtbot, monkeypat
     assert not d.items and len(ui.errors) == 1
     assert "private-parameter" not in ui.errors.pop() + d.note.text()
     d.download_button.click()
+    qtbot.waitUntil(lambda: d.job is None)
+    warning = ui.errors.pop()
+    assert "Not enough room" in warning and "private-parameter" not in warning + d.note.text()
+    d.download_button.click()
     ui.finish()
-    assert seen == [private, private]
+    assert seen == [private] * 3
     item = d.files.selected()
     assert item.name == "meeting.txt"
     assert d.pool.read(item, 0, len(data)) == data
@@ -439,3 +448,243 @@ def test_failed_browser_start_revokes_link_and_unlocks_controls(ui, monkeypatch,
     assert "browser" in ui.errors.pop()
     assert not d.bridge and not d.mount
     assert d.remove.isEnabled()
+
+
+@pytest.fixture
+def wifi(ui, qtbot, monkeypatch):
+    """Only the address policy is patched. Use a real host, transport and encrypted pool."""
+    connect = PoolPeer.connect
+    codes, peers, prompts = [], [], []
+
+    def pair(code):
+        assert current_thread() is not main_thread()
+        peer = connect(code, loopback=True)
+        peers.append(peer)
+        return peer
+
+    def fill(form):
+        assert form.code.echoMode() == QLineEdit.Password and not form.submit.isEnabled()
+        prompts.append(" ".join(label.text() for label in form.findChildren(QLabel)))
+        code = codes.pop(0)
+        if code is None:
+            return dialog.QDialog.Rejected
+        form.code.setText(code)
+        assert form.submit.isEnabled() and code not in form.code.displayText()
+        return dialog.QDialog.Accepted
+
+    def host(name):
+        folder = ui.root / name
+        folder.mkdir(exist_ok=True)
+        return hosts.enter_context(closing(Host(folder, "127.0.0.1", loopback=True).start()))
+
+    monkeypatch.setattr(PoolPeer, "connect", pair)
+    monkeypatch.setattr(dialog.Invitation, "exec", fill)
+    with ExitStack() as hosts:
+        try:
+            yield SimpleNamespace(
+                host=host, connect=connect, codes=codes, peers=peers, prompts=prompts
+            )
+        finally:
+            qtbot.waitUntil(lambda: ui.panel.job is None, timeout=20000)
+            ui.panel.pool.close()
+
+
+def test_wifi_split_seek_disconnect_and_reconnect_only_original_host(ui, wifi, qtbot, monkeypatch):
+    d = ui.panel
+    ui.add()
+    local = ui.root / "local.txt"
+    local.write_bytes(b"local copy")
+    ui.store(local)
+    d.tabs.button(1).click()
+    original = wifi.host("original")
+    invite = original.invite
+    wifi.codes.append(invite)
+    d.limit.setValue(0.015)
+    d.computer.click()
+    ui.finish()
+    drive = d.locations.selected()
+    assert drive.wireless and drive.online and drive.limit == 15_000_000
+    capacity = dialog.file_capacity([10_000_000 - d.drives[0].used, 15_000_000])
+    assert f"{capacity:,} bytes" in d.capacity.toolTip()
+    assert drive.vault_id == original.vault_id and drive.vault_id[:8] in d.drive_hint.text()
+    assert d.connection.isVisible() and d.connection.text() == "Disconnect"
+    assert invite.encode() not in d.pool.path.read_bytes()
+    assert all(
+        not field.text()
+        for field in d.findChildren(QLineEdit)
+        if field.echoMode() == QLineEdit.Password
+    )
+
+    source = ui.root / "split.mp4"
+    data = b"x" * BLOCK + b"remote data"
+    source.write_bytes(data)
+    ui.store(source)
+    d.query.setText("split")
+    assert d.files.selected().drives == 2 and d.mount_button.isEnabled()
+    monkeypatch.setattr(dialog, "confirm", lambda *args: True)
+    d.browser.click()
+    ui.finish()
+    try:
+        reader = d.reader
+        link = ui.opened[-1]
+        assert reader and link.host() == "127.0.0.1"
+        with closing(HTTPConnection(link.host(), link.port(), timeout=5)) as connection:
+            connection.request(
+                "GET",
+                link.path(QUrl.FullyEncoded),
+                headers={"Range": f"bytes={BLOCK - 3}-{BLOCK + 4}"},
+            )
+            response = connection.getresponse()
+            assert response.status == 206 and response.read() == data[BLOCK - 3 : BLOCK + 5]
+    finally:
+        d.stop.click()
+        ui.finish()
+    assert d.reader is None and reader._closed and not reader.cache
+
+    d.tabs.button(1).click()
+    prompts = []
+    monkeypatch.setattr(dialog, "confirm", lambda parent, title, body: prompts.append(body))
+    d.connection.click()
+    ui.finish()
+    assert "1 file will need" in prompts[-1] and d.locations.selected().online
+    monkeypatch.setattr(dialog, "confirm", lambda *args: True)
+    d.connection.click()
+    ui.finish()
+    assert wifi.peers[0].closed and d.connection.text() == "Reconnect"
+    d.refresh()
+    ui.finish()
+    assert "1 file offline" in d.note.text() and len(wifi.peers) == 1
+    assert not d.browser.isEnabled() and not d.remove.isEnabled()
+    d.query.setText("local")
+    assert d.browser.isEnabled() and d.pool.read(d.files.selected(), 0, 10) == b"local copy"
+    monkeypatch.setattr(dialog, "confirm", lambda parent, title, body: prompts.append(body))
+    d.mount_button.click()
+    assert "Only online storage" in prompts[-1]
+
+    wifi.codes.append(wifi.host("different").invite)
+    d.connection.click()
+    qtbot.waitUntil(lambda: d.job is None, timeout=20000)
+    assert "Wrong shared folder" in ui.errors.pop() and wifi.peers[-1].closed
+    assert not d.locations.selected().online and not d.pool.peers
+    wifi.codes.append(wifi.host("original").invite)
+    d.connection.click()
+    ui.finish()
+    assert f"Storage ID {drive.vault_id[:8]}" in wifi.prompts[-1]
+    assert d.locations.selected().online and d.locations.selected().limit == drive.limit
+    d.query.setText("split")
+    assert d.pool.read(d.files.selected(), 0, len(data)) == data
+    d.close()
+    ui.finish()
+    assert not d.isVisible() and not d.pool.peers and wifi.peers[-1].closed
+
+
+def test_recover_requires_every_original_wireless_folder_and_closes_failed_peers(
+    ui, wifi, qtbot, monkeypatch
+):
+    d = ui.panel
+    password = "sample backup password"
+    backup = ui.root / "library.bspool"
+    source = ui.root / "multi.txt"
+    source.write_bytes(b"a" * BLOCK + b"b")
+    names = {}
+    with closing(dialog.Pool(ui.root / "previous" / "pool.sqlite")) as pool:
+        for name in ("first", "second"):
+            host = wifi.host(name)
+            names[host.vault_id] = name
+            pool.add_wireless(wifi.connect(host.invite, loopback=True))
+        pool.store(source)
+        pool.backup(backup, password)
+    vaults = d.pool.recovery_vaults(backup, password)
+    assert set(vaults) == set(names)
+    first = wifi.host(names[vaults[0]])
+    second = wifi.host(names[vaults[1]])
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **kw: (str(backup), ""))
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a: (password, True))
+    d.tabs.button(2).click()
+    wifi.codes.extend([first.invite, None])
+    d.restore.click()
+    ui.finish()
+    assert "cancelled" in d.note.text() and not wifi.peers and d.restore.isEnabled()
+    assert all(
+        f"Storage ID {v[:8]}" in prompt for v, prompt in zip(vaults, wifi.prompts, strict=True)
+    )
+
+    private = "BS1.invalid-private-code"
+    wifi.codes.extend([first.invite, private])
+    d.restore.click()
+    qtbot.waitUntil(lambda: d.job is None, timeout=20000)
+    assert private not in ui.errors.pop() + d.note.text()
+    assert not d.pool.peers and not d.items and d.restore.isEnabled()
+    assert len(wifi.peers) == 1 and wifi.peers[0].closed
+
+    wifi.codes.extend([wifi.host(names[vaults[0]]).invite, second.invite])
+    d.restore.click()
+    ui.finish()
+    assert set(d.pool.peers) == set(names) and all(drive.online for drive in d.drives)
+    assert d.files.selected().drives == 2
+    assert d.pool.read(d.files.selected(), 0, source.stat().st_size) == source.read_bytes()
+    d.close()
+    ui.finish()
+    assert all(peer.closed for peer in wifi.peers)
+
+
+def test_folder_start_failure_releases_reader_and_link(ui, qtbot, monkeypatch):
+    d = ui.panel
+    ui.add()
+    source = ui.root / "report.csv"
+    source.write_bytes(b"example")
+    ui.store(source)
+    reader = d.pool.reader(d.files.selected())
+    monkeypatch.setattr(d.pool, "reader", lambda item: reader)
+
+    def fail(mount):
+        raise OSError("missing mount driver")
+
+    monkeypatch.setattr(dialog.Mount, "start", fail)
+    d.folder.click()
+    qtbot.waitUntil(lambda: d.job is None)
+    assert "missing mount driver" in ui.errors.pop()
+    assert reader._closed and d.reader is d.mount is d.bridge is None
+    assert d.folder.isEnabled()
+
+
+def test_manual_refresh_detects_idle_host_loss_without_blocking_local_access(ui, wifi, monkeypatch):
+    d = ui.panel
+    ui.add()
+    host = wifi.host("idle")
+    wifi.codes.append(host.invite)
+    checked = []
+    refresh = PoolPeer.refresh
+
+    def check(peer):
+        assert current_thread() is not main_thread()
+        checked.append(peer.vault_id)
+        return refresh(peer)
+
+    monkeypatch.setattr(PoolPeer, "refresh", check)
+    d.computer.click()
+    ui.finish()
+    d.refresh()
+    ui.finish()
+    assert not checked
+    d.refresh_button.click()
+    ui.finish()
+    assert checked == [host.vault_id] and d.locations.selected().online
+
+    def busy(peer):
+        raise TimeoutError("transfer in progress")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(PoolPeer, "refresh", busy)
+        d.refresh_button.click()
+        ui.finish()
+        assert "busy" in d.note.text() and d.locations.selected().online
+    host.close()
+    d.refresh_button.click()
+    ui.finish()
+    assert checked == [host.vault_id] * 2 and not d.locations.selected().online
+    assert d.connection.text() == "Reconnect" and d.mount_button.isEnabled()
+    assert "1 offline" in d.capacity.text()
+    assert f"{dialog.file_capacity([10_000_000]):,} bytes" in d.capacity.toolTip()
+    d.close()
+    ui.finish()
