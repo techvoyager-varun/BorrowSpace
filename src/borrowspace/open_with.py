@@ -102,8 +102,9 @@ class AppPicker(QDialog):
         box.addWidget(self.list, 1)
         self.hint = text("", "muted", True)
         box.addWidget(self.hint)
+        verb = "Always use" if self.suffix in viewers.AUTO_TYPES else "Suggest"
         self.always = QCheckBox(
-            "Always use this app for " + self.suffix[:24].replace("&", "&&") + " in Borrow Space"
+            verb + " this app for " + self.suffix[:24].replace("&", "&&") + " in Borrow Space"
         )
         self.always.setVisible(bool(self.suffix))
         box.addWidget(self.always)
@@ -232,8 +233,8 @@ def attach(table, open_default, choose_app, enabled):
         menu = QMenu(table)
         menu.addAction("Open", open_default)
         menu.addAction("Open with…", choose_app)
-        menu.exec(table.viewport().mapToGlobal(point))
-        menu.deleteLater()
+        menu.aboutToHide.connect(menu.deleteLater)
+        menu.popup(table.viewport().mapToGlobal(point))
 
     table.setContextMenuPolicy(Qt.CustomContextMenu)
     table.customContextMenuRequested.connect(menu_at)

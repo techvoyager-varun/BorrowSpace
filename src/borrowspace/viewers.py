@@ -28,6 +28,7 @@ _ORDINARY = (_MEDIA - {".ts"}) | set(
     ".txt .log .csv .md .json .pdf .rtf .docx .xlsx .pptx .odt .ods .odp .epub "
     ".png .jpg .jpeg .gif .bmp .webp .tif .tiff .avif .heic .heif".split()
 )
+AUTO_TYPES = _ORDINARY | (_ARCHIVES - {".jar", ".iso"})
 
 
 @dataclass(frozen=True)
@@ -130,7 +131,7 @@ class Options:
             return self.preferred or self.default
         # An archive app must be explicitly chosen first. Other unrecognized
         # and potentially executable formats always require the picker.
-        if suffix in _ARCHIVES - {".jar", ".iso"}:
+        if suffix in AUTO_TYPES:
             return self.preferred
         return None
 
@@ -152,6 +153,8 @@ def options(journal, name: str) -> Options:
         if not key or not label:
             continue
         identity = _identity(key)
+        if suffix in _MEDIA and Path(key).stem.lower() in ("vlc", "mpv") and _program(Path(key)):
+            apps.setdefault(identity, program(Path(key), suffix))
         if sys.platform.startswith("linux") and suffix in _MEDIA:
             # Prefer direct playback over mounting the file for the same player.
             player = {"vlc.desktop": "vlc", "vlc_vlc.desktop": "vlc", "mpv.desktop": "mpv"}.get(key)

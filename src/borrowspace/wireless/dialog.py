@@ -715,9 +715,12 @@ class Wireless(QDialog):
             self.prepare_reader(item)
             self.body.setPlainText("Choose Go to preview bytes here while the file is open.")
             self.mode.setText("Show bytes" if self.plain else "Show text")
+        active = self.reader
         existing_bridge, existing_mount = self.bridge, self.mount
 
         def failed():
+            if self.peer is not peer or self.reader is not active:
+                return
             if not reader:
                 self.close_file()
             elif not existing_bridge:
@@ -728,7 +731,10 @@ class Wireless(QDialog):
             if self.peer.closed:
                 self.disconnect_peer()
                 return
-            if not choice.open(self, access, mount):
+            launched = choice.open(self, access, mount)
+            if self.peer is not peer or self.reader is not active:
+                return
+            if not launched:
                 if mount and not existing_mount and reader:
                     mount.close()
                     self.mount = None
@@ -952,7 +958,7 @@ class Wireless(QDialog):
                     "Check completed files before continuing. Reconnect if the host is offline."
                 )
             elif self.reader:
-                if not hasattr(self, "data") or not self.data:
+                if not (self.bridge or self.mount or getattr(self, "data", None)):
                     self.close_file()
                 else:
                     self.position.setText(str(self.offset))
