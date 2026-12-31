@@ -1,0 +1,190 @@
+"""Password-protected catalog snapshots. The original drives still hold the data."""
+
+import hashlib
+import json
+import re
+import secrets
+import sqlite3
+from collections import Counter
+from pathlib import Path
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from .. import storage, transfer
+from ..wireless.library import _backup_cipher, _write_file
+from .blocks import BLOCK, MAX_SIZE, OVERHEAD, Part, check_id, discover, read_block
+from .store import fold_name
+
+MAGIC = b"Borrow Space pool v1\n"
+MAX_BACKUP = 64 * 1024**2
+_ENVELOPE = len(MAGIC) + 16 + 12 + 16  # Salt, nonce and authentication tag.
+_INVALID = "Invalid virtual drive backup. Check the password and recovery file."
+
+# Preserve drive placement and file order. Never export obsolete blocks or deletion jobs.
+_TABLES = (
+    "SELECT id,folder,quota,volume FROM members ORDER BY rowid",
+    "SELECT id,name,size,mtime,lower(hex(secret)),version FROM files ORDER BY rowid",
+    """SELECT file_id,number,disk,blob,length,digest FROM parts
+       LEFT JOIN files ON files.id=parts.file_id ORDER BY files.rowid,number""",
+)
+
+
+def _catalog(db):
+    """Bound the export while building the three JSON tables, even on a huge drive."""
+    data = bytearray(b"[")
+    for index, query in enumerate(_TABLES):
+        data.extend(b",[" if index else b"[")
+        for n, row in enumerate(db.execute(query)):
+            if n:
+                data.extend(b",")
+            data.extend(json.dumps(tuple(row), separators=(",", ":")).encode())
+            if len(data) + _ENVELOPE + 2 > MAX_BACKUP:
+                raise ValueError("The virtual drive catalog exceeds the 64 MiB backup limit.")
+        data.extend(b"]")
+    data.extend(b"]")
+    return data
+
+
+def _check_path(path: Path):
+    if path.suffix.lower() != ".bspool" or storage.in_storage(path):
+        raise ValueError("Choose a .bspool file outside Borrow Space storage.")
+
+
+def backup(db, target: Path, password: str):
+    """Publish only the encrypted snapshot, verifying both staging and destination."""
+    _check_path(target)
+    if not db.execute("SELECT 1 FROM members LIMIT 1").fetchone():
+        raise ValueError("Add a drive before backing up this library.")
+    salt, nonce = secrets.token_bytes(16), secrets.token_bytes(12)
+    cipher = _backup_cipher(password, salt)
+    encoded = MAGIC + salt + nonce + cipher.encrypt(nonce, _catalog(db), MAGIC)
+    if len(encoded) > MAX_BACKUP:
+        raise ValueError("The virtual drive catalog exceeds the 64 MiB backup limit.")
+    digest = hashlib.sha256(encoded).hexdigest()
+    _write_file(target, [encoded], lambda p: transfer.inspect_copy(p, digest))
+
+
+def _snapshot(path, password):
+    _check_path(path)
+    with transfer._read(path) as (stream, info):
+        if not _ENVELOPE < info.st_size <= MAX_BACKUP or stream.read(len(MAGIC)) != MAGIC:
+            raise ValueError(_INVALID)
+        salt, nonce = stream.read(16), stream.read(12)
+        body = stream.read(info.st_size - len(MAGIC) - 28)
+        transfer._unchanged(path, stream, info)
+    try:
+        plain = _backup_cipher(password, salt).decrypt(nonce, body, MAGIC)
+        tables = json.loads(plain)
+    except (InvalidTag, ValueError, RecursionError):
+        raise ValueError(_INVALID) from None
+    if not isinstance(tables, list) or len(tables) != 3 or not tables[0]:
+        raise ValueError(_INVALID)
+    for rows, columns in zip(tables, (4, 6, 6), strict=True):
+        if not isinstance(rows, list) or any(
+            not isinstance(row, list) or len(row) != columns for row in rows
+        ):
+            raise ValueError(_INVALID)
+    return tables
+
+
+def _integer(value, minimum=0):
+    return type(value) is int and minimum <= value <= MAX_SIZE
+
+
+def _digest(value):
+    return isinstance(value, str) and re.fullmatch("[a-f0-9]{64}", value)
+
+
+def _drives(members):
+    drives = {}
+    volumes = set()
+    for ident, folder, quota, volume in members:
+        check_id(ident)
+        if (
+            ident in drives
+            or not isinstance(folder, str)
+            or not _integer(quota)
+            or not isinstance(volume, str)
+            or volume in volumes
+        ):
+            raise ValueError(_INVALID)
+        storage.validate_path(Path(folder))
+        drive = discover(ident, folder, quota, volume, 0)
+        if not drive.online:
+            raise OSError("Reconnect every original drive at its original location.")
+        drives[ident] = drive
+        volumes.add(volume)
+    return drives
+
+
+def _files(rows):
+    for ident, name, size, mtime, key, version in rows:
+        check_id(ident)
+        if (
+            not _integer(size)
+            or not _integer(mtime, -MAX_SIZE)
+            or not _integer(version, 1)
+            or not _digest(key)
+            or not isinstance(name, str)
+        ):
+            raise ValueError(_INVALID)
+        yield ident, name, fold_name(name), size, mtime, bytes.fromhex(key), version
+
+
+def _verify(drives, files, parts, tick):
+    """Require one contiguous, exact-length, authenticated block map per file."""
+    total = sum(row[3] for row in files)
+    done = 0
+    used = Counter()
+    entries = iter(parts)
+    for ident, _, _, size, _, key, _ in files:
+        cipher = AESGCM(key)
+        for number, offset in enumerate(range(0, size, BLOCK)):
+            row = next(entries, None)
+            if not row or row[0] != ident:
+                raise ValueError(_INVALID)
+            part = Part(*row[1:])
+            check_id(part.disk)
+            check_id(part.blob)
+            if (
+                not _integer(part.number)
+                or part.number != number
+                or part.disk not in drives
+                or not _integer(part.length)
+                or part.length != min(BLOCK, size - offset)
+                or not _digest(part.digest)
+            ):
+                raise ValueError(_INVALID)
+            drive = drives[part.disk]
+            used[drive.id] += part.length + OVERHEAD
+            if drive.limit and used[drive.id] > drive.limit:
+                raise ValueError(_INVALID)
+            read_block(cipher, ident, part, drive)
+            done += part.length
+            if tick:
+                tick(done, total)
+    if next(entries, None) is not None:
+        raise ValueError(_INVALID)
+    for drive in drives.values():
+        drive.check()
+
+
+def recover(db, path: Path, password: str, tick=None):
+    """Called in the writer transaction. Leave the database untouched on any failed check."""
+    if not db.in_transaction:
+        db.execute("BEGIN IMMEDIATE")
+    if db.execute("""SELECT 1 FROM members UNION ALL SELECT 1 FROM files
+                     UNION ALL SELECT 1 FROM parts UNION ALL SELECT 1 FROM garbage LIMIT 1""").fetchone():
+        raise ValueError("Recover into an empty library with no drives or files.")
+    members, rows, parts = _snapshot(path, password)
+    drives = _drives(members)
+    files = list(_files(rows))
+    _verify(drives, files, parts, tick)
+    try:
+        db.executemany("INSERT INTO members VALUES(?,?,?,?)", members)
+        db.executemany("INSERT INTO files VALUES(?,?,?,?,?,?,?)", files)
+        db.executemany("INSERT INTO parts VALUES(?,?,?,?,?,?)", parts)
+    except sqlite3.IntegrityError:
+        raise ValueError(_INVALID) from None
+    return len(files)

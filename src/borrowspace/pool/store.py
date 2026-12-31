@@ -1,0 +1,611 @@
+"""Local catalog for a flat, seekable, encrypted multi-volume drive.
+
+Only the catalog publishes writes. Until a transaction commits, new blocks are
+disposable and the previous revision remains intact. No source file is retired.
+"""
+
+import errno
+import hashlib
+import os
+import secrets
+import sqlite3
+import threading
+import time
+import unicodedata
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, contextmanager
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from .. import storage, transfer
+from ..engine import _exclusive
+from ..wireless.library import _check_source, _safe_name, _write_file
+from .blocks import (
+    BLOCK,
+    MAX_SIZE,
+    OVERHEAD,
+    RESERVE,
+    Drive,
+    Part,
+    discover,
+    initialize,
+    read_block,
+    retire_block,
+    seal,
+    space_error,
+    write_block,
+)
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS members (
+    id TEXT PRIMARY KEY, folder TEXT NOT NULL, quota INTEGER NOT NULL, volume TEXT UNIQUE NOT NULL
+);
+CREATE TABLE IF NOT EXISTS files (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, folded TEXT UNIQUE NOT NULL,
+    size INTEGER NOT NULL, mtime INTEGER NOT NULL, secret BLOB NOT NULL, version INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS parts (
+    file_id TEXT REFERENCES files(id) NOT NULL, number INTEGER NOT NULL,
+    disk TEXT REFERENCES members(id) NOT NULL, blob TEXT UNIQUE NOT NULL,
+    length INTEGER NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(file_id, number)
+);
+CREATE INDEX IF NOT EXISTS disk_usage ON parts(disk, length);
+CREATE TABLE IF NOT EXISTS garbage(
+    disk TEXT REFERENCES members(id) NOT NULL, blob TEXT PRIMARY KEY, digest TEXT NOT NULL
+);
+"""
+
+# Keep the cost of a seek independent of the number of blocks in the file.
+# These derived counts change in the same transaction as the block map. A
+# recovered catalog regenerates them from authenticated parts, never a snapshot.
+_COVERAGE = """
+CREATE TABLE IF NOT EXISTS coverage(
+    file_id TEXT REFERENCES files(id), disk TEXT REFERENCES members(id),
+    blocks INTEGER NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY(file_id, disk)
+);
+CREATE INDEX IF NOT EXISTS by_disk ON coverage(disk, blocks, bytes);
+CREATE TRIGGER IF NOT EXISTS placed AFTER INSERT ON parts BEGIN
+    INSERT INTO coverage VALUES(NEW.file_id,NEW.disk,1,NEW.length)
+    ON CONFLICT(file_id,disk) DO UPDATE SET blocks=blocks+1, bytes=bytes+NEW.length;
+END;
+CREATE TRIGGER IF NOT EXISTS retired AFTER DELETE ON parts BEGIN
+    UPDATE coverage SET blocks=blocks-1, bytes=bytes-OLD.length
+        WHERE file_id=OLD.file_id AND disk=OLD.disk;
+    DELETE FROM coverage WHERE file_id=OLD.file_id AND disk=OLD.disk AND blocks=0;
+END;
+"""
+_TEMP = {".partial", ".part", ".crdownload", ".download"}
+
+
+def fold_name(name):
+    # A browser can create a temporary download, but cannot disguise an executable.
+    if isinstance(name, str) and Path(name).suffix.lower() in _TEMP:
+        _safe_name(name[: -len(Path(name).suffix)])
+        if len(name.encode()) > 255:
+            raise ValueError("Choose a shorter name.")
+    else:
+        _safe_name(name)
+    return unicodedata.normalize("NFC", name).casefold()
+
+
+def _count(size):
+    return (size + BLOCK - 1) // BLOCK
+
+
+def _size(value):
+    if type(value) is not int or not 0 <= value <= MAX_SIZE:
+        raise ValueError("Invalid size or offset.")
+    return value
+
+
+def _ignore(done, total):
+    pass
+
+
+@dataclass(frozen=True)
+class Item:
+    id: str
+    name: str
+    size: int
+    online: bool
+    parts: int
+    drives: int
+    mtime_ns: int
+    revision: int
+
+
+def _members(db):
+    rows = db.execute(
+        """SELECT m.id,m.folder,m.quota,m.volume,
+        COALESCE((SELECT SUM(bytes + blocks * ?) FROM coverage WHERE disk=m.id),0)
+        FROM members m ORDER BY m.rowid""",
+        (OVERHEAD,),
+    )
+    return {d.id: d for d in (discover(*row) for row in rows)}
+
+
+def _items(db, drives, ident=None):
+    rows = db.execute(
+        """SELECT f.id, f.name, f.size,f.mtime, f.version, p.disk, COALESCE(p.blocks,0)
+         FROM files f LEFT JOIN coverage p ON f.id=p.file_id
+         """
+        + ("WHERE f.id=? " if ident is not None else "")
+        + "ORDER BY f.rowid DESC",
+        (ident,) if ident is not None else (),
+    )
+    items = {}
+    for key, name, size, mtime, version, disk, count in rows:
+        item = items.get(key, Item(key, name, size, True, 0, 0, mtime, version))
+        online = item.online and (disk is None or disk in drives and drives[disk].online)
+        items[key] = replace(
+            item,
+            online=online,
+            parts=item.parts + count,
+            drives=item.drives + int(disk is not None),
+        )
+    for item in items.values():
+        if item.parts != _count(item.size):
+            raise OSError("Incomplete block map. Check your recovery backup.")
+        yield item
+
+
+def _get(db, drives, ident):
+    item = next(_items(db, drives, ident), None)
+    if item is None:
+        raise FileNotFoundError(errno.ENOENT, "File no longer exists.")
+    return item
+
+
+def _require(db, drives, item):
+    current = _get(db, drives, item.id)
+    if replace(current, online=True) != replace(item, online=True):
+        raise OSError("File changed. Refresh and try again.")
+    if not current.online:
+        raise OSError("Reconnect all drives used by this file.")
+    return db.execute("SELECT secret FROM files WHERE id=?", (item.id,)).fetchone()[0]
+
+
+def _parts(db, item, start=0, end=None):
+    end = item.parts if end is None else end
+    cursor = db.execute(
+        """SELECT number,disk,blob,length,digest FROM parts
+            WHERE file_id=? AND number>=? AND number<? ORDER BY number""",
+        (item.id, start, end),
+    )
+    for number in range(start, end):
+        row = cursor.fetchone()
+        if row is None or row[0] != number or row[3] != min(BLOCK, item.size - number * BLOCK):
+            raise OSError("Incomplete block map. Check your recovery backup.")
+        yield Part(*row)
+
+
+def _new_name(db, name, ident=None):
+    folded = fold_name(name)
+    row = db.execute("SELECT id FROM files WHERE folded=?", (folded,)).fetchone()
+    if row and row[0] != ident:
+        raise FileExistsError(errno.EEXIST, "A file with this name already exists.")
+    return folded
+
+
+def _read_exact(stream, count):
+    buf = bytearray()
+    while len(buf) < count:
+        data = stream.read(count - len(buf))
+        if not data:
+            raise OSError("The source ended early.")
+        buf.extend(data)
+    return bytes(buf)
+
+
+class _Placement:
+    """Round-robin across online volumes. Spill to a member with remaining capacity."""
+
+    def __init__(self, drives, retired, start):
+        self.options = [d for d in drives.values() if d.online]
+        if not self.options:
+            raise OSError("Add or reconnect a storage drive first.")
+        self.left = {d.id: d.free for d in self.options}
+        for d in self.options:
+            if d.limit and retired[d.id]:
+                # Replaced blocks count against disk free space until commit, but
+                # their quota can immediately be reused by their replacement.
+                physical = storage.volume(d.root).free - RESERVE
+                self.left[d.id] = max(0, min(physical, d.limit - d.used + retired[d.id]))
+        self.next = start % len(self.options)
+
+    def take(self, length):
+        required = length + OVERHEAD
+        for _ in self.options:
+            drive = self.options[self.next]
+            self.next = (self.next + 1) % len(self.options)
+            if self.left[drive.id] >= required:
+                self.left[drive.id] -= required
+                return drive
+        raise space_error()
+
+
+def _stage(db, drives, ident, key, start, size, retired, chunks, tick):
+    placement = _Placement(drives, retired, start)
+    if size - start * BLOCK + (_count(size) - start) * OVERHEAD > sum(placement.left.values()):
+        raise space_error()
+    cipher = AESGCM(key)
+    parts = []
+    # Limit both work in flight and memory regardless of the file size.
+    with ThreadPoolExecutor(max_workers=min(4, len(placement.options))) as workers:
+        iterator = iter(chunks)
+        for base in range(start, _count(size), 4):
+            batch = []
+            for number in range(base, min(base + 4, _count(size))):
+                data = next(iterator, None)
+                if data is None or len(data) != min(BLOCK, size - number * BLOCK):
+                    raise OSError("Incomplete block write.")
+                drive = placement.take(len(data))
+                part, raw = seal(cipher, ident, number, drive, data)
+                batch.append((drive, part, raw))
+            with db:
+                db.executemany(
+                    "INSERT INTO garbage VALUES (?,?,?)",
+                    [(p.disk, p.blob, p.digest) for _, p, _ in batch],
+                )
+            tasks = [workers.submit(write_block, *entry) for entry in batch]
+            for (_, part, _), future in zip(batch, tasks, strict=True):
+                future.result()
+                parts.append(part)
+                tick(part.number * BLOCK + part.length, size)
+        # Run any final checks in the input iterator before publishing.
+        if next(iterator, None) is not None:
+            raise OSError("Unexpected extra data.")
+    return parts
+
+
+def _publish(db, drives, ident, name, size, secret, parts, old=None, start=0, end=None):
+    for disk in {p.disk for p in parts}:
+        drives[disk].check()
+    with db:
+        if old is None:
+            db.execute(
+                "INSERT INTO files VALUES(?,?,?,?,?,?,1)",
+                (ident, name, fold_name(name), size, time.time_ns(), secret),
+            )
+        else:
+            _retire(db, ident, start, end)
+            db.execute(
+                "UPDATE files SET size=?,mtime=?,version=version+1 WHERE id=?",
+                (size, time.time_ns(), ident),
+            )
+        db.executemany("INSERT INTO parts VALUES(?,?,?,?,?,?)", ((ident, *p) for p in parts))
+        db.executemany("DELETE FROM garbage WHERE blob=?", ((p.blob,) for p in parts))
+        item = _get(db, drives, ident)
+    return item
+
+
+def _retire(db, ident, start, end):
+    where = " WHERE file_id=? AND number>=? AND number<?"
+    db.execute(
+        "INSERT INTO garbage SELECT disk,blob,digest FROM parts" + where, (ident, start, end)
+    )
+    db.execute("DELETE FROM parts" + where, (ident, start, end))
+
+
+def _clean(db):
+    if not db.execute("SELECT 1 FROM garbage LIMIT 1").fetchone():
+        return
+    drives = _members(db)
+    cleaned = []
+    for disk, blob, digest in db.execute("""SELECT disk,blob,digest FROM garbage g
+        WHERE NOT EXISTS(SELECT 1 FROM parts WHERE blob=g.blob)"""):
+        if disk not in drives or not drives[disk].online:
+            continue
+        try:
+            retire_block(drives[disk], blob, digest)
+        except (OSError, ValueError):
+            continue
+        cleaned.append((blob,))
+    with db:
+        db.executemany("DELETE FROM garbage WHERE blob=?", cleaned)
+
+
+class Pool:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self._guard = threading.RLock()
+        if os.name != "nt":
+            fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+            try:
+                os.fchmod(fd, 0o600)
+            finally:
+                os.close(fd)
+        with self._db() as db:
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version > 1:
+                raise ValueError("Update Borrow Space before opening this virtual drive.")
+            if not version:
+                db.executescript(
+                    "BEGIN IMMEDIATE;\n"
+                    + _SCHEMA
+                    + _COVERAGE
+                    + """
+                    INSERT OR IGNORE INTO coverage
+                        SELECT file_id,disk,COUNT(*),SUM(length) FROM parts GROUP BY file_id,disk;
+                    PRAGMA user_version=1;
+                    COMMIT;
+                """
+                )
+
+    @contextmanager
+    def _db(self):
+        with self._guard, closing(sqlite3.connect(self.path)) as db:
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute("PRAGMA synchronous=FULL")
+            db.execute("PRAGMA secure_delete=ON")
+            yield db
+
+    @contextmanager
+    def _writer(self):
+        with self._db() as db, _exclusive(self.path):
+            try:
+                yield db
+            finally:
+                db.rollback()
+                _clean(db)
+
+    def pending_cleanup(self):
+        with self._db() as db:
+            return db.execute("SELECT COUNT(*) FROM garbage").fetchone()[0]
+
+    def cleanup(self):
+        with self._writer():
+            pass
+        return self.pending_cleanup()
+
+    def drives(self):
+        with self._db() as db:
+            return list(_members(db).values())
+
+    def add_drive(self, folder: Path, limit=0):
+        folder = Path(folder)
+        _size(limit)
+        storage.validate_path(folder)
+        if storage.in_storage(folder) or not folder.is_dir():
+            raise ValueError("Choose an existing local folder outside Borrow Space storage.")
+        volume = storage.volume(folder)
+        with self._writer() as db:
+            if db.execute("SELECT 1 FROM members WHERE volume=?", (volume.key,)).fetchone():
+                raise ValueError("Choose a folder on a different drive.")
+            drive = Drive(secrets.token_hex(16), folder, limit, 0, 0, False, volume.key)
+            initialize(drive)
+            with db:
+                db.execute(
+                    "INSERT INTO members VALUES(?,?,?,?)",
+                    (drive.id, str(folder), limit, volume.key),
+                )
+            return _members(db)[drive.id]
+
+    def set_limit(self, drive_id, limit):
+        _size(limit)
+        with self._writer() as db:
+            drive = _members(db).get(drive_id)
+            if not drive or limit and limit < drive.used:
+                raise ValueError("Choose a limit large enough for the existing data.")
+            with db:
+                db.execute("UPDATE members SET quota=? WHERE id=?", (limit, drive_id))
+            return _members(db)[drive_id]
+
+    def remove_drive(self, drive_id):
+        with self._writer() as db:
+            drive = _members(db).get(drive_id)
+            if (
+                not drive
+                or drive.used
+                or db.execute("SELECT 1 FROM garbage WHERE disk=?", (drive_id,)).fetchone()
+            ):
+                raise ValueError("Remove all data on this drive first.")
+            with db:
+                db.execute("DELETE FROM members WHERE id=?", (drive_id,))
+            # Never recursively delete a member folder.
+            if drive.online:
+                try:
+                    drive.check()
+                    marker = drive.root / "member.id"
+                    if list(drive.root.iterdir()) == [marker]:
+                        with transfer._read(marker, retire=True) as (stream, info):
+                            if stream.read(33) == drive.id.encode():
+                                transfer._unchanged(marker, stream, info)
+                                transfer._retire(marker, stream)
+                        drive.root.rmdir()
+                except (OSError, ValueError):
+                    pass
+
+    def items(self):
+        with self._db() as db:
+            return list(_items(db, _members(db)))
+
+    def get(self, item_id):
+        with self._db() as db:
+            return _get(db, _members(db), item_id)
+
+    def lookup(self, name):
+        with self._db() as db:
+            row = db.execute("SELECT id FROM files WHERE folded=?", (fold_name(name),)).fetchone()
+            if not row:
+                raise FileNotFoundError(errno.ENOENT, "File not found.")
+            return _get(db, _members(db), row[0])
+
+    def _ingest(self, db, name, source, size, tick, finalize=None):
+        _size(size)
+        drives = _members(db)
+        ident, key = secrets.token_hex(16), AESGCM.generate_key(bit_length=256)
+
+        def chunks():
+            for offset in range(0, size, BLOCK):
+                yield _read_exact(source, min(size - offset, BLOCK))
+            if source.read(1):
+                raise OSError("The source is larger than expected.")
+            if finalize:
+                finalize()
+
+        tick(0, size)
+        parts = _stage(db, drives, ident, key, 0, size, Counter(), chunks(), tick)
+        return _publish(db, drives, ident, name, size, key, parts)
+
+    def store(self, path, tick=_ignore):
+        path = Path(path)
+        _check_source(path)
+        with self._writer() as db, transfer._read(path) as (stream, info):
+            _new_name(db, path.name)
+            return self._ingest(
+                db,
+                path.name,
+                stream,
+                info.st_size,
+                tick,
+                lambda: transfer._unchanged(path, stream, info),
+            )
+
+    def download(self, url, name, tick=_ignore):
+        from .download import download
+
+        _safe_name(name)
+        with self._writer() as db:
+            _new_name(db, name)
+            if not any(d.online for d in _members(db).values()):
+                raise OSError("Add or reconnect a storage drive first.")
+            with download(url) as source:
+                return self._ingest(db, name, source, source.size, tick)
+
+    def _chunks(self, db, item, tick):
+        drives = _members(db)
+        cipher = AESGCM(_require(db, drives, item))
+        tick(0, item.size)
+        for part in _parts(db, item):
+            data = read_block(cipher, item.id, part, drives[part.disk])
+            tick(part.number * BLOCK + part.length, item.size)
+            yield data
+
+    def verify(self, item, tick=_ignore):
+        with self._db() as db:
+            for _ in self._chunks(db, item, tick):
+                pass
+
+    def save(self, item, directory, tick=_ignore):
+        _safe_name(item.name)
+        target = Path(directory) / item.name
+        digest = hashlib.sha256()
+        with self._db() as db:
+
+            def chunks():
+                for data in self._chunks(db, item, tick):
+                    digest.update(data)
+                    yield data
+
+            _write_file(target, chunks(), lambda p: transfer.inspect_copy(p, digest.hexdigest()))
+        return target
+
+    def read(self, item, offset, length):
+        _size(offset)
+        _size(length)
+        with self._db() as db:
+            drives = _members(db)
+            cipher = AESGCM(_require(db, drives, item))
+            end = min(item.size, offset + length)
+            if offset >= end:
+                return b""
+            result = bytearray()
+            for part in _parts(db, item, offset // BLOCK, _count(end)):
+                data = read_block(cipher, item.id, part, drives[part.disk])
+                base = part.number * BLOCK
+                result.extend(data[max(offset - base, 0) : end - base])
+            return bytes(result)
+
+    def delete(self, item):
+        with self._writer() as db:
+            for _ in self._chunks(db, item, _ignore):
+                pass
+            with db:
+                _retire(db, item.id, 0, item.parts)
+                db.execute("DELETE FROM files WHERE id=?", (item.id,))
+
+    def create(self, name):
+        with self._writer() as db:
+            _new_name(db, name)
+            drives = _members(db)
+            if not any(d.online for d in drives.values()):
+                raise OSError("Add or reconnect a storage drive first.")
+            return _publish(
+                db, drives, secrets.token_hex(16), name, 0, AESGCM.generate_key(bit_length=256), []
+            )
+
+    def rename(self, item, new_name):
+        with self._writer() as db:
+            drives = _members(db)
+            _require(db, drives, item)
+            folded = _new_name(db, new_name, item.id)
+            with db:
+                db.execute(
+                    "UPDATE files SET name=?,folded=?,version=version+1 WHERE id=?",
+                    (new_name, folded, item.id),
+                )
+            return _get(db, drives, item.id)
+
+    def write(self, item, offset, data):
+        _size(offset)
+        end = _size(offset + len(data))
+        return self._edit(item, max(item.size, end) if data else item.size, offset, bytes(data))
+
+    def truncate(self, item, size):
+        return self._edit(item, _size(size), None, b"")
+
+    def _edit(self, item, size, offset, data):
+        with self._writer() as db:
+            drives = _members(db)
+            key = _require(db, drives, item)
+            if not data and size == item.size:
+                return item
+            if offset is None:
+                start = min(item.size, size) // BLOCK
+                end = item.parts
+                offset = size
+            else:
+                start = min(item.size, offset) // BLOCK
+                end = min(item.parts, _count(offset + len(data)))
+            retired = Counter()
+            for part in _parts(db, item, start, end):
+                retired[part.disk] += part.length + OVERHEAD
+            cipher = AESGCM(key)
+
+            def chunks():
+                old = iter(_parts(db, item, start, end))
+                for number in range(start, stop):
+                    base = number * BLOCK
+                    count = min(BLOCK, size - base)
+                    buf = bytearray(count)
+                    part = next(old, None)
+                    if part:
+                        before = read_block(cipher, item.id, part, drives[part.disk])
+                        buf[: min(count, len(before))] = before[:count]
+                    left, right = max(offset, base), min(offset + len(data), base + count)
+                    if left < right:
+                        buf[left - base : right - base] = data[left - offset : right - offset]
+                    yield bytes(buf)
+
+            stop = _count(size) if size != item.size else _count(offset + len(data))
+            parts = _stage(
+                db, drives, item.id, key, start, min(size, stop * BLOCK), retired, chunks(), _ignore
+            )
+            return _publish(db, drives, item.id, item.name, size, key, parts, item, start, end)
+
+    def backup(self, target, password):
+        from .recovery import backup
+
+        with self._writer() as db:
+            backup(db, Path(target), password)
+
+    def recover(self, path, password, tick=_ignore):
+        from .recovery import recover
+
+        with self._writer() as db, db:
+            return recover(db, Path(path), password, tick=tick)

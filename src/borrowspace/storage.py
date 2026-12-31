@@ -635,7 +635,12 @@ def scan(folder: Path, cancel: Callable[[], bool] | None = None) -> ScanResult:
                             pending.append(path)
                     else:
                         _check_file(path, info)
-                        if info.st_size and path.suffix.casefold() not in {".bsw", ".bskeys"}:
+                        if info.st_size and path.suffix.casefold() not in {
+                            ".bsw",
+                            ".bskeys",
+                            ".bspool",
+                            ".bsc",
+                        }:
                             result.files.append(path)
                         else:
                             result.skipped += 1
