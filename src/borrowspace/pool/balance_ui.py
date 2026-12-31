@@ -100,13 +100,14 @@ class BalanceController(QObject):
 
     def check(self):
         panel = self.panel
+        # Mount startup sets panel.job immediately. A pending remount alone
+        # can be waiting indefinitely for an unrelated offline location.
         if (
             not self.rule
             or not panel.isVisible()
             or panel.job
             or panel.bridge
             or panel.mount
-            or panel.remount.pending
             or not panel.controls.isEnabled()
             or not panel.pages.isEnabled()
             or QApplication.activeModalWidget() not in (None, panel)

@@ -137,6 +137,29 @@ def test_rule_waits_for_idle_and_stops_on_close(ui, qtbot, monkeypatch):
     assert not controller.rule and not controller.timer.isActive()
 
 
+def test_pending_remount_for_unrelated_device_does_not_suspend_rule(ui, monkeypatch):
+    panel = ui.panel
+    other = ui.drives[2]
+    other.root.rename(other.folder / "detached")
+    panel.remount.pending = True
+    panel.pool.enable_backups(ui.root, "disposable kit password")
+    panel.refresh()
+    ui.finish()
+    assert panel.remount.pending and not panel.drives[2].online
+    _forms(monkeypatch, automatic=True)
+    ui.controller.configure()
+    ui.finish()
+    assert ui.controller.timer.isActive()
+    extra = ui.root / "second.dat"
+    extra.write_bytes(b"x" * BLOCK)
+    panel.pool.store(extra)
+    ui.controller.check()
+    ui.finish()
+    assert panel.remount.pending and not panel.mount
+    assert [d.used for d in panel.pool.drives()] == [UNIT, 2 * UNIT, 0]
+    assert ui.controller.timer.isActive()
+
+
 def test_rule_stops_if_kit_changes(ui, monkeypatch):
     panel = ui.panel
     panel.pool.enable_backups(ui.root, "disposable kit password")
