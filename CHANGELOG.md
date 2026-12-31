@@ -41,7 +41,7 @@ one file in **Virtual drive → Files** or **Wireless** and choose
 [Open with…](docs/USING-FILES.md#open-with). You can also right-click a
 file in **Overview** or choose a viewer from the wireless **Read** screen.
 
-[Download 0.7.0](README.md#downloads) · [Upgrade](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.6.2...v0.7.0)
+[Download 0.7.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.7.0) · [Upgrade](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.6.2...v0.7.0)
 
 | Feature | How it works |
 | --- | --- |
@@ -195,10 +195,10 @@ the laptop and seek through it while both computers are connected.
 | Safer writes | The app checks block sizes against the available space before importing and keeps the previous revision if an edit fails before commit. |
 | Compatibility | Adding a computer upgrades that library to a format that requires 0.4.0. Keep a current library backup and independent file backups. Local-only libraries keep their original format. |
 
-**Mount fixes** · On Linux, unmounting gives the driver time to finish
-closing the last file. **Open as folder** also works with rclone builds
-that lack the newer memory-limit flag. On WSL, use a
-[current rclone release](docs/WIRELESS.md#open-as-folder).
+**Mount fixes** · On Linux, unmounting gave the driver time to finish
+closing the last file. **Open as folder** gained support for older
+mounting tools. See the [current instructions](docs/WIRELESS.md#open-as-folder)
+for built-in folder access.
 
 **Before upgrading** · Install 0.4.0 on each computer using the virtual
 drive. Keep independent copies of the files as well as the library backup.
