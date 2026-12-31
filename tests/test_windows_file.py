@@ -9,7 +9,7 @@ import stat
 import subprocess
 import sys
 import tempfile
-from contextlib import closing
+from contextlib import ExitStack, closing
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -18,6 +18,7 @@ from zipfile import ZipFile
 import pytest
 
 from borrowspace import windows_file as win
+from borrowspace import windows_worker
 from borrowspace.file_view import FileView
 from borrowspace.pool.blocks import BLOCK
 from borrowspace.windows_file import WindowsFile
@@ -38,6 +39,17 @@ def test_no_provider_off_windows_or_with_no_disk_space(monkeypatch):
     assert view.path is None and not view.running
     assert "private" not in str(error.value)
     view.close()
+
+
+def test_orphaned_worker_retries_only_verified_locks(monkeypatch):
+    delay = Mock()
+    monkeypatch.setattr(windows_worker, "time", SimpleNamespace(sleep=delay))
+    view = Mock()
+    view.close.side_effect = [win.ViewerBusy()] * 65 + [OSError(errno.EBUSY, "replacement")]
+    with pytest.raises(OSError, match="replacement"):
+        windows_worker._close_after_eof(view)
+    assert delay.call_count == 65
+    assert {call.args[0] for call in delay.call_args_list} == {1, 2, 4, 8, 10}
 
 
 @pytest.mark.parametrize("problem", [None, "identity", "space", "short", "offline"])
@@ -116,7 +128,7 @@ def test_read_only_pdf_can_retry_busy_close():
         with path.open("rb") as file:
             file.seek(-6, 2)
             assert file.read() == b"%%EOF\n"
-            with pytest.raises(OSError) as error:
+            with pytest.raises(win.ViewerBusy) as error:
                 view.close()
             assert error.value.errno == errno.EBUSY and view.running
             assert bridge.name not in str(error.value)
@@ -183,12 +195,36 @@ def test_cleanup_preserves_changed_or_unrelated_files(change):
                 path.unlink()
         try:
             path.write_bytes(b"keep")
-            with pytest.raises(OSError) as error:
+            with path.open("rb"), pytest.raises(OSError) as error:
                 view.close()
+            assert not isinstance(error.value, win.ViewerBusy)
             assert error.value.errno == errno.EBUSY and view.running
             assert path.read_bytes() == b"keep"
         finally:
             path.unlink(missing_ok=True)
+
+
+@native
+def test_orphaned_worker_removes_cache_after_viewer_exits(monkeypatch):
+    with tempfile.TemporaryDirectory(prefix="BorrowSpace-") as parent, ExitStack() as stack:
+        root = Path(parent, "Borrow Space")
+        channel = Mock()
+        channel.read_range.side_effect = lambda start, count: b"x" * count
+        channel.wait_close.side_effect = [True, False]
+
+        def launch(status):
+            if status == b"R":
+                file = stack.enter_context((root / "sample.txt").open("rb"))
+                assert file.read() == b"x" * 2048
+
+        channel.send.side_effect = launch
+        # Simulate an app losing its parent mid-session without changing the
+        # test runner's working directory or waiting in wall-clock time.
+        monkeypatch.setattr(windows_worker, "time", SimpleNamespace(sleep=lambda _: stack.close()))
+        monkeypatch.setattr(windows_worker.os, "chdir", Mock())
+        assert windows_worker.serve(root, channel, "sample.txt", 2048) == 0
+        assert [call.args[0] for call in channel.send.call_args_list] == [b"R", b"B"]
+        assert not root.parent.exists()
 
 
 @native

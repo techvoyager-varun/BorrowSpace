@@ -34,6 +34,10 @@ _DWORD, _WORD, _LONG = c.c_uint32, c.c_uint16, c.c_int32
 _KEY, _PTR, _WIDE = c.c_int64, c.c_void_p, c.c_wchar_p
 
 
+class ViewerBusy(OSError):
+    """Only a sharing conflict on this session's unchanged file warrants waiting."""
+
+
 class _Registration(c.Structure):
     _fields_ = [
         ("size", _DWORD),
@@ -358,22 +362,35 @@ class WindowsFile:
             with suppress(Exception):
                 self._cloud.CfExecute(c.byref(op), c.byref(failure))
 
+    def _verify(self, handle):
+        info = _FileInfo()
+        _check(self._cloud.CfGetPlaceholderInfo(handle, 1, c.byref(info), c.sizeof(info), None))
+        if (
+            info.length != len(self._token)
+            or bytes(info.identity) != self._token
+            or info.modified
+            or info.in_sync != 1
+        ):
+            raise OSError(_BUSY)
+
     def _remove_file(self, path):
         # DELETE | FILE_READ_ATTRIBUTES, share none, OPEN_EXISTING and
         # OPEN_REPARSE_POINT. Do not recall data to check or remove a placeholder.
         handle = self._kernel.CreateFileW(str(path), 0x10080, 0, None, 3, 0x200000, None)
         if handle == _PTR(-1).value:
+            if c.get_last_error() in (32, 33):  # Sharing or lock violation.
+                # A replacement can also be busy. Inspect the metadata without
+                # asking for DELETE access before committing to another retry.
+                shared = self._kernel.CreateFileW(str(path), 0x80, 7, None, 3, 0x200000, None)
+                if shared != _PTR(-1).value:
+                    try:
+                        self._verify(shared)
+                    finally:
+                        self._kernel.CloseHandle(shared)
+                    raise ViewerBusy(errno.EBUSY, _BUSY)
             raise OSError(_BUSY)
         try:
-            info = _FileInfo()
-            _check(self._cloud.CfGetPlaceholderInfo(handle, 1, c.byref(info), c.sizeof(info), None))
-            if (
-                info.length != len(self._token)
-                or bytes(info.identity) != self._token
-                or info.modified
-                or info.in_sync != 1
-            ):
-                raise OSError(_BUSY)
+            self._verify(handle)
             # FileDispositionInfoEx, DELETE | IGNORE_READONLY_ATTRIBUTE.
             # Delete only the checked handle. Never chmod or unlink a pathname.
             flags = _DWORD(0x11)
@@ -424,6 +441,8 @@ class WindowsFile:
                     raise OSError(_BUSY)
                 self.path.parent.rmdir()
                 self._parent = None
+        except ViewerBusy:
+            raise
         except OSError:
             raise OSError(errno.EBUSY, _BUSY) from None
 
