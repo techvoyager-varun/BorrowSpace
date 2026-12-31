@@ -23,6 +23,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from .. import storage, transfer
 from ..engine import _exclusive
 from ..wireless.library import _check_source, _safe_name, _write_file
+from . import layout
 from .blocks import (
     BLOCK,
     MAX_SIZE,
@@ -119,12 +120,19 @@ class Item:
     revision: int
 
 
+def _upgrade(db):
+    if db.execute("PRAGMA user_version").fetchone()[0] < 3:
+        db.execute("PRAGMA user_version=3")
+
+
 def _members(db, peers):
     rows = db.execute(
         """SELECT m.id,m.folder,m.quota,m.volume,
         COALESCE((SELECT SUM(bytes + blocks * ?) FROM coverage WHERE disk=m.id),0)
+        + COALESCE((SELECT SUM(length + ?) FROM copies WHERE disk=m.id),0)
+        + COALESCE((SELECT SUM(length + ?) FROM job_blocks WHERE disk=m.id),0)
         FROM members m ORDER BY m.rowid""",
-        (OVERHEAD,),
+        (OVERHEAD, OVERHEAD, OVERHEAD),
     )
     return {d.id: d for d in (discover(*row, peers=peers) for row in rows)}
 
@@ -134,8 +142,8 @@ def _read_members(db, peers, item_id):
     # unrelated disks, volume labels, quotas and filesystem free space on each read.
     rows = db.execute(
         """SELECT id, folder, quota, volume FROM members
-           WHERE id IN (SELECT disk FROM coverage WHERE file_id=?)""",
-        (item_id,),
+           WHERE id IN (SELECT disk FROM coverage WHERE file_id=? UNION SELECT disk FROM copies WHERE file_id=?)""",
+        (item_id, item_id),
     )
     return {row[0]: discover(*row, 0, peers=peers, measure=False) for row in rows}
 
@@ -162,6 +170,13 @@ def _items(db, drives, ident=None):
     for item in items.values():
         if item.parts != _count(item.size):
             raise OSError("Incomplete block map. Check your recovery backup.")
+        if (
+            not item.online
+            and db.execute("SELECT 1 FROM copies WHERE file_id=? LIMIT 1", (item.id,)).fetchone()
+        ):
+            item = replace(
+                item, online=layout.covers(db, item.id, {d for d in drives if drives[d].online})
+            )
         yield item
 
 
@@ -197,6 +212,8 @@ def _parts(db, item, start=0, end=None):
 
 def _new_name(db, name, ident=None):
     folded = fold_name(name)
+    if db.execute("SELECT 1 FROM transfer_jobs WHERE folded=?", (folded,)).fetchone():
+        raise FileExistsError(errno.EEXIST, "A transfer already uses this name.")
     row = db.execute("SELECT id FROM files WHERE folded=?", (folded,)).fetchone()
     if row and row[0] != ident:
         raise FileExistsError(errno.EEXIST, "A file with this name already exists.")
@@ -226,7 +243,7 @@ def file_capacity(capacities):
 class _Placement:
     """Round-robin across online volumes. Spill to a member with remaining capacity."""
 
-    def __init__(self, drives, retired, start):
+    def __init__(self, drives, retired, start, policy="spread"):
         self.options = [d for d in drives.values() if d.online]
         if not self.options:
             raise OSError("Add or reconnect a storage drive first.")
@@ -237,13 +254,20 @@ class _Placement:
                 # their quota can immediately be reused by their replacement.
                 physical = d.peer.free if d.wireless else storage.volume(d.root).free - RESERVE
                 self.left[d.id] = max(0, min(physical, d.limit - d.used + retired[d.id]))
+        self.policy = policy
+        if policy == "local":
+            self.options.sort(key=lambda d: d.wireless)
+        elif policy == "spare":
+            self.options = self.options[1:] + self.options[:1]
         self.next = start % len(self.options)
 
     def take(self, length):
         required = length + OVERHEAD
-        for _ in self.options:
-            drive = self.options[self.next]
-            self.next = (self.next + 1) % len(self.options)
+        for candidate in self.options:
+            drive = candidate
+            if self.policy == "spread":
+                drive = self.options[self.next]
+                self.next = (self.next + 1) % len(self.options)
             if self.left[drive.id] >= required:
                 self.left[drive.id] -= required
                 return drive
@@ -251,7 +275,9 @@ class _Placement:
 
 
 def _stage(db, drives, ident, key, start, size, retired, chunks, tick):
-    placement = _Placement(drives, retired, start)
+    placement = _Placement(
+        drives, retired, start, db.execute("SELECT policy FROM layout").fetchone()[0]
+    )
     if size - start * BLOCK > file_capacity(placement.left.values()):
         raise space_error()
     cipher = AESGCM(key)
@@ -305,8 +331,44 @@ def _publish(db, drives, ident, name, size, secret, parts, old=None, start=0, en
     return item
 
 
+def _read_any(db, cipher, ident, part, drives, cache=None):
+    def fetch(p):
+        drive = drives[p.disk]
+        if not drive.online:
+            raise OSError("Reconnect the drive containing this file.")
+        key = (p, drive.peer)
+        if cache is not None and key in cache:
+            cache.move_to_end(key)
+            return cache[key]
+        data = read_block(cipher, ident, p, drive)
+        if cache is not None:
+            cache[key] = data
+            if len(cache) > 8:
+                cache.popitem(last=False)
+        return data
+
+    try:
+        return fetch(part)
+    except OSError:
+        for row in db.execute(
+            "SELECT number,disk,blob,length,digest FROM copies WHERE file_id=? AND number=?",
+            (ident, part.number),
+        ):
+            if row[3] != part.length:
+                continue
+            try:
+                return fetch(Part(*row))
+            except OSError:
+                continue
+        raise
+
+
 def _retire(db, ident, start, end):
     where = " WHERE file_id=? AND number>=? AND number<?"
+    db.execute(
+        "INSERT INTO garbage SELECT disk,blob,digest FROM copies" + where, (ident, start, end)
+    )
+    db.execute("DELETE FROM copies" + where, (ident, start, end))
     db.execute(
         "INSERT INTO garbage SELECT disk,blob,digest FROM parts" + where, (ident, start, end)
     )
@@ -319,7 +381,9 @@ def _clean(db, peers):
     drives = _members(db, peers)
     cleaned = []
     for disk, blob, digest in db.execute("""SELECT disk,blob,digest FROM garbage g
-        WHERE NOT EXISTS(SELECT 1 FROM parts WHERE blob=g.blob)"""):
+        WHERE NOT EXISTS(SELECT 1 FROM parts WHERE blob=g.blob)
+        AND NOT EXISTS(SELECT 1 FROM copies WHERE blob=g.blob)
+        AND NOT EXISTS(SELECT 1 FROM job_blocks WHERE blob=g.blob)"""):
         if disk not in drives or not drives[disk].online:
             continue
         try:
@@ -336,6 +400,8 @@ class Pool:
         self.peers = dict(peers or {})
         self.path = Path(path)
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.automatic = None
+        self.kit_error = False
         self._guard = threading.RLock()
         if os.name != "nt":
             fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
@@ -345,7 +411,7 @@ class Pool:
                 os.close(fd)
         with self._db() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 2:
+            if version > 3:
                 raise ValueError("Update Borrow Space before opening this virtual drive.")
             if not version:
                 db.executescript(
@@ -359,6 +425,29 @@ class Pool:
                     COMMIT;
                 """
                 )
+
+            from .jobs import SCHEMA as JOB_SCHEMA
+
+            db.executescript(layout.SCHEMA + JOB_SCHEMA)
+
+    @property
+    def policy(self):
+        with self._db() as db:
+            return db.execute("SELECT policy FROM layout").fetchone()[0]
+
+    def set_policy(self, policy):
+        if policy not in ("spread", "local", "spare"):
+            raise ValueError("Choose a valid storage policy.")
+        with self._writer() as db, db:
+            db.execute("UPDATE layout SET policy=?", (policy,))
+
+    def needs_backup(self):
+        with self._db() as db:
+            return bool(
+                db.execute(
+                    "SELECT saved!=generation AND EXISTS(SELECT 1 FROM members) FROM layout"
+                ).fetchone()[0]
+            )
 
     @contextmanager
     def _db(self):
@@ -375,7 +464,33 @@ class Pool:
                 yield db
             finally:
                 db.rollback()
+                self._refresh_kit(db)
                 _clean(db, self.peers)
+
+    def enable_backups(self, folder, password):
+        from .checkpoints import Checkpoints
+
+        auto = Checkpoints.create(folder, password)
+        with self._writer() as db, db:
+            path = auto.save(db)
+            self.automatic = auto
+            self.kit_error = False
+            return path
+
+    def _refresh_kit(self, db):
+        if (
+            self.automatic
+            and db.execute(
+                "SELECT 1 FROM layout WHERE generation!=saved AND EXISTS(SELECT 1 FROM members)"
+            ).fetchone()
+        ):
+            try:
+                with db:
+                    self.automatic.save(db)
+            except (OSError, ValueError, sqlite3.Error):
+                self.kit_error = True
+            else:
+                self.kit_error = False
 
     def pending_cleanup(self):
         with self._db() as db:
@@ -393,11 +508,20 @@ class Pool:
     def affected(self, drive_id):
         """List only files that actually require this drive, without fetching any data."""
         with self._db() as db:
+            drives = _members(db, self.peers)
+            online = {d.id for d in drives.values() if d.online and d.id != drive_id}
             keys = {
-                row[0]
-                for row in db.execute("SELECT file_id FROM coverage WHERE disk=?", (drive_id,))
+                r[0]
+                for r in db.execute(
+                    "SELECT file_id FROM coverage WHERE disk=? UNION SELECT file_id FROM copies WHERE disk=?",
+                    (drive_id, drive_id),
+                )
             }
-            return [f for f in _items(db, _members(db, self.peers)) if f.id in keys]
+            return [
+                f
+                for f in _items(db, drives)
+                if f.id in keys and not layout.covers(db, f.id, online)
+            ]
 
     def add_wireless(self, peer, limit=0):
         """An invitation authorizes a session. Only the vault ID survives closing the app."""
@@ -413,7 +537,8 @@ class Pool:
             with db:
                 db.execute("INSERT INTO members VALUES(?,?,?,?)", (ident, "", limit, volume))
                 # Older clients must not treat a wireless member as a local path.
-                db.execute("PRAGMA user_version=2")
+                if db.execute("PRAGMA user_version").fetchone()[0] < 2:
+                    db.execute("PRAGMA user_version=2")
             self.peers[vault] = peer
             return drive
 
@@ -443,6 +568,7 @@ class Pool:
 
     def close(self):
         with self._guard:
+            self.automatic = None
             for vault_id in tuple(self.peers):
                 self._drop_peer(vault_id)
 
@@ -493,6 +619,7 @@ class Pool:
                 db.execute("DELETE FROM members WHERE id=?", (drive_id,))
                 if (
                     drive.wireless
+                    and db.execute("PRAGMA user_version").fetchone()[0] < 3
                     and not db.execute(
                         "SELECT 1 FROM members WHERE volume LIKE 'wireless:%'"
                     ).fetchone()
@@ -577,7 +704,7 @@ class Pool:
         cipher = AESGCM(_require(db, drives, item))
         tick(0, item.size)
         for part in _parts(db, item):
-            data = read_block(cipher, item.id, part, drives[part.disk])
+            data = _read_any(db, cipher, item.id, part, drives)
             tick(part.number * BLOCK + part.length, item.size)
             yield data
 
@@ -630,17 +757,7 @@ class Pool:
             for part in _parts(db, item, offset // BLOCK, _count(end)):
                 # Only an explicitly opened reader can cache verified blocks.
                 # Export, verification and edits always read the storage again.
-                drive = drives[part.disk]
-                cache_key = (part, drive.peer)
-                data = cache.get(cache_key) if cache is not None else None
-                if data is None:
-                    data = read_block(cipher, item.id, part, drive)
-                    if cache is not None:
-                        cache[cache_key] = data
-                        if len(cache) > 8:
-                            cache.popitem(last=False)
-                elif cache is not None:
-                    cache.move_to_end(cache_key)
+                data = _read_any(db, cipher, item.id, part, drives, cache)
                 base = part.number * BLOCK
                 result.extend(data[max(offset - base, 0) : end - base])
             return bytes(result)
@@ -687,6 +804,10 @@ class Pool:
         with self._writer() as db:
             drives = _members(db, self.peers)
             key = _require(db, drives, item)
+            if db.execute("SELECT 1 FROM copies WHERE file_id=? LIMIT 1", (item.id,)).fetchone():
+                raise OSError(errno.EROFS, "Release offline copies before editing this file.")
+            if item.name.lower().endswith(".bsfolder") and item.size:
+                raise OSError(errno.EROFS, "Folder snapshots are read-only.")
             if not data and size == item.size:
                 return item
             if offset is None:
@@ -727,6 +848,9 @@ class Pool:
 
         with self._writer() as db:
             backup(db, Path(target), password)
+            with db:
+                layout.mark_saved(db)
+                self.kit_error = False
 
     @staticmethod
     def recovery_vaults(path, password):

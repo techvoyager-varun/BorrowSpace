@@ -14,10 +14,12 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from .. import storage, transfer
 from ..wireless.library import _backup_cipher, _write_file
 from .blocks import BLOCK, MAX_SIZE, OVERHEAD, WIRELESS, Part, check_id, discover, read_block
-from .store import fold_name
+from .layout import mark_saved
+from .store import _upgrade, fold_name
 
 MAGIC = b"Borrow Space pool v1\n"
 MIXED_MAGIC = b"Borrow Space pool v2\n"
+COPIES_MAGIC = b"Borrow Space pool v3\n"
 MAX_BACKUP = 64 * 1024**2
 _ENVELOPE = len(MAGIC) + 16 + 12 + 16  # Salt, nonce and authentication tag.
 _INVALID = "Invalid virtual drive backup. Check the password and recovery file."
@@ -31,10 +33,17 @@ _TABLES = (
 )
 
 
+def _has_copies(db):
+    return db.execute("SELECT 1 FROM copies LIMIT 1").fetchone() is not None
+
+
 def _catalog(db):
-    """Bound the export while building the three JSON tables, even on a huge drive."""
+    """Bound the export while building the JSON tables, even on a huge drive."""
     data = bytearray(b"[")
-    for index, query in enumerate(_TABLES):
+    queries = _TABLES
+    if _has_copies(db):
+        queries += ("SELECT file_id,number,disk,blob,length,digest FROM copies ORDER BY rowid",)
+    for index, query in enumerate(queries):
         data.extend(b",[" if index else b"[")
         for n, row in enumerate(db.execute(query)):
             if n:
@@ -60,7 +69,7 @@ def backup(db, target: Path, password: str):
     salt, nonce = secrets.token_bytes(16), secrets.token_bytes(12)
     cipher = _backup_cipher(password, salt)
     mixed = db.execute("SELECT 1 FROM members WHERE volume LIKE 'wireless:%'").fetchone()
-    magic = MIXED_MAGIC if mixed else MAGIC
+    magic = COPIES_MAGIC if _has_copies(db) else MIXED_MAGIC if mixed else MAGIC
     encoded = magic + salt + nonce + cipher.encrypt(nonce, _catalog(db), magic)
     if len(encoded) > MAX_BACKUP:
         raise ValueError("The virtual drive catalog exceeds the 64 MiB backup limit.")
@@ -72,7 +81,11 @@ def _snapshot(path, password):
     _check_path(path)
     with transfer._read(path) as (stream, info):
         magic = stream.read(len(MAGIC))
-        if not _ENVELOPE < info.st_size <= MAX_BACKUP or magic not in (MAGIC, MIXED_MAGIC):
+        if not _ENVELOPE < info.st_size <= MAX_BACKUP or magic not in (
+            MAGIC,
+            MIXED_MAGIC,
+            COPIES_MAGIC,
+        ):
             raise ValueError(_INVALID)
         salt, nonce = stream.read(16), stream.read(12)
         body = stream.read(info.st_size - len(MAGIC) - 28)
@@ -82,14 +95,15 @@ def _snapshot(path, password):
         tables = json.loads(plain)
     except (InvalidTag, ValueError, RecursionError):
         raise ValueError(_INVALID) from None
-    if not isinstance(tables, list) or len(tables) != 3 or not tables[0]:
+    widths = (4, 6, 6, 6) if magic == COPIES_MAGIC else (4, 6, 6)
+    if not isinstance(tables, list) or len(tables) != len(widths) or not tables[0]:
         raise ValueError(_INVALID)
-    for rows, columns in zip(tables, (4, 6, 6), strict=True):
+    for rows, columns in zip(tables, widths, strict=True):
         if not isinstance(rows, list) or any(
             not isinstance(row, list) or len(row) != columns for row in rows
         ):
             raise ValueError(_INVALID)
-    if bool(_vaults(tables[0])) != (magic == MIXED_MAGIC):
+    if bool(_vaults(tables[0])) != (magic == MIXED_MAGIC) and magic != COPIES_MAGIC:
         raise ValueError(_INVALID)
     return tables
 
@@ -120,7 +134,7 @@ def _digest(value):
     return isinstance(value, str) and re.fullmatch("[a-f0-9]{64}", value)
 
 
-def _drives(members, peers):
+def _drives(members, peers, *, partial=False):
     drives = {}
     volumes = set()
     for ident, folder, quota, volume in members:
@@ -134,9 +148,18 @@ def _drives(members, peers):
         ):
             raise ValueError(_INVALID)
         if not volume.startswith(WIRELESS):
-            storage.validate_path(Path(folder))
+            try:
+                storage.validate_path(Path(folder))
+            except (ValueError, OSError):
+                if not partial or not Path(folder).is_absolute():
+                    raise
+                from .blocks import Drive
+
+                drives[ident] = Drive(ident, Path(folder), quota, 0, 0, False, volume)
+                volumes.add(volume)
+                continue
         drive = discover(ident, folder, quota, volume, 0, peers=peers)
-        if not drive.online:
+        if not partial and not drive.online:
             if drive.wireless:
                 raise OSError("Reconnect the original wireless storage folder.")
             raise OSError("Reconnect every original drive at its original location.")
@@ -159,9 +182,36 @@ def _files(rows):
         yield ident, name, fold_name(name), size, mtime, bytes.fromhex(key), version
 
 
-def _verify(drives, files, parts, tick):
+def _check_copies(drives, parts, copies):
+    if not copies:
+        return
+    main = {(r[0], r[1]): (r[2], r[4]) for r in parts}
+    seen = set()
+    blobs = {r[3] for r in parts}
+    for ident, n, disk, blob, length, digest in copies:
+        check_id(ident)
+        check_id(disk)
+        check_id(blob)
+        if (
+            not _integer(n)
+            or not _integer(length, 1)
+            or not _digest(digest)
+            or (ident, n) not in main
+            or disk not in drives
+            or blob in blobs
+            or (ident, n, disk) in seen
+            or main[ident, n][0] == disk
+            or main[ident, n][1] != length
+        ):
+            raise ValueError(_INVALID)
+        seen.add((ident, n, disk))
+        blobs.add(blob)
+
+
+def _verify(drives, files, parts, tick, copies=()):
     """Require one contiguous, exact-length, authenticated block map per file."""
-    total = sum(row[3] for row in files)
+    _check_copies(drives, parts, copies)
+    total = sum(row[3] for row in files) + sum(r[4] for r in copies)
     done = 0
     used = Counter()
     entries = iter(parts)
@@ -193,6 +243,16 @@ def _verify(drives, files, parts, tick):
                 tick(done, total)
     if next(entries, None) is not None:
         raise ValueError(_INVALID)
+    keys = {row[0]: row[5] for row in files}
+    for ident, n, disk, blob, length, digest in copies:
+        drive = drives[disk]
+        used[disk] += length + OVERHEAD
+        if drive.limit and used[disk] > drive.limit:
+            raise ValueError(_INVALID)
+        read_block(AESGCM(keys[ident]), ident, Part(n, disk, blob, length, digest), drive)
+        done += length
+        if tick:
+            tick(done, total)
     for drive in drives.values():
         drive.check()
 
@@ -202,20 +262,26 @@ def recover(db, path: Path, password: str, tick=None, *, peers=None):
     if not db.in_transaction:
         db.execute("BEGIN IMMEDIATE")
     if db.execute("""SELECT 1 FROM members UNION ALL SELECT 1 FROM files
-                     UNION ALL SELECT 1 FROM parts UNION ALL SELECT 1 FROM garbage LIMIT 1""").fetchone():
+                     UNION ALL SELECT 1 FROM parts UNION ALL SELECT 1 FROM garbage
+                     UNION ALL SELECT 1 FROM transfer_jobs LIMIT 1""").fetchone():
         raise ValueError("Recover into an empty library with no drives or files.")
-    members, rows, parts = _snapshot(path, password)
+    members, rows, parts, *extras = _snapshot(path, password)
+    copies = extras[0] if extras else []
     if set(_vaults(members)) != set(peers or {}):
         raise ValueError("Provide an invitation for each original wireless storage folder.")
     drives = _drives(members, peers)
     files = list(_files(rows))
-    _verify(drives, files, parts, tick)
+    _verify(drives, files, parts, tick, copies)
     try:
         db.executemany("INSERT INTO members VALUES(?,?,?,?)", members)
         db.executemany("INSERT INTO files VALUES(?,?,?,?,?,?,?)", files)
         db.executemany("INSERT INTO parts VALUES(?,?,?,?,?,?)", parts)
-        if peers:
+        if copies:
+            _upgrade(db)
+            db.executemany("INSERT INTO copies VALUES(?,?,?,?,?,?)", copies)
+        elif peers and db.execute("PRAGMA user_version").fetchone()[0] < 3:
             db.execute("PRAGMA user_version=2")
+        mark_saved(db)
     except sqlite3.IntegrityError:
         raise ValueError(_INVALID) from None
     return len(files)

@@ -1,0 +1,152 @@
+"""Exercise storage choices and recovery using throwaway disk and TLS locations."""
+
+from contextlib import ExitStack
+
+import pytest
+
+from borrowspace.pool import mobility as m
+from borrowspace.pool.blocks import BLOCK, OVERHEAD
+from borrowspace.pool.rescue import Rescue
+from borrowspace.pool.store import Pool
+from borrowspace.wireless.peer import Host, PoolPeer
+
+PASSWORD = "mixed offline test backup"
+UNIT = BLOCK + OVERHEAD
+
+
+@pytest.fixture
+def library(tmp_path):
+    root = tmp_path.resolve()
+    with ExitStack() as stack:
+        pool = Pool(root / "data.sqlite")
+        stack.callback(pool.close)
+
+        def pair(name="shared"):
+            folder = root / name
+            folder.mkdir(exist_ok=True)
+            host = Host(folder, "127.0.0.1", loopback=True).start()
+            stack.callback(host.close)
+            peer = PoolPeer.connect(host.invite, loopback=True)
+            stack.callback(peer.close)
+            return peer
+
+        local = pool.add_drive(root, 8 * UNIT)
+        peer = pair()
+        remote = pool.add_wireless(peer, 8 * UNIT)
+        sample = root / "sample.bin"
+        sample.write_bytes(b"abc" * BLOCK + b"tail")
+        yield pool, local, remote, sample, pair
+
+
+def test_prefer_local_spare_and_spread(library):
+    pool, local, remote, sample, _ = library
+    pool.set_policy("local")
+    assert Pool(pool.path).policy == "local"
+    a = pool.store(sample)
+    assert a.drives == 1 and not pool.affected(remote.id)
+    pool.delete(a)
+    pool.set_policy("spare")
+    b = pool.store(sample)
+    assert b.drives == 1 and not pool.affected(local.id)
+    pool.delete(b)
+    pool.set_policy("spread")
+    c = pool.store(sample)
+    assert c.drives == 2 and pool.affected(remote.id) == [c]
+    with pytest.raises(ValueError):
+        pool.set_policy("other")
+
+
+def test_travel_without_host_release_and_recover(library):
+    pool, local, remote, sample, pair = library
+    item = pool.store(sample)
+    selected = {local.id}
+    plan = m.preview(pool, item, selected)
+    assert plan.missing == BLOCK + 4 and plan.extra == BLOCK + 4 + 2 * OVERHEAD
+    with pytest.raises(OSError):
+        m.verify_set(pool, item, selected)
+    assert pool.needs_backup()
+    pool.backup(sample.with_suffix(".bspool"), PASSWORD)
+    assert not pool.needs_backup()
+    m.prepare(pool, item, selected)
+    assert pool.needs_backup() and m.preview(pool, item, selected).missing == 0
+    assert not pool.affected(remote.id)
+    m.verify_set(pool, item, selected)
+    kit = sample.with_name("offline.bspool")
+    pool.backup(kit, PASSWORD)
+    pool.disconnect(remote.id)
+    assert pool.get(item.id).online
+    assert pool.read(item, 0, item.size) == sample.read_bytes()
+    with pytest.raises(OSError):
+        m.release_copies(pool, item)
+    salvage = Rescue(kit, PASSWORD)
+    assert salvage.inspect()[0].verified
+    with pytest.raises(OSError):
+        pool.write(item, 0, b"abc")
+    peer = pair()
+    restored = Pool(sample.with_name("restored.sqlite"))
+    assert restored.recover(kit, PASSWORD, peers={peer.vault_id: peer}) == 1
+    assert not restored.needs_backup()
+    m.release_copies(restored, item)
+    restored.disconnect(remote.id)
+    assert not restored.get(item.id).online
+    assert not restored.pending_cleanup()
+
+
+def test_protection_and_rescue_intact_only(library, tmp_path):
+    pool, local, remote, sample, _ = library
+    pool.set_policy("local")
+    a = pool.store(sample)
+    b = tmp_path / "other.txt"
+    b.write_bytes(b"test")
+    pool.set_policy("spare")
+    second = pool.store(b)
+    m.prepare(pool, a, {remote.id}, protect=True)
+    m.verify_set(pool, a, {remote.id}, protect=True)
+    kit = tmp_path / "recovery.bspool"
+    pool.backup(kit, PASSWORD)
+    out = tmp_path / "export"
+    out.mkdir()
+    rescue = Rescue(kit, PASSWORD)
+    results = {r.name: r for r in rescue.inspect()}
+    assert results[a.name].verified
+    assert "Needs" in results[second.name].status
+    assert rescue.export(a.id, out).read_bytes() == sample.read_bytes()
+    with pytest.raises(ValueError):
+        rescue.export(a.id, out)
+    with pytest.raises(OSError):
+        rescue.export(second.id, out)
+    assert not (out / b.name).exists()
+    with pytest.raises(ValueError):
+        Rescue(kit, "different password")
+    with pool._db() as db:
+        blob = db.execute(
+            "SELECT blob FROM parts WHERE file_id=? AND number=0", (a.id,)
+        ).fetchone()[0]
+    local.block_path(blob).write_bytes(b"damaged")
+    assert pool.read(a, 0, a.size) == sample.read_bytes()
+    with pytest.raises(OSError):
+        m.release_copies(pool, a)
+    assert not rescue.inspect()[0].verified
+
+
+def test_partial_offline_copy_fails_closed(library, monkeypatch):
+    pool, local, remote, sample, _ = library
+    item = pool.store(sample)
+    pool.set_limit(local.id, 2 * UNIT)
+    assert m.preview(pool, item, {local.id}).shortfall > 0
+    with pytest.raises(OSError):
+        m.prepare(pool, item, {local.id})
+    pool.set_limit(local.id, 5 * UNIT)
+
+    def fail(*args):
+        raise OSError("interrupted")
+
+    monkeypatch.setattr(m, "write_block", fail)
+    with pytest.raises(OSError, match="interrupted"):
+        m.prepare(pool, item, {local.id})
+    assert not pool.pending_cleanup()
+    assert pool.read(item, 0, item.size) == sample.read_bytes()
+    assert m.preview(pool, item, {local.id}).copies == 0
+    pool.disconnect(remote.id)
+    with pytest.raises(OSError):
+        pool.verify(item)

@@ -1,0 +1,177 @@
+"""Plan offline sets, create independent encrypted copies and verify without cached reads."""
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from . import layout
+from .blocks import OVERHEAD, Part, read_block, seal, space_error, write_block
+from .store import _ignore, _members, _parts, _read_any, _require, _upgrade
+
+
+@dataclass(frozen=True)
+class Plan:
+    existing: int
+    missing: int
+    extra: int
+    shortfall: int
+    allocations: tuple
+    dependencies: tuple
+    copies: int
+
+
+def _groups(db, item):
+    secondary = defaultdict(list)
+    for row in db.execute(
+        "SELECT number,disk,blob,length,digest FROM copies WHERE file_id=? ORDER BY number",
+        (item.id,),
+    ):
+        p = Part(*row)
+        secondary[p.number].append(p)
+    for primary in _parts(db, item):
+        yield primary, secondary[primary.number]
+
+
+def _online(drives, chosen):
+    machines = {d.id: d for d in drives.values() if d.id in chosen and d.online}
+    if not machines or set(chosen) != set(machines):
+        raise OSError("Choose connected storage locations.")
+    return machines
+
+
+def _plan(db, drives, item, chosen, protect):
+    targets = _online(drives, chosen)
+    available = {d.id: d.free for d in targets.values()}
+    deps = Counter()
+    extra = Counter()
+    steps = []
+    missing = shortfall = copies = required = 0
+    for primary, others in _groups(db, item):
+        deps[primary.disk] += primary.length
+        copies += len(others)
+        usable = [p for p in others if p.disk in targets]
+        if usable or (not protect and primary.disk in targets):
+            continue
+        size = primary.length + OVERHEAD
+        missing += primary.length
+        required += size
+        options = [k for k in targets if k != primary.disk]
+        disk = max(options, key=available.get, default=None)
+        if disk is None or available[disk] < size:
+            shortfall += size if disk is None else size - max(available[disk], 0)
+            if disk is not None:
+                available[disk] -= size
+            continue
+        extra[disk] += size
+        available[disk] -= size
+        steps.append((primary, disk))
+    return Plan(
+        item.size - missing,
+        missing,
+        required,
+        shortfall,
+        tuple(extra.items()),
+        tuple(deps.items()),
+        copies,
+    ), steps
+
+
+def preview(pool, item, chosen, *, protect=False):
+    with pool._db() as db:
+        drives = _members(db, pool.peers)
+        from .store import _get
+
+        if _get(db, drives, item.id).revision != item.revision:
+            raise OSError("File changed. Refresh the selection.")
+        return _plan(db, drives, item, chosen, protect)[0]
+
+
+def _check(db, drives, item, targets, cipher, protect, tick):
+    done = 0
+    tick(0, item.size)
+    for primary, others in _groups(db, item):
+        if protect:
+            read_block(cipher, item.id, primary, drives[primary.disk])
+        candidates = others if protect else [primary, *others]
+        for part in candidates:
+            if part.disk not in targets or part.length != primary.length:
+                continue
+            try:
+                read_block(cipher, item.id, part, targets[part.disk])
+            except OSError:
+                continue
+            break
+        else:
+            raise OSError(f"Cannot verify part {primary.number + 1} on the selected devices.")
+        done += primary.length
+        tick(done, item.size)
+    for d in targets.values():
+        d.check()
+
+
+def verify_set(pool, item, chosen, *, protect=False, tick=_ignore):
+    with pool._db() as db:
+        drives = _members(db, pool.peers)
+        cipher = AESGCM(_require(db, drives, item))
+        _check(db, drives, item, _online(drives, chosen), cipher, protect, tick)
+
+
+def stage_block(db, ident, cipher, destination, number, data):
+    """An unpublished write is garbage until its map is committed."""
+    part, raw = seal(cipher, ident, number, destination, data)
+    with db:
+        db.execute("INSERT INTO garbage VALUES(?,?,?)", (part.disk, part.blob, part.digest))
+    write_block(destination, part, raw)
+    if read_block(cipher, ident, part, destination) != data:
+        raise OSError("The new copy could not be verified.")
+    return part
+
+
+def prepare(pool, item, chosen, *, protect=False, tick=_ignore):
+    """Each completed batch is reusable after cancellation or a lost connection."""
+    with pool._writer() as db:
+        drives = _members(db, pool.peers)
+        targets = _online(drives, chosen)
+        cipher = AESGCM(_require(db, drives, item))
+        plan, steps = _plan(db, drives, item, chosen, protect)
+        if plan.shortfall:
+            raise space_error()
+        done = 0
+        tick(0, plan.missing)
+        for offset in range(0, len(steps), 16):
+            staged = []
+            for primary, disk in steps[offset : offset + 16]:
+                data = _read_any(db, cipher, item.id, primary, drives)
+                part = stage_block(db, item.id, cipher, targets[disk], primary.number, data)
+                staged.append(part)
+                done += len(data)
+                tick(done, plan.missing)
+            with db:
+                _upgrade(db)
+                db.executemany(
+                    "INSERT INTO copies VALUES(?,?,?,?,?,?)", [(item.id, *p) for p in staged]
+                )
+                db.executemany("DELETE FROM garbage WHERE blob=?", [(p.blob,) for p in staged])
+                layout.dirty(db)
+        _check(db, drives, item, targets, cipher, protect, tick)
+        return plan
+
+
+def release_copies(pool, item, tick=_ignore):
+    """Require every primary block to be readable before retiring alternatives."""
+    with pool._writer() as db:
+        drives = _members(db, pool.peers)
+        cipher = AESGCM(_require(db, drives, item))
+        done = 0
+        for part in _parts(db, item):
+            read_block(cipher, item.id, part, drives[part.disk])
+            done += part.length
+            tick(done, item.size)
+        with db:
+            db.execute(
+                "INSERT INTO garbage SELECT disk,blob,digest FROM copies WHERE file_id=?",
+                (item.id,),
+            )
+            db.execute("DELETE FROM copies WHERE file_id=?", (item.id,))
+            layout.dirty(db)
