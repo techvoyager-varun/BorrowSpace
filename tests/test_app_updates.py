@@ -144,6 +144,35 @@ def test_update_control_starts_off_daily_download_never_runs_installer(qtbot, tm
     assert state.request_close() and not temp.exists()
 
 
+def test_missing_update_can_be_downloaded_again_without_restart(
+    qtbot, monkeypatch, tmp_path, service
+):
+    from PySide6.QtWidgets import QMessageBox
+
+    window = Window(Journal(tmp_path / "sessions.sqlite"), animate=False)
+    qtbot.addWidget(window)
+    state = window.updates
+    state.release = check.latest()
+    state.download()
+    qtbot.waitUntil(lambda: state.job is None)
+    assert state.work
+    (Path(state.work.name) / state.release.filename).unlink()
+    dialog = UpdateDialog(state)
+    qtbot.addWidget(dialog)
+    dialog.setModal(True)
+    dialog.show()
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.Yes)
+    state.install(dialog)
+    qtbot.waitUntil(lambda: state.job is None)
+    assert state.work is None
+    assert dialog.go.text() == "Check now"
+    assert window.guide_button.text() == "Guide"
+    dialog.go.click()
+    qtbot.waitUntil(lambda: state.job is None)
+    assert dialog.go.text() == "Download update"
+
+
 def test_close_waits_for_worker_and_discards_late_results(qtbot, monkeypatch, tmp_path, service):
     w = Window(Journal(tmp_path / "sessions.sqlite"), animate=False)
     qtbot.addWidget(w)
