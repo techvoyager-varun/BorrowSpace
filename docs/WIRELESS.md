@@ -7,7 +7,7 @@
 
 Use a second computer as temporary storage. Keep a video on the desktop
 in the next room and read it from your laptop, or open one document from
-a large collection. Install [Borrow Space 0.4.0](INSTALL.md) on both
+a large collection. Install [Borrow Space 0.5.0](INSTALL.md) on both
 computers and use the same trusted private network. Ethernet works too.
 
 The computer with spare space starts in **Wireless → Share space** for
@@ -17,10 +17,16 @@ invitation. Each code works once.
 | Where the file should live | On the laptop | Backup to keep |
 | --- | --- | --- |
 | **All on the other computer** | **Wireless → Connect**. Follow this guide to store and read whole files. | `.bskeys` and the original host folder |
-| **Parts on each computer** | **[Virtual drive → Storage → Add computer](WIRELESS-DRIVE.md)**. [Watch the wireless walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo). | `.bspool` and every storage folder |
+| **Parts on several computers** | **[Virtual drive → Storage → Add computer](WIRELESS-DRIVE.md)**. [Add another host](WIRELESS-DRIVE.md#use-more-than-one-host) or [watch the wireless walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo). | `.bspool` and every storage folder |
 
 For an attached USB drive, [add a local folder](VIRTUAL-DRIVE.md#set-up-the-drive).
 Each workflow also needs an independent backup of the file contents.
+
+Choose **Virtual drive** if you need [trusted reconnection](TRUSTED.md),
+[resumable imports](TRANSFERS.md), [space requests](TRUSTED.md#request-space-back)
+or [offline access across several drives](STORAGE-TOOLS.md#prepare-for-a-trip).
+The whole-file **Wireless** library described here uses a fresh invitation
+for each session and has its own controls for returning space.
 
 [Connect](#connect-the-computers) · [Store files](#store-files-and-free-space) · [Read directly](#read-without-restoring) · [Open as folder](#open-as-folder) · [Reconnect](#reconnect-or-change-computers) · [Recover](#when-something-goes-wrong)
 
@@ -136,7 +142,7 @@ reader and browser option work without these components.
 | Ubuntu | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` from the `fuse3` package |
 
 The folder uses rclone’s [read-only HTTP backend](https://rclone.org/http/)
-on this computer with disk caching disabled. Borrow Space 0.4.0 supports
+on this computer with disk caching disabled. Borrow Space 0.5.0 supports
 the rclone package supplied with Ubuntu 24.04. On Ubuntu under WSL,
 use a current official rclone build. Earlier builds can fail while reading
 [WSL mount names containing spaces](https://forum.rclone.org/t/fatal-error-failed-to-mount-fuse-fs-cannot-read-proc-mounts-expected-integer/40034/).

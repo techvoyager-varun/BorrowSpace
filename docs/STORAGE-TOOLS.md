@@ -5,11 +5,12 @@
 
 # Choose where your files live
 
-**0.5.0 development build** · [Run from source](BUILD.md#run-from-source) · [Published 0.4.0 guide](VIRTUAL-DRIVE.md)
+[Install 0.5.0](INSTALL.md) · [Set up a virtual drive](VIRTUAL-DRIVE.md#set-up-the-drive) · [Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) · [Download MP4](https://techvoyager-varun.github.io/BorrowSpace/offline.mp4)
 
-Open **Virtual drive → Tools** on the computer that owns the library.
-Start with a small file you can replace. Use **Storage** to connect the
-drives and computers you plan to use.
+**Which files will open when you leave home?** On the computer that owns
+the library, open **Virtual drive → Storage** and connect your drives and
+computers. Start with a small file you can replace. Preview access in
+**Files** and manage extra copies in **Tools**.
 
 | What you need | Where to start |
 | --- | --- |
@@ -25,9 +26,10 @@ drives and computers you plan to use.
 
 > [!IMPORTANT]
 > Save a [recovery kit](VIRTUAL-DRIVE.md#recover-the-library) and an
-> independent backup of your actual files before upgrading. A resumable
-> transfer or a secondary block copy upgrades the library catalog to
-> format 3. Version 0.4.0 cannot open it, even after you remove the copies.
+> independent backup of your actual files before upgrading. Starting a
+> resumable transfer, importing a folder or storing extra block copies
+> upgrades the catalog to format 3. **Version 0.4.0 cannot reopen that
+> catalog**, even after you finish a job or remove the copies.
 
 ## Check which files will open
 
@@ -41,24 +43,36 @@ disconnecting anything or writing data.
 2. Review the number of complete files. Choose **Missing parts only**
    to focus on files that depend on other devices. Select a file for its
    exact missing byte count and the locations that could supply those parts.
-3. Use **Prepare offline** to review a plan for that file. If every part is
-   already present, choose **Test offline**. This reads and checks the file
-   using only the selected drives. Wait for the test to finish.
+3. For a travel check, select only local drives. If parts are missing,
+   keep the sources connected and choose **Prepare offline** to
+   [review the plan](#prepare-for-a-trip). If every part is already
+   present, choose **Test offline** to read and verify the file using
+   only those drives. Wait for the test to finish.
 
 | What the app shows | What that means |
 | --- | --- |
 | **All parts present** | The map accounts for each part on the selected devices. Test the file before relying on it. |
 | **Two or more copies** | Every part has at least two distinct locations in the selection. Two shares on the same computer may still fail together. |
-| **Offline tested** or **Protection tested** | The indicated test passed on this revision. The selected file shows when the test ran. A later disk error can still make a part unreadable. |
+| **Available** | You can try opening the file. Run a test before disconnecting anything. |
+| **Offline tested**, **Protection tested** or **Both tested** | The indicated tests passed on this revision with the tested locations connected. Check the time on the selected file. A later disk error can still make a part unreadable. |
 | **Test again** | A previous test stopped or the file or its extra copies changed. Reconnect the intended locations and repeat the test. |
 | **Set disconnected** | The file is available, but a device from a previous test is missing. Check the current combination. |
 
-**Example** · Your laptop holds 5 GB of a 20 GB video. The other 15 GB
-are on a desktop. With 4 GB available on the laptop and 12 GB on a USB
-drive, you can prepare only the missing parts across the two portable
-locations. Keep the laptop and USB drive selected, review the actual
-allocation, then test near the end of the video with the desktop disconnected.
-The app accounts for encrypted block sizes, drive limits and free-space reserves.
+### A 20 GB video on a laptop and desktop
+
+You have 4 GB available on the laptop and 12 GB on a USB drive. Neither
+can fit the complete movie alone. Here is one possible plan, rounded to GB.
+
+| Location | Before | After preparation | Take it with you? |
+| --- | ---: | ---: | --- |
+| Laptop | 5 GB | 8.5 GB | Yes |
+| USB drive | 0 GB | 11.5 GB | Yes |
+| Desktop | 15 GB | 15 GB | No |
+
+Only the missing 15 GB needs copying. The desktop keeps its original
+parts. Review the actual amounts and leave room for encryption, filesystem
+overhead and drive reserves. The [59-second demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo)
+uses a small sample file, simulated drives and a local connection.
 
 ## Choose a destination for new files
 
@@ -78,12 +92,13 @@ on available space and the size of each block.
 
 ## Prepare for a trip
 
-1. Connect the original locations. Choose **Take files offline**.
+1. Connect the original locations. Open **Virtual drive → Tools → Take
+   files offline** or use **Prepare offline** in **Check access**.
 2. Select your files and the local devices you will carry. For travel with
    just the laptop, select only its internal drive.
 3. Choose **Review**. Check the extra space needed on each device. If a
    file needs more space, add storage you can carry or select fewer files.
-4. Choose **Prepare and test** to copy missing blocks or **Test now** to
+4. Choose **Prepare and test** to copy missing blocks or **Test offline** to
    verify that the chosen locations already contain everything you need.
 5. Close any open links or mounts. Disconnect the home computer and
    safely eject drives you will leave behind. Choose **Refresh** and open
@@ -101,10 +116,12 @@ For an ordinary standalone file to open on a different computer, use
 
 ## Keep an extra copy
 
-Choose **Protect files**, select files and allow destinations on separate
-physical devices. Review the extra storage and run the test. Each block
-needs a verified copy in a second location. Two shares on the same computer
-can fail together. Keep a separate backup even when verification succeeds.
+Choose **Tools → Protect files**, select files and allow destinations on
+separate physical devices. Select **Review → Prepare and test** to add
+missing copies, or **Test copies** to check existing ones. Keep the
+originals connected. The test reads each original block and a second
+copy at another location. Two shares on the same computer can fail
+together. Keep a separate backup even when verification succeeds.
 
 Files with extra copies are read-only for content changes. To edit a file
 or reclaim the additional space, reconnect the original devices. Select
@@ -119,7 +136,7 @@ originals. Recheck access before disconnecting anything.
    to see any [host request](TRUSTED.md#request-space-back).
 2. Open **Tools → Give space back**. Choose the source under **Return space on**
    and select the new destinations.
-3. Enter an amount in GB or choose **All eligible space** for the entire
+3. Enter an amount in GB or set **0** (**All eligible space**) for the entire
    movable portion. Paused transfers and files with extra copies require
    separate attention. Complete or discard a transfer only if you still have
    its source. See [Release copies](#keep-an-extra-copy) for protected files.
@@ -132,10 +149,11 @@ originals. Recheck access before disconnecting anything.
 
 ## Swap two files
 
-Choose **Swap files**, then select two nonempty files and each file's final
-destination. Both files must use only the selected pair of locations.
-A swap still needs working room for at least one movable block.
-Review the plan before confirming.
+Choose **Tools → Swap files**, then select two nonempty virtual files and
+each file’s final destination. Both files must use only the selected pair
+of locations. [Release extra copies](#keep-an-extra-copy) first. Leave
+working room for at least one movable block, check that each completed
+file will fit and review the plan before confirming.
 
 The app verifies each batch before retiring the old blocks. If you stop,
 completed batches stay in their new locations. Reconnect both devices,
@@ -143,6 +161,9 @@ repeat the same file and destination choices and review the remaining work.
 Verify both files and update your kit when the swap finishes.
 
 ## Recover intact files
+
+Start in **Virtual drive → Recovery**. You can also open **Versioned kits**
+and **Rescue files** under **Tools**.
 
 | Situation | Action |
 | --- | --- |

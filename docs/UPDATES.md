@@ -5,12 +5,17 @@
 
 # Plan space for an update
 
-**Development build** · [Calculate the move](#calculate-the-move) · [Restore priority files](#restore-priority-files) · [What can change](#what-can-change)
+[Install 0.5.0](INSTALL.md) · [Calculate the move](#calculate-the-move) · [Restore priority files](#restore-priority-files) · [What can change](#what-can-change)
 
 An installer may need extra room to rebuild files. Some of that space
 returns when the installation finishes. **Make space → Update calculator**
 helps estimate both what to move now and whether you’ll have room for
 everything later.
+
+> [!IMPORTANT]
+> **Make space** removes each original after verifying its copy on a spare
+> drive. Those files are readable by anyone with access to that drive.
+> Use a private drive and keep an independent backup.
 
 ## Calculate the move
 

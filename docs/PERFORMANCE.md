@@ -5,7 +5,33 @@
 
 # Transfer performance
 
-[Wireless virtual drive](#wireless-virtual-drive-in-040) · [Local virtual drive](#virtual-drive-in-030) · [Wireless whole files](#wireless-reads-in-020) · [Local moves](#local-drives-in-012) · [Recovery](#how-recovery-is-tested)
+[Offline access and resume](#offline-access-and-resume-in-050) · [Wireless virtual drive](#wireless-virtual-drive-in-040) · [Local virtual drive](#virtual-drive-in-030) · [Wireless whole files](#wireless-reads-in-020) · [Local moves](#local-drives-in-012) · [Recovery](#how-recovery-is-tested)
+
+## Offline access and resume in 0.5.0
+
+[Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) · [Try the workflow](STORAGE-TOOLS.md#prepare-for-a-trip) · [Resume a transfer](TRANSFERS.md) · [Automated checks](https://github.com/techvoyager-varun/BorrowSpace/actions/runs/52943361891)
+
+How much needs to move before you disconnect? **Files → Check access**
+counts the missing file bytes for the locations you select. The storage
+plan also accounts for the cost of encrypting each new block.
+
+| Test during 0.5.0 development | Result |
+| --- | --- |
+| Folder import on Windows and Ubuntu | Each run resumed a snapshot of 10,000 files after its first 1 MiB checkpoint. The export matched all paths and 5,000,000 bytes of file contents. |
+| Transfer between Windows and Ubuntu under WSL | A 512 MiB file resumed after 13 MiB. Windows held 128 MiB and Ubuntu held 384 MiB. After offline preparation and host shutdown, all 200 random reads and a full export matched the source. |
+| Offline preparation across two Windows volumes | An 80 MiB file needed 60 more blocks. After an interruption, 16 were reused and 44 were copied. Making one test folder unavailable then reported exactly 44 MiB missing. |
+| Video playback on loopback | The 8,020,878-byte clip needed 4,194,304 bytes from the host. After preparation and host shutdown, the two local locations served playback and a seek. All 210 decoded frames matched. |
+
+The Windows and Ubuntu guest shared hardware. The video uses simulated
+drives and a TLS loopback connection. These checks measured correctness
+and saved progress. To estimate playback performance, test the player,
+drives and physical Wi-Fi connection you plan to use.
+
+**20 GB planning example** · A simulated 19,074-block layout needed
+15,000,389,632 more payload bytes and 400,568 bytes of encryption overhead.
+The planned payload split was about 8.5 GB on the laptop and 11.5 GB on
+USB. This was a capacity calculation. The earlier [20 GB write test](#what-we-measured)
+used two local NTFS volumes.
 
 ## Wireless virtual drive in 0.4.0
 
@@ -170,6 +196,9 @@ after adding **Save a copy** took 37.972 s out and 32.751 s back.
 | [Parallel transfers to two spares](../tests/test_parallel_drives.py) | Two large files can share a durable checkpoint. Pausing, an interrupted status update or a full destination preserves a complete copy of each. |
 | [Virtual file edit interrupted](../tests/test_pool_store.py) | A fresh process sees one committed revision. Cleanup removes obsolete blocks and preserves the active map. |
 | [Stale or damaged library backup](../tests/test_pool_recovery.py) | Recovery checks each block before committing a catalog. Failure leaves the destination library empty. |
+| [Swap interrupted at six points](../tests/test_swap_crash.py) | Reopening preserves both files. If the storage map committed before the new kit was published, old blocks remain available until a fresh kit is saved. |
+| [Offline checks](../tests/test_pool_availability.py) | Missing storage is reported for the chosen devices. A failed verification takes precedence over an older success. |
+| [Interrupted transfer](../tests/test_pool_jobs.py) | Reopen the queue, check the source and reuse verified progress. A different source must not silently replace the original. |
 | [One file fails in a group](../tests/test_groups.py) | Other files can finish. The app keeps a complete copy of each file. |
 | [A user saves a working copy](../tests/test_access.py) | The app checks the staged and published copies. Edits stay separate after restore. |
 | [Desktop selection and progress](../tests/test_large_ui.py) | A 50,000-row synthetic list can be sorted and filtered. Progress updates stay bounded. |

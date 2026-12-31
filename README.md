@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <strong>Store one file across your laptop, USB drives and computers on your Wi-Fi.</strong><br>
+  <strong>Split one file across your laptop, USB drives and computers on Wi-Fi.</strong><br>
   Free and open source for Windows, macOS and Linux. Local moves work offline. No account required.
 </p>
 
 <p align="center">
   <a href="#downloads"><strong>Download</strong></a> &nbsp; / &nbsp;
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo">Watch the wireless demo</a> &nbsp; / &nbsp;
+  <a href="#take-files-with-you">Watch the new demo</a> &nbsp; / &nbsp;
   <a href="docs/INSTALL.md">Install</a> &nbsp; / &nbsp;
   <a href="docs/WIRELESS-DRIVE.md">Split a file</a> &nbsp; / &nbsp;
   <a href="docs/VIRTUAL-DRIVE.md">Virtual drive</a> &nbsp; / &nbsp;
@@ -19,7 +19,7 @@
 
 ## Downloads
 
-**[Download Windows Setup ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-windows-x64-setup.exe)** &nbsp; · &nbsp; [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
+**[Download Windows Setup ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-windows-x64-setup.exe)** &nbsp; · &nbsp; [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
 
 Open the EXE, click **Install**, then **Finish** to launch **Borrow Space**.
 Choose **Try a sample → Simulate move → Simulate restore** to see how it works
@@ -27,20 +27,74 @@ without touching your files. No commands or spare drives needed for the sample.
 
 | Platform | Processor | Download | First launch |
 | :--- | :--- | :--- | :--- |
-| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
-| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
-| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
-| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
+| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
+| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
+| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
+| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
 
-[Release 0.4.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.4.0) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
+[Release 0.5.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.5.0) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
 
 Search for **Borrow Space** after installation.
 [Find the app on your computer](docs/INSTALL.md#open-the-app).
 Windows and Linux builds are unsigned. The Mac build is ad hoc signed and has no Apple notarization.
 
+> [!IMPORTANT]
+> **[Upgrading from 0.4.0?](docs/INSTALL.md#upgrade)** Back up the files and
+> save a separate [recovery kit](docs/VIRTUAL-DRIVE.md#recover-the-library).
+> Install 0.5.0 on both computers. Starting a resumable transfer, importing
+> a folder or creating extra block copies can upgrade a library to format 3.
+> Version 0.4.0 cannot reopen it, even after you remove the extra copies.
+
+## Take files with you
+
+A video is split between your laptop and a desktop at home. You want to
+watch it on the train. **Check access** shows exactly which parts you’ll
+lose when you leave. Borrow Space can put just those parts on a USB drive
+and verify the file before you go.
+
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#offline-demo"><img src="site/public/offline.webp" width="900" alt="Watch the offline demo. The laptop supplies 3.83 MB and the USB drive supplies 4.19 MB while the home computer is offline."></a>
+</p>
+
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#offline-demo"><strong>Watch the 59-second walkthrough</strong></a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/offline.mp4">Open MP4</a> &nbsp; · &nbsp; <a href="docs/STORAGE-TOOLS.md#prepare-for-a-trip">Follow the steps</a>
+</p>
+
+The video uses the desktop app, simulated drives and a local test connection.
+It shows an 8 MB file. For a **20 GB file**, one possible plan looks like this.
+
+| Location | Before the trip | After preparation | Bring along? |
+| :--- | ---: | ---: | :--- |
+| Laptop | 5 GB | 8.5 GB | Yes |
+| USB drive | 0 GB | 11.5 GB | Yes |
+| Desktop | 15 GB | 15 GB | No |
+
+The original parts stay on the desktop. These are rounded examples. Allow
+extra space for encryption and the filesystem. Your plan depends on your drives.
+
+1. **Check** — Open **Virtual drive → Files → Check access**. Choose **Local only** and select the drives you’ll carry.
+2. **Prepare** — If parts are missing, keep the desktop connected. Choose **Prepare offline**, review the destinations and select **Prepare and test**.
+3. **Verify** — Run **Test offline** with the travel drives selected. After it passes, disconnect the desktop and open the file. Keep the USB drive connected.
+
+[What the status labels mean](docs/STORAGE-TOOLS.md#check-which-files-will-open) · [Release the extra copies after your trip](docs/STORAGE-TOOLS.md#keep-an-extra-copy)
+
+## What’s new in 0.5.0
+
+| I want to… | Start here |
+| :--- | :--- |
+| Keep new files local when there’s room | [New file placement](docs/STORAGE-TOOLS.md#choose-a-destination-for-new-files) lets you choose where new parts go. |
+| Continue after a restart or a full drive | Start with [Transfers](docs/TRANSFERS.md). Resume individual imports or supported HTTPS downloads on additional storage. |
+| Give a friend 20 GB back | [Request space back](docs/TRUSTED.md#request-space-back), then [review where the parts will move](docs/STORAGE-TOOLS.md#return-space). |
+| Recover files when one drive is missing | [Rescue files](docs/STORAGE-TOOLS.md#recover-intact-files) checks your kit and exports selected complete files. |
+| Keep a photo collection together | [Folders](docs/FOLDERS.md) saves a read-only snapshot. Restore one photo, a subfolder or the whole tree. |
+| Check whether everything will fit after an update | Use the [update calculator](docs/UPDATES.md) and [restore priority files](docs/UPDATES.md#restore-priority-files). |
+| Exchange two files on nearly full drives | [Swap files](docs/STORAGE-TOOLS.md#swap-two-files) moves virtual drive files in verified batches. Leave room for a working block. |
+| Keep a second copy on another device | [Protect files](docs/STORAGE-TOOLS.md#keep-an-extra-copy) checks each part in two locations. Keep an independent backup, too. |
+| Reconnect a computer I own | [Trusted computers](docs/TRUSTED.md) lets you pair once and opt into reconnecting after a local unlock. |
+
 ## One file across computers
 
-**New in 0.4.0** · [Set up both computers](docs/WIRELESS-DRIVE.md) · [Reconnect](docs/WIRELESS-DRIVE.md#reconnect-a-computer) · [Recover your library](docs/WIRELESS-DRIVE.md#recover-a-library)
+[Set up both computers](docs/WIRELESS-DRIVE.md) · [Reconnect](docs/WIRELESS-DRIVE.md#reconnect-a-computer) · [Recover your library](docs/WIRELESS-DRIVE.md#recover-a-library)
 
 You want to download a 20 GB video. Your laptop can spare 5 GB and a
 desktop on your Wi-Fi has the rest. **Virtual drive** stores encrypted
@@ -57,7 +111,7 @@ to a scene without copying the whole video back.
 
 ### Try it over Wi-Fi
 
-Install **0.4.0 on both computers** and use a trusted private network.
+Install **0.5.0 on both computers** and use a trusted private network.
 Keep both computers awake. Start with a small, backed-up file.
 
 | Step | Where | What to do |
@@ -65,7 +119,7 @@ Keep both computers awake. Start with a small, backed-up file.
 | 1 | Desktop | Open **Wireless**. Choose the network adapter, set a **16 GB** limit and select **Share space**. Pick a private folder. |
 | 2 | Laptop | Open **Virtual drive → Storage**. Set **5 GB**, choose **Add folder** and select a local folder. |
 | 3 | Laptop | Change the limit to **16 GB**, choose **Add computer** and enter the desktop’s single-use invitation privately. Compare the **Storage ID** on both screens. |
-| 4 | Laptop | In **Files**, choose **Add files** for an existing file or **Download** for a direct public HTTPS file link. |
+| 4 | Laptop | Open **Files → Transfers**. Choose **Import files** or **Download** for a [supported HTTPS link](docs/TRANSFERS.md#which-links-work). |
 | 5 | Laptop | Select the completed file, choose **Verify**, then **Open in browser** for a supported video or PDF. |
 
 **Why 16 GB?** A 20 GB file uses about 5 GB locally and 15 GB remotely.
@@ -73,11 +127,29 @@ The extra allowance covers encryption and block rounding. Limits are
 ceilings. A small file may use only one location. You can add other
 computers or USB drives, too.
 
-> [!IMPORTANT]
-> **Keep a separate copy of the files.** Each part lives in one location.
-> A lost drive can make the entire file unreadable. **Recovery → Back up
-> library** saves the map and keys. Update this backup after changes.
-> Libraries with wireless locations require 0.4.0 or later.
+**Keep the devices connected.** By default, losing one location can make a
+split file unreadable. Check access before you leave. **Recovery → Back up
+library** saves the map and keys. Update it after changes and keep separate
+copies of your files.
+
+### Use more than two computers
+
+**One laptop can use several lending computers and external drives at the
+same time.** A [20 GB video](docs/WIRELESS-DRIVE.md#use-more-than-one-host)
+could use about 5 GB on the laptop and 7.5 GB on each of two desktops.
+Leave room for encryption and filesystem overhead. USB drives can supply
+more space.
+
+1. On **each lender**, open **Wireless → Share space**. Choose a separate private folder and set that computer’s limit.
+2. On the **laptop that owns the library**, repeat **Virtual drive → Storage → Add computer** for each invitation. Compare the storage ID with the matching lender. Use **Add folder** for a local drive.
+3. Choose [how to place new files](docs/STORAGE-TOOLS.md#choose-a-destination-for-new-files). In **Files → Check access**, uncheck any computer to see what would still open without it.
+
+The laptop manages the files, map and keys. Each lender supplies encrypted
+storage for one borrower per share. This setup doesn’t let several people
+edit one shared library. Keep the devices holding required parts connected
+or [prepare offline copies](#take-files-with-you) first.
+
+[Pair a computer for future sessions](docs/TRUSTED.md#pair-once) · [Return space to one lender](docs/STORAGE-TOOLS.md#return-space)
 
 ### Choose how to use your space
 
@@ -86,7 +158,7 @@ computers or USB drives, too.
 | Download a single file across computers or drives | [Virtual drive](docs/WIRELESS-DRIVE.md#add-or-download-a-file) |
 | Read a file in a desktop app | [Open as folder](docs/WIRELESS-DRIVE.md#open-a-file) for read-only access |
 | Save directly from a compatible app | [Mount drive](docs/VIRTUAL-DRIVE.md#writable-mounts) with an optional driver, currently experimental |
-| Travel with a complete file | **Save a copy** to a drive with enough room for the whole file |
+| Carry one file across smaller drives | [Take files offline](#take-files-with-you) with the original laptop and its library |
 | Store whole files on a second computer and free laptop space | [Wireless](#borrow-space-from-another-computer) |
 | Make space for an update and restore the original paths later | [Make space](#make-room-for-an-update) |
 
@@ -99,6 +171,8 @@ what it reads. Close the temporary link or unmount when you finish.
 Use **Virtual drive → Storage → Add folder** for each local volume.
 For a laptop and a USB drive, set separate limits and start the download
 inside Borrow Space. Keep both drives connected while the file is open.
+For automatic checkpoints, start with **Files → Transfers**. The quick
+**Add files** and **Download** buttons are one-time operations.
 
 [Watch the 21-second USB example](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Open MP4](https://techvoyager-varun.github.io/BorrowSpace/virtual-drive.mp4) · [Local drive setup](docs/VIRTUAL-DRIVE.md#set-up-the-drive)
 
@@ -161,6 +235,8 @@ optional software. Other apps can cache or download the entire file.
 
 ## Make room for an update
 
+[Estimate the space needed](docs/UPDATES.md) · [Restore only what fits](docs/UPDATES.md#restore-priority-files)
+
 Your laptop has **6 GB free**. An update needs **30 GB**. Enter **24 GB** in
 Borrow Space and choose two drives with 12 GB of usable space each.
 
@@ -206,20 +282,6 @@ and live databases out of the move.
 [How it works](docs/HOW-IT-WORKS.md) &nbsp; · &nbsp; [Privacy](docs/PRIVACY.md) &nbsp; · &nbsp; [Safety and limits](SECURITY.md) &nbsp; · &nbsp; [2,048-file benchmark](docs/PERFORMANCE.md)
 
 ## Build and contribute
-
-**Next version · 0.5.0 in development**
-
-**Which files will still open if I unplug this drive?**
-Use [Check access](docs/STORAGE-TOOLS.md#check-which-files-will-open) to
-try different combinations without disconnecting anything. Prepare only
-the parts you need and test them on the devices you’ll carry.
-
-The [storage tools guide](docs/STORAGE-TOOLS.md) covers extra copies,
-returning space and recovery. You can also try
-[resumable transfers](docs/TRANSFERS.md), [folders](docs/FOLDERS.md),
-[trusted computers](docs/TRUSTED.md) and [update estimates](docs/UPDATES.md).
-The downloads above are 0.4.0. Back up your files and library before
-trying the new catalog format.
 
 <details>
 <summary><strong>Run from source with Python 3.12 and uv</strong></summary>

@@ -7,28 +7,38 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
-## 0.5.0 · Unreleased
+## [0.5.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.5.0) · 31 December 2026
 
-**Development build.** Install it on both computers for the new pairing
-options. Starting a resumable transfer or adding secondary blocks upgrades
-the catalog. Save a recovery kit and independent file copies before trying it.
-Version 0.4.0 cannot open an upgraded catalog.
+**Take files with you.** Check which files will still open when a computer
+goes offline. Borrow Space can copy just the missing parts to your laptop
+and a USB drive, then read back the entire file using only those devices.
 
-- [Choose where new files go](docs/STORAGE-TOOLS.md), prepare files for offline use and verify
-  extra copies on other storage locations.
-- [Resume a transfer](docs/TRANSFERS.md) or [import a folder](docs/FOLDERS.md).
-- Return borrowed capacity, exchange virtual files in verified batches
-  and export intact files from a recovery kit with unavailable locations.
-- [Remember a trusted computer](docs/TRUSTED.md) or request space back.
-- [Estimate update space and restore priority files](docs/UPDATES.md).
-- [Check access](docs/STORAGE-TOOLS.md#check-which-files-will-open) previews
-  which files depend on each location. Offline tests now record the checked
-  revision and warn when it changes.
-- Resume individual batch items and interrupted folder snapshots. Choose
-  where remaining blocks go. Rescue lists all missing locations and
-  exports only the visible, selected files that passed verification.
-- Opt into [automatic reconnect](docs/TRUSTED.md#automatic-reconnect)
-  after a local unlock. Hosts can also request all their space back.
+[Downloads](README.md#downloads) · [59-second demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) · [MP4](https://techvoyager-varun.github.io/BorrowSpace/offline.mp4) · [Several computers](README.md#use-more-than-two-computers) · [Changes since 0.4.0](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.4.0...v0.5.0)
+
+> [!IMPORTANT]
+> [Back up before upgrading](docs/INSTALL.md#upgrade). Use 0.5.0 on both sides
+> of each connection. Resumable transfers, folder imports and extra block
+> copies can upgrade the library to format 3. Version 0.4.0 cannot reopen
+> that library. Save a separate copy of the actual files and a current
+> recovery kit with the map and keys.
+
+| New in this release | What you can do |
+| --- | --- |
+| [Check access](docs/STORAGE-TOOLS.md#check-which-files-will-open) | Preview any combination of devices, see missing bytes and test offline reads. Choose where new files go. |
+| [Transfers](docs/TRANSFERS.md) | Resume individual files or supported HTTPS downloads after a restart. Add another destination for remaining parts. |
+| [Give space back](docs/STORAGE-TOOLS.md#return-space) | Request some or all of a share. Review and move eligible blocks to other locations before releasing space. |
+| [Rescue files](docs/STORAGE-TOOLS.md#recover-intact-files) | Filter results from a recovery kit and export selected, verified files even when another file is incomplete. |
+| [Folders](docs/FOLDERS.md) | Import a read-only folder snapshot, resume it and recover a single path or the entire tree. |
+| [Update calculator](docs/UPDATES.md) | Account for permanent growth after an update and choose which files to restore first. |
+| [Swap files](docs/STORAGE-TOOLS.md#swap-two-files) | Exchange two virtual drive files in small batches when a full temporary copy won’t fit. |
+| [Protect files](docs/STORAGE-TOOLS.md#keep-an-extra-copy) | Put a verified second copy of each part on a different storage location. Choose separate physical devices. |
+| [Trusted computers](docs/TRUSTED.md) | Pair once with each computer. Allow reconnection after unlocking, or keep using one-time invitations. |
+
+### Reliability fixes
+
+- A failed offline or protection test takes priority over an earlier successful check. A changed file needs a fresh test.
+- A versioned kit becomes available only after the new storage map is saved. If publication stops halfway, the library keeps the old parts until a new kit is saved.
+- A resumed transfer checks the source before reusing progress. Folder snapshots preserve relative paths and empty directories.
 
 ## [0.4.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.4.0) · 31 December 2026
 

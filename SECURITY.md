@@ -24,7 +24,7 @@ Include the app version, operating system, filesystem types and the last action
 you took. Use generated files to reproduce the problem. Leave out real files,
 personal paths, screenshots with private details, databases, maps and drive
 IDs. Never send an invitation, viewer link, private download URL, library
-backup, key backup or password.
+backup, pairing record, comparison code, key backup or password.
 
 ## Before your first move
 
@@ -89,13 +89,43 @@ See [what each computer can see](docs/PRIVACY.md#wireless-locations).
 - Prefer a read-only link or folder for viewing. A writable mount lets
   other apps change and delete files. Close them before unmounting.
 
+### Before changing where data lives
+
+Back up the files and save a current kit before using [0.5.0 storage tools](docs/STORAGE-TOOLS.md).
+The first resumable job or extra block copy upgrades the catalog to
+[format 3](docs/INSTALL.md#what-changes-for-an-existing-library). Version
+0.4.0 cannot open it.
+
+| Operation | What to protect |
+| --- | --- |
+| [Transfers](docs/TRANSFERS.md) and [Folders](docs/FOLDERS.md) | Keep the original sources and all locations holding unfinished parts. Recovery kits exclude paused jobs. Treat an exported folder or snapshot as readable data. |
+| **Take files offline** and **Protect files** | Test the exact set of devices you will carry. Use physically separate devices for redundancy. Two folders on a single disk can fail together. |
+| **Swap files** and **Give space back** | Keep all locations connected. If the app asks for a new kit, save it before retrying cleanup. Leave any `.bspool.pending` file intact. |
+| [Rescue files](docs/STORAGE-TOOLS.md#recover-intact-files) | Unlock only a trusted kit. Export verified files to a private folder. The exported contents are readable outside the app. |
+
+### Remembering a computer
+
+[Trusted computers](docs/TRUSTED.md) works with **Virtual drive**. Use a
+private host folder for each borrower. Compare the pairing codes in
+person or through a trusted channel and protect each local pairing with
+its own password. Declining a pairing request leaves the current invited
+session active. **Stop sharing** ends that session.
+
+The host starts sharing each time. [Automatic reconnect](docs/TRUSTED.md#automatic-reconnect)
+needs the borrower to unlock the pairing after reopening the virtual drive.
+If a borrowing computer is lost, [revoke its pairing on the host](docs/TRUSTED.md#stop-or-revoke-access).
+Protect the local data folder and its backups. The [pairing files](docs/PRIVACY.md#trusted-computers)
+are separate from file keys and recovery kits.
+
 ### What happens if Wi-Fi drops?
 
 The borrower can retry a read or an explicit refresh once using the same
 pinned host and shared folder. A short-lived session credential stays in
 memory. Closing the session or choosing **Stop sharing** ends access.
 The app does not automatically replay an uncertain upload or delete request.
-Use a fresh invitation from the original folder to [reconnect](docs/WIRELESS-DRIVE.md#reconnect-a-computer).
+Use a fresh invitation from the original folder to [reconnect](docs/WIRELESS-DRIVE.md#reconnect-a-computer)
+or unlock an approved pairing. Check the affected files before [resuming a
+queued transfer](docs/TRANSFERS.md#resume-after-a-restart).
 
 | Library | What to protect on the borrower | What to back up |
 | --- | --- | --- |

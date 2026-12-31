@@ -4,8 +4,9 @@
 </p>
 
 <a id="install-borrow-space-030"></a>
+<a id="install-borrow-space-040"></a>
 
-# Install Borrow Space 0.4.0
+# Install Borrow Space 0.5.0
 
 [Windows](#windows) · [Windows portable](#windows-portable) · [macOS](#macos) · [Ubuntu](#ubuntu) · [Upgrade](#upgrade) · [Uninstall](#remove-borrow-space)
 
@@ -14,41 +15,54 @@ try the sample without a terminal, Python or a Borrow Space account.
 
 | Computer | Download | How it opens |
 | :--- | :--- | :--- |
-| **Windows x64** | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-windows-x64-setup.exe) | Adds Borrow Space to Start for your account |
-| Windows x64 · portable | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-windows-x64.zip) | Run from an extracted folder |
-| **macOS** · Apple silicon or Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-macos-universal2.zip) | Drag the app into Applications |
-| **Ubuntu 24.04 x64** | [Linux TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-linux-x64.tar.gz) | Extract the folder in Home |
+| **Windows x64** | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-windows-x64-setup.exe) | Adds Borrow Space to Start for your account |
+| Windows x64 · portable | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-windows-x64.zip) | Run from an extracted folder |
+| **macOS** · Apple silicon or Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-macos-universal2.zip) | Drag the app into Applications |
+| **Ubuntu 24.04 x64** | [Linux TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-linux-x64.tar.gz) | Extract the folder in Home |
 
 Download from the [project website](https://techvoyager-varun.github.io/BorrowSpace/#downloads) or the
-[GitHub release](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.4.0). GitHub’s **Source code**
-links are for developers. Already using Borrow Space? [Upgrade both
-computers](#upgrade) before adding a wireless location to a virtual drive.
+[GitHub release](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.5.0). GitHub’s **Source code**
+links are for developers. [Check the download](#verify-the-download)
+before opening or extracting it.
+
+> [!IMPORTANT]
+> **Upgrading an existing virtual drive?** Back up the files and save a
+> current recovery kit first. Install 0.5.0 on both computers. Starting a
+> resumable transfer or storing extra copies upgrades the catalog to
+> format 3. **0.4.0 cannot reopen it.** Read the [upgrade steps](#upgrade).
 
 ## Choose what to try first
 
 | I want to… | Start here |
 | --- | --- |
 | Explore without connecting a drive | **[Try a sample](#try-the-sample)** shows a move and restore with six fictional files. |
+| Leave a computer at home | **[Files → Check access](STORAGE-TOOLS.md#check-which-files-will-open)** in Virtual drive shows which parts you still need. [Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo). |
+| Pause a large transfer and continue later | Start in **[Virtual drive → Files → Transfers](TRANSFERS.md)** for files or supported HTTPS downloads. Use **[Tools → Folders](FOLDERS.md)** for a folder snapshot. |
 | Save a single file across my laptop and an external drive | **[Virtual drive](VIRTUAL-DRIVE.md#set-up-the-drive)** stores encrypted parts on several drives. [Watch the 21-second example](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo). |
 | Split one file between two computers | **[Virtual drive → Storage → Add computer](WIRELESS-DRIVE.md#set-up-both-computers)** stores parts on your other computer. [Watch the walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo). |
-| Make room for an update | **[Make space](#make-room-for-an-update)** moves whole files temporarily. |
+| Make room for an update | **[Update calculator](UPDATES.md)** estimates how much to [move](#make-room-for-an-update) and whether the files will fit afterward. |
 | Keep whole files on a second computer | **[Wireless](WIRELESS.md)** stores each complete encrypted file on the host. |
 
 **Open in browser**, direct downloads and imports work without a mount
-driver.
+driver. The [storage tools guide](STORAGE-TOOLS.md) also covers extra
+copies, returning space, swapping files and recovery.
 
 ## Two computers on Wi-Fi
 
-Install **0.4.0 on both computers**. Keep both awake on the same trusted
-private Wi-Fi or Ethernet network. The computer with spare space always
-starts in **Wireless → Share space**. Choose a private local folder there.
+Install **0.5.0 on both computers**. Keep both awake on the same trusted
+private Wi-Fi or Ethernet network. For the first connection, the computer
+with spare space starts in **Wireless → Share space**. Choose a private local folder there.
 Send the single-use invitation privately and use it within 10 minutes.
 
 | On the computer that needs space | Where to paste the invitation |
 | --- | --- |
 | [Split a file between the two computers](WIRELESS-DRIVE.md) | Add a local folder in **Virtual drive → Storage**, then choose **Add computer**. For a 20 GB file, try a 5 GB local limit and 16 GB on the other computer to leave room for overhead. |
 | [Keep a whole file on the host](WIRELESS.md#connect-the-computers) | Open **Wireless → This computer needs space** and choose **Connect**. |
-| [Return to a previously added computer](WIRELESS-DRIVE.md#reconnect-a-computer) | In **Virtual drive → Storage**, select the existing computer and choose **Reconnect**. Match the **Storage ID** on both screens. |
+| [Reconnect with a new invitation](WIRELESS-DRIVE.md#reconnect-a-computer) | In **Virtual drive → Storage**, select the existing computer and choose **Reconnect**. Match the **Storage ID** on both screens. |
+
+To reuse a pairing, follow [Trusted computers](TRUSTED.md). The host
+starts **Share again** and the borrower unlocks the saved pairing.
+Whole-file **Wireless** still uses single-use invitations.
 
 For desktop apps that need a file path, check the extra software for a
 [read-only folder](WIRELESS.md#open-as-folder) or a
@@ -56,7 +70,8 @@ For desktop apps that need a file path, check the extra software for a
 
 ## Open the app
 
-Search for **Borrow Space** in your desktop menu after installation.
+Search for **Borrow Space** in your desktop menu after installation or
+use the extracted app directly for portable downloads.
 Download filenames and the [data folder](#where-recovery-data-lives) keep
 the spelling `BorrowSpace` so existing sessions and keys stay in place.
 
@@ -68,7 +83,7 @@ system protection blocks the app, stop and leave the protection on.
 
 ### Windows
 
-1. Save [BorrowSpace-0.4.0-windows-x64-setup.exe](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-windows-x64-setup.exe)
+1. Save [BorrowSpace-0.5.0-windows-x64-setup.exe](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-windows-x64-setup.exe)
    in **Downloads**. Windows 10 or 11 on an Intel or AMD x64 PC is required.
 2. In **File Explorer → Downloads**, double-click the setup file. Choose
    **Install**. Setup installs for your account without administrator rights.
@@ -81,7 +96,7 @@ Your session records live in a [separate folder](#where-recovery-data-lives).
 
 ### Windows portable
 
-1. Save the [portable ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-windows-x64.zip).
+1. Save the [portable ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-windows-x64.zip).
    Right-click it in File Explorer and choose **Extract All → Extract**.
 2. Open the extracted **Borrow Space** folder and double-click `Borrow Space.exe`.
    If Windows hides extensions, look for the file with type **Application**.
@@ -95,7 +110,7 @@ original computer under your Windows account.
 
 ### macOS
 
-1. Save the [Mac Universal ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-macos-universal2.zip).
+1. Save the [Mac Universal ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-macos-universal2.zip).
    The same download contains code for Apple silicon and Intel.
 2. In **Finder → Downloads**, double-click the ZIP if your browser hasn’t
    already extracted it. Drag `Borrow Space.app` into **Applications**.
@@ -106,7 +121,7 @@ same archive on Intel and Apple silicon. Choose local APFS storage for transfers
 
 ### Ubuntu
 
-1. Save the [Linux archive](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-linux-x64.tar.gz).
+1. Save the [Linux archive](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-linux-x64.tar.gz).
    Use a desktop session with X11 or XWayland.
 2. In **Files → Downloads**, right-click the archive and choose **Extract** or
    **Extract Here**. Move the extracted folder to a location in **Home**
@@ -141,7 +156,7 @@ The check is available for the version currently on the website. For
 independent checks or older versions, use the checksum file from that
 version’s release.
 
-[SHA256SUMS.txt for 0.4.0](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/SHA256SUMS.txt) · [Manual checks](BUILD.md#check-a-download-manually)
+[SHA256SUMS.txt for 0.5.0](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/SHA256SUMS.txt) · [Manual checks](BUILD.md#check-a-download-manually)
 
 ## Choose compatible drives
 
@@ -181,19 +196,21 @@ files and requires no spare drive.
 | Step | In Borrow Space |
 | --- | --- |
 | 1. Choose files | In **Make space**, drop a local folder onto **Source folder**. Choose a folder inside a drive, such as a folder of exported videos. |
-| 2. Set the goal | Enter the **additional** space needed. If an update needs 30 GB free and you have 6 GB, enter 24 GB. One GB is 1,000 MB. |
+| 2. Set the goal | Enter the **additional** space needed. If an update needs 30 GB free and you have 6 GB, enter 24 GB. Alternatively, open **[Update calculator](UPDATES.md)** and enter the **total** 30 GB requirement there. |
 | 3. Pick spare drives | Select one or more other local volumes. **Refresh** checks newly connected drives. **Use a folder on another drive** selects a particular destination. |
 | 4. Review | Choose **Preview moves**. Check the files, sizes and destinations. **Exclude selected** recalculates the plan. Clear any filter and review the full list before confirming. |
 | 5. Move | Confirm your backup and choose **Move … files**. Keep all drives connected until **Files on spare drives** appears. Check the original drive's free space before starting the update. |
 | 6. Bring files back | When you have enough room on the original drive, open **Restore → Restore files**. Wait for **Files back in place**, then open a few returned files and check them against your backup. |
 
-**Need one file now?** Open **Restore**, select one row and choose **Save a copy**.
+**Need one file now?** Before starting a restore, select one row in
+**Restore** and choose **Save a copy**.
 [Open a working copy](USING-FILES.md) in your usual app while the rest of the
 session stays on the spare drives.
 
-An update can permanently use some of the free space. If the files no longer
-fit, free more room on the original drive before restoring. Leave the spare
-folders and the journal intact. See [recovery after a pause](RECOVERY.md).
+If the update used more space than expected, choose **Restore → What fits?**
+to [bring back a selection first](UPDATES.md#restore-priority-files).
+Leave the spare folders and journal intact until every file is home.
+See [recovery after a pause](RECOVERY.md).
 
 ## Upgrade
 
@@ -218,18 +235,24 @@ folders and the journal intact. See [recovery after a pause](RECOVERY.md).
 
 ### What changes for an existing library
 
-| What you use | What to expect after installing 0.4.0 |
+Open the existing library on the original computer. Check one familiar file
+with **Files → Verify** before making changes. Simply installing the app
+leaves the library format unchanged.
+
+| What you use | What to expect after installing 0.5.0 |
 | --- | --- |
-| **Virtual drive** with local drives only | Open the existing library on the original computer. Local catalogs and new local-only `.bspool` backups stay in format 1. No import is needed. |
-| **Virtual drive → Add computer** | Adding the first computer switches the catalog to format 2 immediately. New `.bspool` backups also use format 2. **0.3.0 cannot open either.** Make a fresh backup after adding the computer and after every change. |
+| Existing local or wireless **Virtual drive** | The app reads catalogs in formats 1 and 2. Adding a computer to a format 1 library switches it to format 2, which requires 0.4.0 or later. Reconnect the original storage folders. |
+| **[Transfers](TRANSFERS.md)** and **[Folders](FOLDERS.md)** | Saving a resumable job or folder checkpoint upgrades the catalog to format 3. Finishing or discarding the job leaves the catalog in format 3. |
+| **[Take files offline](STORAGE-TOOLS.md#prepare-for-a-trip)** and **[Protect files](STORAGE-TOOLS.md#keep-an-extra-copy)** | Storing extra blocks also upgrades the catalog to format 3. Releasing copies later does not reverse the upgrade. |
+| **[Recovery](STORAGE-TOOLS.md#recover-intact-files)** | A new `.bspool` kit uses format 3 when it includes extra copies. Save a new kit after changes. It holds the map and keys. Keep the file contents, the original catalog and unfinished transfer sources separately. |
 | Whole-file **Wireless** | Share the same parent folder and use a new invitation in **Wireless → Connect**. Your local `wireless.sqlite` and `.bskeys` backups belong to this mode only. |
 | **Make space** | Open **Restore** on the original computer. Check that the active session appears before resuming. Sessions from 0.1 keep their maps. The first upgrade from 0.1.0 converts completed records to summaries. |
 
-Keep using 0.4.0 for a library that includes computers. **Disconnect**
-leaves the computer registered. Removing the last wireless location with
-**Remove empty drive** returns the catalog to format 1 only after its data
-and pending cleanup are gone. Previously saved backups keep their original
-format. Never replace a current library with an older snapshot to downgrade.
+**Keep using 0.5.0 for a format 3 library.** If an older version refuses
+to open it, check the shortcut and launch 0.5.0 from the same account.
+Leave the storage folders and current catalog intact. Older kits can point
+to blocks that have since moved. Never replace a current library with an
+older snapshot to downgrade.
 
 ### Where recovery data lives
 
@@ -253,12 +276,19 @@ private. The databases contain decryption keys.
 | **Wireless** | `wireless.sqlite` | [Back up keys](WIRELESS.md#store-files-and-free-space) creates a password-protected `.bskeys` file. Keep the encrypted files on the host. |
 
 Both backups contain information needed to find and decrypt your files.
-Keep independent copies of the file contents too.
+Keep independent copies of the file contents too. Saved [trusted computer
+pairings](TRUSTED.md) live separately in the `trusted` folder. After
+recovery on a new computer, connect with a fresh invitation and pair again.
 
 ## Remove Borrow Space
 
+Check **Virtual drive → Files → Transfers** and **Tools → Folders** for
+unfinished jobs. Keep the originals and finish any work you need. To
+end trusted access, [revoke the pairing on the host](TRUSTED.md#stop-or-revoke-access).
+
 For virtual files, choose **Save a copy** for each file you need outside
-the app. Open the saved copies, back them up and close any open links
+the app. For folder snapshots, [export the contents](FOLDERS.md#browse-and-save).
+Open the saved copies, back them up and close any open links
 or mounts. Preserve the [library and storage folders](VIRTUAL-DRIVE.md#recover-the-library).
 
 For wireless files, choose **Bring back** for each file you still need and

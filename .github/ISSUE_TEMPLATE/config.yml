@@ -3,6 +3,9 @@ contact_links:
   - name: Recover files after a stopped transfer
     url: https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/RECOVERY.md
     about: Find your files, reconnect drives and resume or undo a move.
+  - name: Check access or recover a virtual file
+    url: https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/STORAGE-TOOLS.md
+    about: Find missing parts, prepare files for travel and export intact files.
   - name: Report possible data loss or private information exposure
     url: https://github.com/techvoyager-varun/BorrowSpace/security/advisories/new
     about: Send a private report without publishing file names, paths or drive IDs.

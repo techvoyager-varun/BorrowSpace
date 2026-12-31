@@ -5,13 +5,12 @@
 
 # Pause and resume a transfer
 
-**Development build** · [Run 0.5.0 from source](BUILD.md#run-from-source) · [Storage tools](STORAGE-TOOLS.md)
+[Install 0.5.0](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [Check offline access](STORAGE-TOOLS.md#check-which-files-will-open)
 
 Open **Virtual drive → Files → Transfers** or **Tools → Transfers**.
 The number beside **Transfers** counts unfinished jobs across sessions.
-The queue keeps unfinished imports and
-supported HTTPS downloads across restarts. Each completed file appears
-in **Files** immediately. Originals stay in place.
+The queue keeps unfinished imports and supported HTTPS downloads across
+restarts. Each completed file appears in **Files**. Originals stay in place.
 
 [Start](#start-a-transfer) · [File batches](#resume-part-of-a-batch) · [Restart](#resume-after-a-restart) · [Add storage](#finish-on-another-drive) · [Troubleshoot](#if-a-transfer-stops) · [Privacy](#what-stays-on-disk)
 
@@ -53,7 +52,8 @@ Suppose you select 100 photos and run out of space while saving the 28th.
 | 28 | **Transfers** | Check the saved and remaining amounts. Add storage and resume the file. |
 | 29–100 | **Transfers**, with no blocks saved | Start any of these files first, or select several and resume them together. |
 
-Select one row, or use **Shift** for a range and **Ctrl** on Windows
+You can resume several local files together. Resume folders and HTTPS
+downloads one at a time. Select one row, or use **Shift** for a range and **Ctrl** on Windows
 or Linux or **Command** on macOS for individual rows. Choose **Resume**,
 then select the matching original files in the picker. Their order
 doesn't matter. If a file has changed, completed files stay available.
@@ -109,7 +109,7 @@ Suppose a 50 GB download has 47 GB saved and a drive fills up.
 | 4 | Return to **Tools → Transfers** and select the unfinished file. Under **Resume destination**, pick the new location or leave **Automatic** selected. |
 | 5 | Choose **Resume** and supply the original source. Verify the finished file in **Files**. |
 
-**Automatic** follows your [placement rule](STORAGE-TOOLS.md). Choosing
+**Automatic** follows your [placement rule](STORAGE-TOOLS.md#choose-a-destination-for-new-files). Choosing
 one location sends only the remaining parts there. If that location
 fills up, select another and resume again. The choice resets when you
 close **Transfers**. Existing parts stay where they are.

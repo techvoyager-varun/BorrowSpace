@@ -8,7 +8,7 @@
 | Storage | How it works | Where to look |
 | :--- | :--- | :--- |
 | **Make space** | Whole files, a local session journal and a map on each spare | [Follow a local move](#1-find-a-fit) |
-| **Virtual drive** | Encrypted parts and a catalog that maps each file across local drives | [Follow a virtual file](#virtual-drive) |
+| **Virtual drive** | Encrypted parts and a catalog that maps each file across local drives and computers | [Follow a virtual file](#virtual-drive) |
 | **Wireless** | Encrypted files on another computer and a private key library on the borrower | [Wireless transfers](#wireless-transfers) |
 
 Follow a single file, `Summer/Trip.mp4`, from the selected folder to a
@@ -29,6 +29,11 @@ so the preview may overshoot or miss a possible fit.
 
 **A preview does not move data.** Change the goal or exclude any files
 you want to keep. Recheck the entire plan before approving.
+
+For an installer, the [Update calculator](UPDATES.md) estimates how much
+to move from the peak free-space requirement. A permanent increase can
+still prevent a full restore. Enter it separately to estimate how many
+files will fit after installation.
 
 ## 2. Record the plan
 
@@ -96,6 +101,11 @@ files already moved and leaves untouched originals alone. On retry, the app
 uses saved checksums to reconcile duplicate or surviving copies. A different
 file at an original location requires your attention.
 
+[What fits?](UPDATES.md#restore-priority-files) proposes the smallest
+eligible files first, using current free space and your chosen margin.
+**Restore selected** returns only the chosen files. The session stays open
+until the rest return or their status is resolved.
+
 When the session finishes, the app tries to remove matching recovery maps
 and empty numbered folders. It leaves unrelated files in place. The journal
 keeps a limited summary and removes completed file records.
@@ -107,18 +117,19 @@ the source of an import. It can store one logical file in multiple locations.
 
 | Operation | How Virtual drive handles it |
 | --- | --- |
-| Place | Alternate 1 MiB blocks across available locations. Skip a location when the next block exceeds its limit or free space after the reserve. |
+| Place | By default, alternate blocks of up to 1 MiB across available locations. [Placement rules](STORAGE-TOOLS.md#choose-a-destination-for-new-files) can prefer local drives or leave the first location until last. Each block must fit within the remaining limit and free space after the reserve. |
 | Protect | Encrypt with a per-file AES-256-GCM key and a fresh nonce per block. Authenticate the file ID, position, storage ID, block ID and length. Each block adds 28 bytes before filesystem overhead. |
 | Stage | Record cleanup entries before writing. Flush each new block and read it back to check its SHA-256 digest. At most four block writes run together. |
 | Publish | Commit the new block map and revision together in SQLite. Until then the old revision remains readable. Clean up previous blocks only after commit. |
 | Read | Locate the blocks covering the requested byte range. Check their identity, length, digest and authentication tags before returning plaintext. |
-| Edit | Write replacement blocks for the affected range. One write commits at a time. An application saving in multiple calls can still leave a partially edited file if it stops. |
+| Edit | Write replacement blocks for the affected range. Extra offline or protection copies prevent content edits. An application saving in multiple calls can still leave a partially edited file if it stops. |
 | Recover | An interrupted operation can leave unreferenced blocks. Cleanup requires the original volume, marker and known digest. Altered files remain untouched. |
 
 ### Placement across computers
 
 A [wireless virtual drive](WIRELESS-DRIVE.md) can use local folders and
-paired computers together. For each location, the planner applies the
+multiple [paired computers](WIRELESS-DRIVE.md#use-more-than-one-host)
+together. For each location, the planner applies the
 disk reserve, remaining library limit and, for a computer, the host’s
 remaining allowance. It counts how many full encrypted blocks fit and
 adds the largest usable remainder for the final block. Two half-block
@@ -137,14 +148,44 @@ and the maximum size of a single file can differ.
 | Upload | The host writes and verifies the encrypted bytes before acknowledging the block. A lost confirmation leaves the previous file map in place. |
 | Cleanup | After reconnection, cleanup checks the staged object against its recorded digest. A missing object counts as already removed only after checking the original storage folder. Changed objects stay in place. |
 
-Adding the first wireless location switches the catalog and new backups
-to [format 2](INSTALL.md#what-changes-for-an-existing-library). Existing
-local-only libraries keep format 1.
+The invitation retry window applies to one-time connections. A host that
+starts [trusted sharing](TRUSTED.md) can accept its approved borrower
+again until sharing stops. Automatic reconnect requires a local unlock
+each time the borrower opens the virtual drive.
 
-This is capacity pooling without redundancy. The catalog and every drive
-holding a part of the file must survive. A library backup is a snapshot.
-Recovery verifies every referenced block before committing the replacement
-catalog. The encrypted snapshot size limit is 64 MiB.
+### Offline access and protection
+
+With one copy of each part, all locations holding those parts are needed.
+[Check access](STORAGE-TOOLS.md#check-which-files-will-open) groups blocks
+by their possible locations. It counts a block as missing only when none
+of its locations are selected. A preview reads the map. **Test offline**
+reads and checks every part using the selected local devices.
+
+| Action | What changes |
+| --- | --- |
+| [Take files offline](STORAGE-TOOLS.md#prepare-for-a-trip) | Copy only missing blocks to selected local drives and test the resulting set. Original parts stay in place. |
+| [Protect files](STORAGE-TOOLS.md#keep-an-extra-copy) | Check each original and a second copy on another location. Independent physical devices are essential. |
+| [Give space back](STORAGE-TOOLS.md#return-space) | Relocate eligible blocks, verify the new storage and retire old parts. A host request sets a ceiling for the session. The borrower reviews the move. |
+| [Swap files](STORAGE-TOOLS.md#swap-two-files) | Exchange two eligible files in batches using limited working space. After interruption the committed batches remain in their new locations. |
+
+### Interrupted work and recovery kits
+
+[Transfers](TRANSFERS.md) saves unfinished jobs in the catalog. Resume
+checks the source and saved blocks before writing more. A [folder snapshot](FOLDERS.md)
+groups many paths in a single virtual item, so smaller files share blocks.
+The recovery kit excludes unfinished jobs.
+
+Adding a wireless location requires at least catalog format 2. Resumable
+jobs, including folder imports, and extra block copies require
+[format 3](INSTALL.md#what-changes-for-an-existing-library). Recovery kits
+use format 3 only when they include extra copies. Each encrypted kit has
+a 64 MiB limit and contains a map and keys. Back up actual files separately.
+
+During a relocation with [versioned kits](STORAGE-TOOLS.md#recover-intact-files)
+enabled, the app writes a pending kit, commits the new map, publishes the
+kit and only then permits cleanup of old blocks. Full recovery verifies
+all referenced blocks. [Rescue files](RECOVERY.md#rescue-complete-files)
+can export intact files when only some locations are available.
 
 [Catalog](../src/borrowspace/pool/store.py) · [Block format](../src/borrowspace/pool/blocks.py) · [Recovery](../src/borrowspace/pool/recovery.py)
 
@@ -178,6 +219,9 @@ identities. They check the bytes on disk as well as the session status.
 
 | Interruption or conflict | Expected result |
 | --- | --- |
+| [A swap stops around a map commit](../tests/test_swap_crash.py) | A pending kit stays unpublished until the new map commits. If publication fails, the old blocks remain until a fresh kit is saved. |
+| [A transfer stops and resumes](../tests/test_pool_jobs.py) | Saved progress is checked against the source before remaining blocks are written. |
+| [A file loses access to a device](../tests/test_pool_availability.py) | The preview counts bytes missing from the chosen set and recognizes alternate copies. |
 | [A wireless virtual drive loses a connection mid-read](../tests/test_pool_peer.py) | The reader discards the partial response and can retry the original range once. An uncertain write or deletion is never replayed automatically. |
 | [A shared storage folder is missing during library recovery](../tests/test_pool_wireless.py) | Recovery leaves the destination catalog empty. Reconnect all original locations and retry with fresh invitations. |
 | [The group cannot save its checksums](../tests/test_groups.py) | The original files remain in place. The group can be retried. |
