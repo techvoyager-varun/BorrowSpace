@@ -321,14 +321,33 @@ class Engine:
         with _exclusive(self.db.path), self.db.transfer_connection():
             return self._run(restore, cancel, progress)
 
-    def _run(self, restore, cancel, progress):
+    def restore_selected(
+        self, session, indices, *, cancel=lambda: False, progress=lambda event: None
+    ):
+        """Return chosen parked files, retaining the entire journal until all are home."""
+        indices = frozenset(indices)
+        with _exclusive(self.db.path), self.db.transfer_connection():
+            job = self.db.get()
+            if job is None or job != session or job.phase not in {"parked", "restoring"}:
+                raise Conflict("This session changed. Refresh before restoring selected files.")
+            if not indices or any(
+                type(i) is not int
+                or not 0 <= i < len(job.moves)
+                or job.moves[i].state != "parked"
+                or not job.moves[i].digest
+                for i in indices
+            ):
+                raise Conflict("Select only files that still need to be restored.")
+            return self._run(True, cancel, progress, indices=indices)
+
+    def _run(self, restore, cancel, progress, indices=None):
         job = self.db.get()
         if not job:
             raise ValueError("There is no active transfer.")
         if not restore and job.phase in {"restoring", "parked"}:
             raise ValueError("Only Restore is available for this session.")
         self.db.change(job.id, "restoring" if restore else "parking")
-        transfer = _Transfer(job, restore, cancel, progress)
+        transfer = _Transfer(job, restore, cancel, progress, indices)
         with ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="copy") as pool:
             for indices in transfer.groups():
                 if transfer.cancelled():
@@ -396,7 +415,7 @@ def _run_group(pool, indices, transfer, db):
 
 
 class _Transfer:
-    def __init__(self, job, restore, cancel, progress):
+    def __init__(self, job, restore, cancel, progress, indices=None):
         self.job = job
         self.restore = restore
         self.cancel = cancel
@@ -408,6 +427,13 @@ class _Transfer:
         # Include trailing completed files even when the last live pair fills a
         # group and reports progress before the iterator reaches the end.
         self.done = sum(m.size for m in job.moves if m.state in self.finished)
+        self.positions = None
+        if indices is not None:
+            # Keep original journal indices, including on a sorted table.
+            # Only progress labels use compact, selection-relative positions.
+            self.positions = {i: pos for pos, i in enumerate(sorted(indices), 1)}
+            self.total = sum(job.moves[i].size for i in indices)
+            self.done = 0
         self.reported = 0
         self.last = 0.0
         self.partial = {}
@@ -427,6 +453,8 @@ class _Transfer:
         """Keep plan order. Share the source drive between at most two large files."""
         pending = []
         for i, m in enumerate(self.job.moves):
+            if self.positions is not None and i not in self.positions:
+                continue
             if m.state in self.finished:
                 continue
             large = m.size > SMALL
@@ -472,8 +500,8 @@ class _Transfer:
                         Path(m.src).name,
                         self.reported,
                         self.total,
-                        i + 1,
-                        len(self.job.moves),
+                        self.positions[i] if self.positions is not None else i + 1,
+                        len(self.positions) if self.positions is not None else len(self.job.moves),
                     )
                 )
                 self.last = now

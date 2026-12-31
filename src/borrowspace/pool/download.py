@@ -1,5 +1,6 @@
 """A user-requested HTTPS stream. No proxy, cookies, staging file or redirect history."""
 
+import hashlib
 import ipaddress
 import re
 import socket
@@ -16,6 +17,10 @@ _MAX_REDIRECTS = 5
 _MAX_READ = 4 * 1024**2
 _BAD_LINK = "Use a public HTTPS file link without a username or password."
 _INTERRUPTED = "The download stopped before the entire file arrived. Check the link and try again."
+
+
+class ResumeUnavailable(ValueError):
+    """A message safe to show without revealing any private URL or response details."""
 
 
 def _public_socket(host: str, port: int) -> socket.socket:
@@ -94,7 +99,7 @@ def _link(value: str, base: str = "") -> str:
         raise ValueError(_BAD_LINK) from None
 
 
-def _request(stack: ExitStack, link: str) -> HTTPResponse:
+def _request(stack: ExitStack, link: str, *, resume=None) -> HTTPResponse:
     try:
         parts = urlsplit(link)
         host = parts.hostname.encode("idna").decode("ascii")
@@ -103,9 +108,11 @@ def _request(stack: ExitStack, link: str) -> HTTPResponse:
             target += "?" + quote(parts.query, safe="/%?:@!$&'()*+,;=")
         client = _Connection(host, parts.port or 443, context=_tls(), timeout=_TIMEOUT)
         stack.enter_context(closing(client))
-        client.request(
-            "GET", target, headers={"Accept-Encoding": "identity", "Connection": "close"}
-        )
+        headers = {"Accept-Encoding": "identity", "Connection": "close"}
+        if resume is not None:
+            offset, validator = resume
+            headers.update({"Range": f"bytes={offset}-", "If-Range": validator})
+        client.request("GET", target, headers=headers)
         return stack.enter_context(client.getresponse())
     except ssl.SSLCertVerificationError:
         raise OSError("Cannot verify the download server’s certificate.") from None
@@ -115,9 +122,13 @@ def _request(stack: ExitStack, link: str) -> HTTPResponse:
 
 
 class _Source:
-    def __init__(self, response: HTTPResponse):
+    def __init__(self, response: HTTPResponse, link: str, *, offset=0, total=None):
         headers = response.headers
-        if response.status != 200 or "Content-Range" in headers:
+        if offset:
+            ranges = headers.get_all("Content-Range", [])
+            if response.status != 206 or ranges != [f"bytes {offset}-{total - 1}/{total}"]:
+                raise ResumeUnavailable("The download changed or the server refused to resume it.")
+        elif response.status != 200 or "Content-Range" in headers:
             raise ValueError("The server did not offer a complete file. Check the direct link.")
         lengths = [value.strip(" \t") for value in headers.get_all("Content-Length", [])]
         if (
@@ -130,8 +141,45 @@ class _Source:
         encodings = headers.get_all("Content-Encoding", [])
         if encodings and (len(encodings) != 1 or encodings[0].strip(" \t").lower() != "identity"):
             raise ValueError("The server must send the file without content encoding.")
-        self.size = self._remaining = int(lengths[0])
+        self._remaining = int(lengths[0])
+        self.size = self._remaining + offset
+        if offset and self.size != total:
+            raise ResumeUnavailable("The server returned a different file size.")
+        self._link = link
         self._response = response
+
+    def _validator(self):
+        values = self._response.headers.get_all("ETag", [])
+        if len(values) != 1 or not re.fullmatch(r'"[!#-~]{1,1024}"', values[0]):
+            raise ResumeUnavailable(
+                "This server does not provide a strong version tag. "
+                "Use Download in Files for a one-time transfer."
+            )
+        return values[0]
+
+    def identity(self):
+        # Validators are scoped to the resource. Never persist the URL or the raw tag.
+        resource = self._link.partition("#")[0]
+        return hashlib.sha256((resource + "\n" + self._validator()).encode()).digest()
+
+    @contextmanager
+    def remaining(self, offset):
+        """Issue a conditional range request only to the just-verified final URL."""
+        if not 0 <= offset < self.size:
+            raise ValueError("Invalid download position.")
+        if not offset:
+            yield self
+            return
+        # The caller supplied the link anew. Get the current validator over HTTPS
+        # and close the full response before requesting just the remaining bytes.
+        tag = self._validator()
+        self._response.close()
+        with ExitStack() as stack:
+            reply = _request(stack, self._link, resume=(offset, tag))
+            source = _Source(reply, self._link, offset=offset, total=self.size)
+            if source._validator() != tag:
+                raise ResumeUnavailable("The download changed. Keep the original transfer paused.")
+            yield source
 
     def read(self, n: int) -> bytes:
         """Read at most one block, rejecting a short body before it can be published."""
@@ -163,5 +211,5 @@ def download(url: str):
                     raise ValueError("Cannot follow the redirects. Try a direct HTTPS file link.")
                 link = _link(locations[0], link)
                 continue
-            yield _Source(response)
+            yield _Source(response, link)
             return

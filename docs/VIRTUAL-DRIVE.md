@@ -20,6 +20,9 @@ unreadable.** Keep a separate backup of the actual data.
 
 ## Choose the right mode
 
+Trying the **0.5.0 development build**? See [Storage tools](STORAGE-TOOLS.md)
+for offline copies, file placement and recovery when a device is missing.
+
 | Goal | Open | What happens |
 | --- | --- | --- |
 | Download a large file across local drives | **Virtual drive → Storage → Add folder** | Borrow Space alternates encrypted parts across the drives you add. |

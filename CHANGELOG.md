@@ -7,6 +7,21 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
+## 0.5.0 · Unreleased
+
+**Development build.** Install it on both computers for the new pairing
+options. Starting a resumable transfer or adding secondary blocks upgrades
+the catalog. Save a recovery kit and independent file copies before trying it.
+Version 0.4.0 cannot open an upgraded catalog.
+
+- [Choose where new files go](docs/STORAGE-TOOLS.md), prepare files for offline use and verify
+  extra copies on other storage locations.
+- [Resume a transfer](docs/TRANSFERS.md) or [import a folder](docs/FOLDERS.md).
+- Return borrowed capacity, exchange virtual files in verified batches
+  and export intact files from a recovery kit with unavailable locations.
+- [Remember a trusted computer](docs/TRUSTED.md) or request space back.
+- [Estimate update space and restore priority files](docs/UPDATES.md).
+
 ## [0.4.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.4.0) · 31 December 2026
 
 **One file across computers.** Use spare space on a desktop over private

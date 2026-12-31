@@ -161,6 +161,31 @@ def test_split_file_browser_seek_offline_verify_save_delete(ui, monkeypatch):
     assert len(d.drives) == 1 and ui.drives[0].is_dir()
 
 
+def test_unmount_saves_external_catalog_changes_without_sharing_kit_password(ui):
+    from borrowspace.pool.store import Pool
+
+    ui.add()
+    d = ui.panel
+    kits = ui.root / "kits"
+    kits.mkdir()
+    d.pool.enable_backups(kits, "travel kit password")
+
+    class Drive:
+        running = True
+
+        def close(self):
+            mounted = Pool(d.pool.path)
+            assert mounted.automatic is None
+            mounted.create("edited.txt")
+            mounted.close()
+
+    d.mount = Drive()
+    d.end_access()
+    ui.finish()
+    assert not d.pool.needs_backup()
+    assert len(list(kits.glob("*.bspool"))) == 2
+
+
 def test_busy_mount_stays_locked_and_retries_on_close(ui, qtbot, monkeypatch):
     d = ui.panel
     ui.add()
@@ -688,3 +713,67 @@ def test_manual_refresh_detects_idle_host_loss_without_blocking_local_access(ui,
     assert f"{dialog.file_capacity([10_000_000]):,} bytes" in d.capacity.toolTip()
     d.close()
     ui.finish()
+
+
+def test_tools_offline_review_and_protection(ui, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QDialog, QListWidget
+
+    from borrowspace.pool import organize
+
+    d = ui.panel
+    ui.add()
+    ui.add(1)
+    source = ui.root / "take.txt"
+    source.write_bytes(b"p" * (BLOCK + 5))
+    ui.store(source)
+    item = d.files.selected()
+    d.tabs.button(3).click()
+    assert d.offline_action.isVisible()
+    assert d.kit_action.isEnabled()
+    panels = []
+
+    def take(form):
+        panels.append(form.windowTitle())
+        boxes = form.findChildren(QListWidget)
+        if len(boxes) == 2:
+            assert boxes[0].item(0).checkState() == Qt.Checked
+            boxes[1].item(1).setCheckState(Qt.Unchecked)
+        return QDialog.Accepted
+
+    monkeypatch.setattr(organize.Form, "exec", take)
+    d.offline_action.click()
+    ui.finish()
+    assert len(panels) == 2
+    assert "Verified offline" in d.note.text()
+    assert item == d.pool.get(item.id)
+    assert d.pool.affected(d.drives[1].id) == []
+    d.placement.activated.emit(1)
+    ui.finish()
+    assert d.pool.policy == "local"
+    assert d.placement.currentData() == "local"
+    d.tabs.button(2).click()
+    assert "updating" in d.kit_status.text()
+
+
+def test_review_return_before_any_move(ui, monkeypatch):
+    from PySide6.QtWidgets import QDialog
+
+    from borrowspace.pool import organize
+
+    d = ui.panel
+    ui.add()
+    ui.add(1)
+    file = ui.root / "return.txt"
+    file.write_bytes(b"sample")
+    ui.store(file)
+    d.tabs.button(3).click()
+    monkeypatch.setattr(organize.Form, "exec", lambda *_: QDialog.Accepted)
+    monkeypatch.setattr(organize, "confirm", lambda *args: False)
+    d.return_action.click()
+    ui.finish()
+    assert d.drives[0].used and not d.drives[1].used
+    monkeypatch.setattr(organize, "confirm", lambda *args: True)
+    d.return_action.click()
+    ui.finish()
+    assert d.drives[1].used and not d.drives[0].used

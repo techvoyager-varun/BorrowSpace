@@ -33,6 +33,10 @@ from ..window import Worker, short
 from .access import _INLINE, Access
 from .library import Library, Reader
 from .peer import Host, Peer, _address
+from .trust import HOST, TrustStore
+from .trust_ui import approve_host, manage_host, request_space
+from .trust_ui import manage_computer as manage_computer
+from .trust_ui import request_hint as request_hint
 
 
 def interfaces():
@@ -97,6 +101,7 @@ class Wireless(QDialog):
         self.resize(938, 656)
         self.setMinimumSize(756, 555)
         self.peer = self.host = self.job = self.library = None
+        self.approved = False
         self.bridge = self.mount = self.reader = None
         self.items = []
         self.clock = QTimer(self)
@@ -140,8 +145,7 @@ class Wireless(QDialog):
         offer.addWidget(text("This computer has space", "section"))
         offer.addWidget(
             text(
-                f"Choose a private folder on a local drive. {APP_NAME} creates an encrypted "
-                "storage folder inside it. Existing files stay private.",
+                "Choose a private local folder to hold encrypted data from your other computer.",
                 "body",
                 True,
             )
@@ -160,21 +164,20 @@ class Wireless(QDialog):
         offer.addWidget(row(text("Storage limit", "strong"), None, self.limit))
         offer.addWidget(
             text(
-                "Existing wireless files count toward this limit. Only give the code to "
-                "your other computer.",
+                "Existing files count toward the limit. Keep invitations private.",
                 "muted",
                 True,
             )
         )
         offer.addStretch()
         self.share = button("Share space", self.choose_host, "dark")
-        offer.addWidget(self.share)
+        self.trusted = button("Trusted sharing", lambda: manage_host(self), "outline")
+        offer.addWidget(row((self.share, 1), self.trusted))
         guest, take = box(role="panel", pad=21, gap=12)
         take.addWidget(text("This computer needs space", "section"))
         take.addWidget(
             text(
-                "Get an invitation from the other computer. Your files are encrypted here "
-                "before they travel over the network.",
+                "Use a private invitation for whole files. For split files, use Virtual drive.",
                 "body",
                 True,
             )
@@ -224,14 +227,23 @@ class Wireless(QDialog):
         self.invite.setAccessibleName("Single-use invitation")
         self.invite.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         layout.addWidget(self.invite)
-        layout.addWidget(
-            text(
-                "Keep the code private. Use a trusted way to transfer it. Clipboard managers "
-                "and synced clipboards can keep a copy. Never post it in a report.",
-                "muted",
-                True,
-            )
+        self.invite_note = text(
+            "Keep the code private. Use a trusted way to transfer it. Clipboard managers "
+            "and synced clipboards can keep a copy. Never post it in a report.",
+            "muted",
+            True,
         )
+        layout.addWidget(self.invite_note)
+        self.trust_note = text("", "strong", True)
+        self.approve = button("Approve pairing", lambda: approve_host(self), "dark")
+        self.forget_host = button("Revoke pairing", self.revoke_host)
+        self.return_space = button("Request space back", lambda: request_space(self))
+        layout.addWidget(self.trust_note)
+        layout.addWidget(row(self.approve, self.forget_host, None, self.return_space))
+        self.approve.hide()
+        self.forget_host.hide()
+        self.return_space.hide()
+        self.trust_note.hide()
         layout.addStretch()
         layout.addWidget(
             text(
@@ -363,11 +375,31 @@ class Wireless(QDialog):
 
     def host_started(self, host):
         self.host = host
+        self.approved = host.trusted
         self.invite.setText(host.invite)
         self.pages.setCurrentIndex(1)
         self.stop.setText("Stop sharing")
         self.code.clear()
         self.poll()
+
+    def revoke_host(self):
+        if not self.host or not self.approved:
+            return
+        vault = self.host.vault_id
+        if not confirm(
+            self,
+            "Revoke pairing and stop sharing?",
+            f"Stop access to Storage ID {vault[:8]} and remove the trusted borrower? "
+            "Stored files are unchanged. You can still use a new invitation.",
+        ):
+            return
+        self.disconnect_peer()
+        store = TrustStore(self.parent().db.path.parent)
+        self.work(
+            "Revoking trusted borrower",
+            lambda tick: store.forget(HOST, vault),
+            lambda _: self.note.setText("Sharing stopped and pairing revoked."),
+        )
 
     def connect_peer(self):
         code = self.code.text()
@@ -720,15 +752,17 @@ class Wireless(QDialog):
         self.bar.hide()
         self.pages.setEnabled(True)
         self.stop.setEnabled(True)
-        self.stop.setText("Disconnect" if self.peer else "Close")
+        self.stop.setText("Disconnect" if self.peer else ("Stop sharing" if self.host else "Close"))
+        job.work = None
+        error, job.error = job.error, None
         job.deleteLater()
         try:
             if job.stop.is_set() and hasattr(job.result, "close"):
                 job.result.close()
                 self.note.setText("Stopped.")
                 return
-            if job.error:
-                raise job.error
+            if error:
+                raise error
             callback(job.result)
         except Exception as exc:
             if self.peer and self.peer.closed:
@@ -771,13 +805,49 @@ class Wireless(QDialog):
             if self.invite.text() and not self.host.invite:
                 self.invite.clear()
             self.invite.setVisible(bool(self.host.invite))
+            self.invite_note.setVisible(bool(self.host.invite))
             storage_id = f"Storage ID {self.host.vault_id[:8]}"
+            connected = self.host.status == "Connected"
+            pending = self.host.pending
+            self.approve.setVisible(bool(pending and not self.approved))
+            self.forget_host.setVisible(self.approved)
+            target = self.host.return_target
+            self.return_space.setVisible(
+                connected and self.host.extended and (self.host.used > 0 or target is not None)
+            )
+            self.return_space.setText(
+                "Cancel request" if target is not None else "Request space back"
+            )
+            detail = []
+            if self.host.trusted:
+                detail.append(f"Trusted sharing  ·  {self.host.address}:{self.host.port}")
+            elif self.approved:
+                detail.append("Pairing saved. Next time choose Trusted sharing → Share again.")
+            elif pending:
+                detail.append(f"Pairing request  ·  {pending.code}")
+            if connected and self.host.extended:
+                detail.append(f"{amount(self.host.used)} in use")
+                if target is not None:
+                    need = self.host.requested_bytes
+                    detail.append(
+                        f"Return request  ·  {amount(need)} remaining. Ask the borrower to refresh."
+                        if need
+                        else "Return complete. The reduced limit applies until you stop sharing."
+                    )
+            self.trust_note.setVisible(bool(detail))
+            self.trust_note.setText("\n".join(detail))
             if self.host.invite:
                 self.host_info.setText(
                     "Enter this single-use invitation on the borrowing computer within 10 minutes."
                 )
                 self.note.setText(f"{storage_id} · Waiting for one borrower on a private network.")
-            elif self.host.status == "Connected":
+            elif self.host.trusted and self.host.status == "Waiting":
+                self.host_info.setText(
+                    "Waiting for your paired computer. There, open Virtual drive → Tools "
+                    "→ Trusted computers and choose Connect."
+                )
+                self.note.setText(f"{storage_id} · No invitation needed. Stop sharing ends access.")
+            elif connected:
                 self.host_info.setText(
                     "A borrower is connected. Keep this folder and computer available."
                 )
@@ -808,6 +878,7 @@ class Wireless(QDialog):
         if self.host:
             self.host.close()
             self.host = None
+        self.approved = False
         if self.peer:
             self.peer.close()
             self.peer = None
@@ -820,9 +891,7 @@ class Wireless(QDialog):
         self.pages.setCurrentIndex(0)
         self.badge.setText("Not connected")
         self.stop.setText("Close")
-        self.note.setText(
-            "Disconnected. Use the same host folder and a new invitation to reconnect."
-        )
+        self.note.setText("Disconnected. Use the original host folder when reconnecting.")
 
     def done(self, result):
         if self.job:

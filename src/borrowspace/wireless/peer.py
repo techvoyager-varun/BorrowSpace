@@ -7,7 +7,8 @@ except the explicitly sized upload and range response. No paths cross the wire.
 Only a virtual drive negotiates pool mode via TLS ALPN. Its authenticated V
 request exchanges the invitation for a rotating, memory-only reconnect token.
 A lost connection gives that borrower a short window to reconnect. Normal
-close (Q), Stop sharing and expiry end the session.
+close (Q), Stop sharing and expiry end the session. Opt-in trusted sharing
+uses a separate mutual TLS listener. It never reuses an invitation or token.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from .. import storage, transfer
+from .trust import BORROWER, HOST, MAX_CERT, PORT, Pairing
 
 _NETWORKS = tuple(map(ipaddress.IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
 _INVITE = struct.Struct("!4sH32s16s")
@@ -43,6 +45,11 @@ _MAX_READ = 8 * 1024**2
 _RESERVE = 64 * 1024**2
 _LIFETIME = 600
 _POOL_ALPN = "borrowspace-pool/1"
+_POOL_V2 = "borrowspace-pool/2"
+_TRUST_ALPN = "borrowspace-trusted/1"
+_POOLS = (_POOL_V2, _POOL_ALPN)
+_EXTENDED = (_POOL_V2, _TRUST_ALPN)
+_U16 = struct.Struct("!H")
 _RECONNECT_GRACE = 30
 _REFRESH_TIMEOUT = 8
 _UPGRADE = "Update Borrow Space on the sharing computer to use a wireless virtual drive."
@@ -102,7 +109,12 @@ def _server_tls():
     context.minimum_version = ssl.TLSVersion.TLSv1_3
     context.num_tickets = 0
     if ssl.HAS_ALPN:
-        context.set_alpn_protocols([_POOL_ALPN])
+        context.set_alpn_protocols(list(_POOLS))
+    _load_chain(context, key, cert)
+    return context, cert.fingerprint(hashes.SHA256())
+
+
+def _load_chain(context, key, cert):
     # ssl requires a filename. Only an encrypted key briefly touches disk.
     password = secrets.token_hex(32).encode()
     with tempfile.TemporaryDirectory() as folder:
@@ -117,7 +129,6 @@ def _server_tls():
                 )
             )
         context.load_cert_chain(pem, password=password)
-    return context, cert.fingerprint(hashes.SHA256())
 
 
 def _exclusive(path):
@@ -219,7 +230,14 @@ class _Vault:
         self.vault_id = self._id()
         self.limit = limit
         self.used = sum(p.lstat().st_size for p in self.root.glob("*.bsw"))
+        self.target = None
+        self.pending = None
         self.free()
+
+    @property
+    def requested_bytes(self):
+        target = self.target
+        return max(0, self.used - target) if target is not None else 0
 
     def _id(self):
         with transfer._read(self.marker) as (stream, info):
@@ -245,6 +263,9 @@ class _Vault:
         available = max(0, disk.free - _RESERVE)
         if self.limit is not None:
             available = min(available, max(0, self.limit - self.used))
+        target = self.target
+        if target is not None:
+            available = min(available, max(0, target - self.used))
         if needed > available or (disk.max_file and needed > disk.max_file):
             raise OSError("Insufficient wireless storage.")
         return available
@@ -312,7 +333,10 @@ class _Vault:
         transfer._sync_dir(self.root)
 
     def serve(self, sock, resume=None):
-        sock.sendall(b"+" + self.vault_id + _U64.pack(self.free()) + (resume or b""))
+        protocol = sock.selected_alpn_protocol()
+        extra = protocol in _EXTENDED
+        requested = _U64.pack(self.requested_bytes) if extra else b""
+        sock.sendall(b"+" + self.vault_id + _U64.pack(self.free()) + (resume or b"") + requested)
         while not self.stopped.is_set():
             sock.settimeout(None)  # An authenticated peer may stay idle between operations.
             op = _recv(sock, 1, stopped=self.stopped)
@@ -327,7 +351,25 @@ class _Vault:
                 except (OSError, ValueError):
                     sock.sendall(b"-")
                 else:
-                    sock.sendall(b"+" + _U64.pack(available))
+                    requested = _U64.pack(self.requested_bytes) if extra else b""
+                    sock.sendall(b"+" + _U64.pack(available) + requested)
+                continue
+            if resume is not None and protocol == _POOL_V2 and op == b"T":
+                (length,) = _U16.unpack(_recv(sock, 2, stopped=self.stopped))
+                if not 1 <= length <= MAX_CERT:
+                    return
+                cert = _recv(sock, length, stopped=self.stopped)
+                if self.pending is not None:
+                    sock.sendall(b"-")
+                    continue
+                try:
+                    self.free()
+                    pending = Pairing.offer(self.vault_id.hex(), cert)
+                except (OSError, ValueError):
+                    sock.sendall(b"-")
+                    continue
+                self.pending = pending
+                sock.sendall(b"+" + _U16.pack(len(pending.own)) + pending.own)
                 continue
             if op not in (b"P", b"R", b"D"):
                 return
@@ -375,9 +417,9 @@ class _Vault:
 
 
 class Host:
-    """A single explicitly started invitation. Create a new host to pair again."""
+    """An explicitly started invitation or one unlocked, pinned borrower."""
 
-    def __init__(self, directory: Path, address: str, *, loopback=False, limit=None):
+    def __init__(self, directory: Path, address: str, *, loopback=False, limit=None, pairing=None):
         if limit is not None and (type(limit) is not int or limit < 1):
             raise ValueError("Choose a positive storage limit.")
         self.limit = limit
@@ -387,27 +429,81 @@ class Host:
         self._stopped = threading.Event()
         self._lock = threading.Lock()
         self._listener = self._active = None
+        self._pairing = pairing
+        self._trusted_pin = None
+        self._vault = None
+        self.extended = False
         self.invite = ""
         self.port = 0
         self.vault_id = ""
         self.status = "Stopped"
 
+    @property
+    def trusted(self):
+        return self._trusted_pin is not None
+
+    @property
+    def address(self):
+        return str(self._ip)
+
+    @property
+    def pending(self):
+        if self._vault is not None and self.status == "Connected":
+            return self._vault.pending
+        return None
+
+    @property
+    def used(self):
+        return self._vault.used if self._vault else 0
+
+    @property
+    def requested_bytes(self):
+        return self._vault.requested_bytes if self._vault else 0
+
+    @property
+    def return_target(self):
+        return self._vault.target if self._vault else None
+
+    def request_return(self, size):
+        """Lower this session's allocation ceiling. Only the borrower can relocate data."""
+        if not self.extended or self.status != "Connected":
+            raise ValueError("Connect an updated virtual drive to request space.")
+        if type(size) is not int or not 0 <= size <= self.used:
+            raise ValueError("Request an amount within the space currently in use.")
+        self._vault.target = self.used - size if size else None
+
     def start(self):
         with self._lock:
             if self.port or self._stopped.is_set():
                 raise ValueError("Start a new wireless host.")
+            pairing = self._pairing
+            if pairing and not (self._directory / _FOLDER / "vault-id").exists():
+                raise ValueError("Choose the original trusted storage folder.")
             vault = _Vault(self._directory, self._stopped, self.limit)
-            context, pin = _server_tls()
-            token = secrets.token_bytes(16)
+            self._vault = vault
+            if pairing:
+                if pairing.vault_id != vault.vault_id.hex():
+                    raise ValueError("Choose the original trusted storage folder.")
+                context = pairing.context(HOST)
+                self._trusted_pin = pairing.pin
+                self._pairing = None
+                token = None
+            else:
+                context, pin = _server_tls()
+                token = secrets.token_bytes(16)
             listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             try:
-                listener.bind((str(self._ip), 0))
+                port = PORT if self.trusted and not self._loopback else 0
+                if self.trusted and os.name != "nt":
+                    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                listener.bind((str(self._ip), port))
                 listener.listen(1)
                 listener.settimeout(0.25)
                 self.port = listener.getsockname()[1]
                 self.vault_id = vault.vault_id.hex()
                 self._listener = listener
-                self.invite = _invitation(self._ip, self.port, pin, token)
+                if not pairing:
+                    self.invite = _invitation(self._ip, self.port, pin, token)
                 self.status = "Waiting"
                 threading.Thread(
                     target=self._run, args=(vault, context, token), daemon=True
@@ -420,7 +516,7 @@ class Host:
         return self
 
     def _run(self, vault, context, token):
-        deadline = time.monotonic() + _LIFETIME
+        deadline = float("inf") if self.trusted else time.monotonic() + _LIFETIME
         reconnecting = False
         final = "Disconnected"
         try:
@@ -450,10 +546,17 @@ class Host:
                             until = min(deadline, time.monotonic() + 8)
                             conn.settimeout(max(0.01, until - time.monotonic()))
                             conn.do_handshake()
-                            pooled = conn.selected_alpn_protocol() == _POOL_ALPN
+                            protocol = conn.selected_alpn_protocol()
+                            pooled = self.trusted or protocol in _POOLS
                             if reconnecting and not pooled:
                                 continue
-                            if not secrets.compare_digest(
+                            if self.trusted:
+                                if protocol != _TRUST_ALPN or not secrets.compare_digest(
+                                    hashlib.sha256(conn.getpeercert(True)).digest(),
+                                    self._trusted_pin,
+                                ):
+                                    continue
+                            elif not secrets.compare_digest(
                                 _recv(conn, 16, deadline=until, stopped=self._stopped), token
                             ):
                                 continue
@@ -463,6 +566,7 @@ class Host:
                                 if not pooled:
                                     self._listener.close()
                                 self.invite = ""
+                                self.extended = protocol in _EXTENDED
                                 self.status = "Connected"
                             authenticated = True
                             token = None  # Never accept a previously used credential.
@@ -473,11 +577,16 @@ class Host:
                                 token = secrets.token_bytes(16)
                             conn.settimeout(_TIMEOUT)
                             vault.serve(conn, token)
+                            if self.trusted:
+                                with self._lock:
+                                    if not self._stopped.is_set():
+                                        self.status = "Waiting"
+                                continue
                             return
                 except (OSError, ValueError):
                     if not authenticated:
                         continue
-                    if token is None:
+                    if token is None and not self.trusted:
                         return
                     # Only a dropped pool connection may reconnect. Keep the
                     # same listener, pin, vault and deadlines for failed attempts.
@@ -485,8 +594,9 @@ class Host:
                     with self._lock:
                         if self._stopped.is_set():
                             return
-                        self.status = "Reconnecting"
-                        deadline = time.monotonic() + _RECONNECT_GRACE
+                        self.status = "Waiting" if self.trusted else "Reconnecting"
+                        if not self.trusted:
+                            deadline = time.monotonic() + _RECONNECT_GRACE
                         reconnecting = True
                 finally:
                     with self._lock:
@@ -497,6 +607,7 @@ class Host:
             with self._lock:
                 self._listener.close()
                 self._active = None
+                vault.pending = None
                 self.invite = ""
                 if not self._stopped.is_set():
                     self.status = final
@@ -505,6 +616,9 @@ class Host:
         with self._lock:
             self._stopped.set()
             self.invite = ""
+            self._pairing = None
+            if self._vault:
+                self._vault.pending = None
             self.status = "Stopped"
             if self._listener is not None:
                 self._listener.close()
@@ -529,6 +643,7 @@ class Peer:
         self._lock = threading.Lock()
         self._closed = threading.Event()
         self._sock = sock
+        self.requested_bytes = 0
         _ack(sock, stopped, deadline=deadline)
         self.vault_id = _recv(sock, 16, stopped=stopped, deadline=deadline).hex()
         (self.free,) = _U64.unpack(_recv(sock, 8, stopped=stopped, deadline=deadline))
@@ -544,14 +659,18 @@ class Peer:
 
     @classmethod
     def _dial(cls, address, port, pin, token, *, pool=None, deadline=None):
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        context.minimum_version = ssl.TLSVersion.TLSv1_3
-        context.check_hostname = False
-        context.verify_mode = ssl.CERT_NONE  # The out-of-band pin is the trust anchor.
-        if pool is not None:
+        trusted = pool is not None and pool._trusted_context is not None
+        if trusted:
+            context = pool._trusted_context
+        else:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            context.minimum_version = ssl.TLSVersion.TLSv1_3
+            context.check_hostname = False
+            context.verify_mode = ssl.CERT_NONE  # The out-of-band pin is the trust anchor.
+        if pool is not None and not trusted:
             if not ssl.HAS_ALPN:
                 raise OSError("This installation needs TLS ALPN support for wireless drives.")
-            context.set_alpn_protocols([_POOL_ALPN])
+            context.set_alpn_protocols(list(_POOLS))
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as raw:
             if pool is not None:
                 pool._track(raw)
@@ -568,10 +687,11 @@ class Peer:
             if not secrets.compare_digest(hashlib.sha256(sock.getpeercert(True)).digest(), pin):
                 raise OSError("The wireless host does not match this invitation.")
             if pool is not None:
-                if sock.selected_alpn_protocol() != _POOL_ALPN:
+                protocols = (_TRUST_ALPN,) if trusted else _POOLS
+                if sock.selected_alpn_protocol() not in protocols:
                     raise OSError(_UPGRADE)
                 sock.settimeout(_remaining(deadline))
-                sock.sendall(token + b"V")
+                sock.sendall(b"V" if trusted else token + b"V")
                 return cls(sock, stopped=pool._closed, deadline=deadline)
             sock.settimeout(_TIMEOUT)
             sock.sendall(token)
@@ -643,7 +763,14 @@ class Peer:
     def _refresh(self, deadline):
         with self._request(b"F", deadline=deadline) as sock:
             (self.free,) = _U64.unpack(_recv(sock, 8, stopped=self._closed, deadline=deadline))
+            self._read_request(deadline)
             return self.free
+
+    def _read_request(self, deadline):
+        if self._sock.selected_alpn_protocol() in _EXTENDED:
+            (self.requested_bytes,) = _U64.unpack(
+                _recv(self._sock, 8, stopped=self._closed, deadline=deadline)
+            )
 
     def close(self):
         self._closed.set()
@@ -663,8 +790,16 @@ class PoolPeer:
     Neither the original invitation nor a resume credential is persisted.
     """
 
-    def __init__(self, invite: str, *, loopback=False):
-        address, port, pin, token = _parse(invite, loopback)
+    def __init__(self, invite: str, *, loopback=False, pairing=None, address=None, port=PORT):
+        self._trusted_context = None
+        self._expected = None
+        if pairing is None:
+            address, port, pin, token = _parse(invite, loopback)
+        else:
+            address = str(_address(address or pairing.address, loopback))
+            self._trusted_context = pairing.context(BORROWER)
+            self._expected = pairing.vault_id
+            pin, token = pairing.pin, None
         self._endpoint = (address, port, pin)
         self._operation = threading.Lock()
         self._state = threading.Lock()
@@ -677,6 +812,33 @@ class PoolPeer:
     @classmethod
     def connect(cls, invite: str, *, loopback=False):
         return cls(invite, loopback=loopback)
+
+    @classmethod
+    def connect_trusted(cls, pairing, address=None, *, loopback=False, port=PORT):
+        return cls("", pairing=pairing, address=address, loopback=loopback, port=port)
+
+    @property
+    def address(self):
+        return self._endpoint[0]
+
+    @property
+    def requested_bytes(self):
+        return self._peer.requested_bytes
+
+    def enroll(self, certificate):
+        """Offer only a public certificate. Host approval is always a separate local step."""
+        if not 1 <= len(certificate) <= MAX_CERT:
+            raise ValueError("Invalid computer certificate.")
+        deadline = time.monotonic() + _REFRESH_TIMEOUT
+        with self._request(deadline) as connection:
+            if connection._sock.selected_alpn_protocol() != _POOL_V2:
+                raise ValueError("Use a new invitation from an updated host to remember it.")
+            request = b"T" + _U16.pack(len(certificate)) + certificate
+            with connection._request(request, deadline=deadline) as sock:
+                (length,) = _U16.unpack(_recv(sock, 2, deadline=deadline, stopped=self._closed))
+                if not 1 <= length <= MAX_CERT:
+                    raise ValueError("Invalid sharing computer certificate.")
+                return _recv(sock, length, deadline=deadline, stopped=self._closed)
 
     @property
     def closed(self) -> bool:
@@ -702,9 +864,12 @@ class PoolPeer:
         candidate = None
         try:
             candidate = Peer._dial(*self._endpoint, token, pool=self, deadline=deadline)
-            if self._peer is not None and candidate.vault_id != self.vault_id:
+            if (self._expected is not None and candidate.vault_id != self._expected) or (
+                self._peer is not None and candidate.vault_id != self.vault_id
+            ):
                 raise OSError("Wireless storage changed. Reconnect the original folder.")
             resume = _recv(candidate._sock, 16, stopped=self._closed, deadline=deadline)
+            candidate._read_request(deadline)
             candidate._sock.settimeout(_TIMEOUT)
             with self._state:
                 if self.closed:
@@ -784,3 +949,4 @@ class PoolPeer:
             finally:
                 self._operation.release()
         connection.close()
+        self._trusted_context = None

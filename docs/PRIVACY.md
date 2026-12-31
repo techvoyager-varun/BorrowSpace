@@ -11,6 +11,11 @@ analytics or automatic crash reporting. **Download** contacts the website
 you choose. [Wireless](WIRELESS.md) and [Virtual drive → Add computer](WIRELESS-DRIVE.md)
 connect to a computer you pair on your private network.
 
+The [development build](BUILD.md#run-from-source) adds optional
+[trusted computers](#trusted-computers) for virtual drives. The host must
+start sharing explicitly. While it shows **Waiting**, the paired borrower
+can connect again without a new invitation. Choose **Stop sharing** to end access.
+
 | Where you put a file | Who can read it |
 | --- | --- |
 | [Make space](#what-stays-on-disk) | Anyone who can read the spare folder can see the files, their names and the recovery map. |
@@ -27,6 +32,7 @@ connect to a computer you pair on your private network.
 | Each `BorrowSpace-pool-…` folder | A member identifier and encrypted blocks with random names. Someone with drive access can observe sizes, counts and activity. |
 | `.bspool` library backup | A password-encrypted snapshot of the catalog and keys. Keep the password and independent file backups separately. |
 | **Save a copy** and **Add files** | Exports and original files remain ordinary files outside the encrypted library. A temporary export can survive a crash. |
+| [Folder snapshots](FOLDERS.md) in development builds | Exported or rescued `.bsfolder` files include readable folder paths and contents. Save them and any extracted files in a private location. |
 
 <a id="wireless-locations-in-the-040-preview"></a>
 
@@ -43,9 +49,10 @@ Someone with access to a clipboard manager may still see copied text.
   the full identifier when reconnecting.
 - **Interrupted connection.** The paired computers hold a rotating
   reconnect credential in memory. After detecting a dropped connection the
-  host waits up to 30 seconds. A read or explicit capacity check can retry
+  host of a one-time invitation waits up to 30 seconds. A read or explicit capacity check can retry
   once against the same pinned host and folder. **Stop sharing** ends the
-  session. Returning later requires a fresh invitation.
+  session. Returning later requires a fresh invitation unless you enabled
+  trusted sharing on both computers in the development build.
 - **Recovery.** The [encrypted library backup](WIRELESS-DRIVE.md#back-up-the-library)
   contains storage IDs, the block map and keys. Protect it separately from
   the password and preserve the encrypted folders on both computers.
@@ -61,6 +68,26 @@ The optional mount uses private process pipes to exchange encrypted
 blocks with the desktop app. Your operating system or player can still
 cache the readable contents.
 
+### Trusted computers
+
+**Development build** · [Pair, reconnect and revoke access](TRUSTED.md).
+An invitation works once. Remembering a computer requires a separate
+approval for the same **Storage ID**. Before approving, compare the
+displayed borrower certificate code on both computers.
+
+| Where | What is visible or stored |
+| --- | --- |
+| Private network | Trusted sharing uses mutual TLS 1.3 on the selected private address, TCP port 48620. Each side verifies the other’s saved certificate. The host listens until you stop sharing. |
+| Local app data | The `trusted` directory has one `.bst` record per role and shared folder. File names reveal the role and storage ID. The encrypted record contains this computer's private key, both public certificates and, on the borrower, the host’s original private address. |
+| Passwords and backups | The app asks for a local password to unlock a pairing. Invitations and pairing records stay out of the library backup. The app never sends the local password or private key to the other computer. |
+| Space requests | A host may request an amount of storage back for the current session. The borrower receives the remaining byte count when connecting or refreshing. The host does not receive the file list or chosen destinations. |
+
+Trusted sharing does not start with the operating system. Certificates
+expire after one year. **Forget** removes the local record, and **Revoke
+pairing** also stops active trusted sharing on the host. If the borrower
+computer is lost, revoke its access on the host. Keep the app data folder
+out of cloud sync. Old copies of a pairing record can remain in OS backups.
+
 ### Downloads and viewers
 
 **Download** makes an HTTPS request only after you start it. DNS providers
@@ -68,6 +95,11 @@ can see the requested domain. The site and any redirect destinations can
 see your IP address and requests to them. Borrow Space does not keep a
 download history or store URLs in the catalog. A URL can still be present
 in the clipboard, browser history or the operating system.
+
+In the development build, **Tools → Transfers** keeps unfinished jobs in
+the local catalog. It records file names, sizes, source fingerprints,
+keys, block locations and progress. A job can occupy storage while paused.
+Resume or discard it explicitly. Recovery kits exclude unfinished jobs.
 
 Browser access creates a temporary read-only link on this computer.
 Keep the link private. A writable mount gives local apps access to the
@@ -188,6 +220,8 @@ and Python socket events during startup and a local file transfer.
 [Pairing tests](../tests/test_wireless_peer.py) and [virtual drive reconnection tests](../tests/test_pool_peer.py)
 use loopback connections. [Mixed library tests](../tests/test_pool_wireless.py)
 check the stored catalog, encrypted objects and recovery process.
+[Trusted sharing tests](../tests/test_trusted_hosts.py) exercise approval,
+reconnection, session limits and compatibility with older invitations.
 [Wireless file tests](../tests/test_wireless_library.py) exercise key recovery,
 changed files and on-demand reads.
 [Download tests](../tests/test_pool_download.py) exercise HTTPS with
