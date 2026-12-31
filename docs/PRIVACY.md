@@ -289,8 +289,42 @@ The [local move demo](https://techvoyager-varun.github.io/BorrowSpace/#demo),
 [Open with walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo)
 and [offline walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo)
 are MP4 recordings served from the same site.
-The site serves its own assets and uses no analytics, tracking pixels or app
-cookies. Its production policy blocks script connections with `connect-src 'none'`.
+The site serves its own assets. You can use every demo, check a download
+and get the app with **Share anonymous counts** turned off.
+
+### Optional website counts
+
+**Off by default.** The switch sits beside the download choices on the
+[official site](https://techvoyager-varun.github.io/BorrowSpace/#counts).
+It applies only to this browser profile. It has no effect on the desktop app.
+
+| When counts are on | What happens |
+| --- | --- |
+| You interact with the page | The first eligible click counts one visit per UTC day. Simply loading the page sends no count. |
+| You select a download | The first click on each package counts once per UTC day. The first package click also counts one downloader. |
+| You come back | Local storage remembers your choice and one day's date, referral category and selected packages. There is no visitor ID. |
+| You turn counts off | The page clears the daily record and remembers **Off**. Past anonymous totals cannot be traced back to a browser for removal. |
+
+The [website code](../site/src/counts.js) sends an event type, a broad
+referral category such as GitHub or search, a package category, the release
+version and two first-event flags. It sends no page URL, search terms, raw
+referrer, cookies, file details or account identifier to the counter.
+The download checker and the switch itself never trigger a count.
+
+Cloudflare processes the network request, including the IP address, and
+supplies an approximate country. The counter saves **daily totals only**,
+in separate groups for sources, countries, packages and versions. It stores
+no IP addresses, request headers or individual event history. The report
+groups countries with fewer than five visits on a day together. Daily
+totals expire after 400 days. See [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
+
+The site skips known automated browsers and respects Global Privacy Control
+and Do Not Track. For your own testing, [switch counts off in this browser](https://techvoyager-varun.github.io/BorrowSpace/#exclude-me).
+Downloads still work if the counter is unavailable. Clicks measure interest,
+not completed downloads, installations or unique people. GitHub keeps its
+own separate download totals, which can include tests and updates.
+
+### Checking a package
 
 **[Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)**
 is optional. Select a Borrow Space download to compare its contents with
@@ -319,7 +353,9 @@ changed files and on-demand reads.
 generated certificates and disposable data. [Virtual drive tests](../tests/test_pool_store.py)
 cover file verification, cleanup and withholding incomplete imports.
 [Browser tests](../site/tests/landing.mjs) inspect requests and browser
-storage. [Journal tests](../tests/test_journal.py) cover migration, record
+storage. [Counter tests](../site/tests/counts.mjs) check consent, exclusions,
+duplicate clicks and failures with intercepted requests.
+[Journal tests](../tests/test_journal.py) cover migration, record
 deletion and interrupted transactions. These checks cover specific behaviors
 and cannot guarantee how every system is configured.
 
