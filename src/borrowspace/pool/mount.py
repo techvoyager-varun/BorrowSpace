@@ -487,6 +487,10 @@ def worker() -> int:
                 return 1
         mountpoint = Path.cwd() / "Borrow Space"
         if path is None:
+            if _WINDOWS and len(config) == 3 and config[2] == "windows":
+                from ..windows_worker import serve
+
+                return serve(mountpoint, relay.stdio_channel(), *config[:2])
             from ..file_mount import _OneFile
 
             # No database path or peer credentials cross to this worker.
@@ -556,6 +560,7 @@ class _MountProcess:
     """A private worker, an isolated mountpoint and bounded pipe requests."""
 
     path: Path
+    _worker_owns_path = False
 
     def __init__(self, *, persistent=False):
         self._persistent = persistent
@@ -678,6 +683,8 @@ class _MountProcess:
             _mount_cleanup.detach_failed(self.path, self._mount_id, self._source)
             # A remembered parent remains stable for file manager bookmarks.
             folders = (self.path,) if self._persistent else (self.path, self.path.parent)
+            if self._worker_owns_path:
+                folders = (self.path.parent,)
             for folder in folders:
                 with suppress(OSError):
                     folder.rmdir()

@@ -36,6 +36,51 @@ class FileMount(_MountProcess):
                 self._cleanup()
 
 
+class WindowsView(_MountProcess):
+    """Expose one file through the Windows provider in a separate process."""
+
+    _request_code = b"F"
+    _worker_owns_path = True
+    cleanup_warning = ""
+
+    def __init__(self, file: FileView):
+        super().__init__()
+        self._file = file
+
+    def _startup(self):
+        return None, [self._file.name, self._file.size, "windows"], self._source
+
+    def _answer(self, read):
+        return relay.answer_range(self._file, read)
+
+    def start(self):
+        try:
+            return super().start()
+        except OSError:
+            raise OSError(
+                "Windows could not provide a temporary file. Check that the temporary "
+                "folder is local NTFS and has free space. Try Direct stream or choose "
+                "Save and open for a separate copy."
+            ) from None
+
+    def _cleanup(self):
+        super()._cleanup()
+        # A worker crash can leave cached plaintext behind. Never remove a
+        # directory or file here, only the provider can verify its identity.
+        if hasattr(self, "path"):
+            try:
+                self.path.lstat()
+            except FileNotFoundError:
+                return
+            except OSError:
+                pass
+            self.cleanup_warning = (
+                "Windows could not confirm removal of the temporary file. "
+                "A readable copy may remain. Check this private folder after closing the app.\n"
+                + str(self.path)
+            )
+
+
 class _OneFile(_WorkerControl):
     """Only the root and one file exist. No operation can select a different reader."""
 

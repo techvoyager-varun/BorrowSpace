@@ -1,12 +1,13 @@
 """Shared desktop chooser for Virtual drive and Wireless."""
 
+import hashlib
 import os
 import sqlite3
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QItemSelectionModel, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -17,15 +18,62 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from . import viewers
+from . import storage, transfer, viewers
+from .file_mount import WindowsView
+from .pool.blocks import BLOCK, RESERVE
 from .pool.mount import _DRIVER
 from .widgets import button, row, text
+from .wireless.library import _safe_name, _write_file
 
 
 @dataclass(frozen=True)
 class Choice:
     viewer: viewers.Viewer
     remember: bool | None = None
+    windows: bool = False
+    copy_to: Path | None = None
+
+    def mount(self, access, driver):
+        return (WindowsView if self.windows else driver)(access).start()
+
+    def save(self, file, tick, *, expected=None):
+        """Only the explicit Save and open action writes a lasting copy."""
+        if self.copy_to is None or self.viewer.streams:
+            raise ValueError("Choose where to save the copy first.")
+        target = self.copy_to / _safe_name(file.name)
+        storage.validate_path(target)
+        if storage.volume(target.parent).free < file.size + RESERVE:
+            raise ValueError("Choose a folder with room for this file and 64 MiB free.")
+        digest = hashlib.sha256()
+
+        def chunks():
+            tick(0, file.size)
+            for offset in range(0, file.size, BLOCK):
+                size = min(BLOCK, file.size - offset)
+                data = file.read(offset, size)
+                if len(data) != size:
+                    raise OSError("Incomplete file. Reconnect the storage and try again.")
+                digest.update(data)
+                yield data
+                tick(offset + size, file.size)
+            if expected is not None and expected != digest.hexdigest():
+                raise transfer.Conflict("The file failed verification. No copy was opened.")
+
+        def verify(path):
+            progress = (lambda n: tick(n, file.size)) if path != target else (lambda n: None)
+            transfer.inspect_copy(path, digest.hexdigest(), progress)
+
+        _write_file(target, chunks(), verify)
+        return target
+
+    def open_saved(self, panel, path):
+        panel.note.setText("Verified copy saved. Edits to this copy stay separate.")
+        try:
+            viewers.launch_copy(self.viewer, path)
+        except Exception:
+            panel.parent().warn(
+                "The verified copy was saved, but the selected app could not open it."
+            )
 
     def open(self, panel, bridge, mount):
         try:
@@ -69,6 +117,14 @@ def _driver_detected():
     return Path("/dev/fuse").exists()
 
 
+def _windows_available():
+    if sys.platform != "win32":
+        return False
+    from .windows_file import available
+
+    return available()
+
+
 class AppPicker(QDialog):
     def __init__(self, panel, name, choices, driver):
         super().__init__(panel)
@@ -86,11 +142,13 @@ class AppPicker(QDialog):
         self.preferred = choices.preferred
         self.suffix = Path(name).suffix.lower()
         self.driver = driver
+        self.windows = not driver and _windows_available()
         self.choice = None
         box = QVBoxLayout(self)
         box.setContentsMargins(22, 20, 22, 18)
         box.setSpacing(11)
-        box.addWidget(row(text("Open with", "section"), None, text("Read only", "pill")))
+        self.badge = text("Read only", "pill")
+        box.addWidget(row(text("Open with", "section"), None, self.badge))
         title = text(self.fontMetrics().elidedText(name, Qt.ElideMiddle, 430), "strong")
         title.setAccessibleName(name)
         box.addWidget(title)
@@ -108,6 +166,9 @@ class AppPicker(QDialog):
         )
         self.always.setVisible(bool(self.suffix))
         box.addWidget(self.always)
+        self.copy = QCheckBox("Save a full copy in a folder I choose")
+        self.copy.toggled.connect(self.update_mode)
+        box.addWidget(self.copy)
         self.browse = button("Choose another app…", self.browse_app, "mini")
         cancel = button("Cancel", self.reject)
         self.open = button("Open", self.accept, "dark", "open")
@@ -150,6 +211,9 @@ class AppPicker(QDialog):
         item = self.list.currentItem()
         self.open.setEnabled(bool(item))
         self.always.setEnabled(bool(item and self.suffix))
+        self.copy.setVisible(bool(item and not item.data(Qt.UserRole).streams))
+        self.copy.setEnabled(bool(self.driver or self.windows))
+        self.copy.setChecked(not self.driver and not self.windows)
         if not item:
             self.hint.setText(
                 "No matching apps found. Choose a trusted viewer installed on this computer."
@@ -157,14 +221,36 @@ class AppPicker(QDialog):
             return
         app = item.data(Qt.UserRole)
         self.always.setChecked(app == self.preferred)
-        if app.streams:
+        self.update_mode()
+
+    def update_mode(self):
+        item = self.list.currentItem()
+        if not item:
+            return
+        app = item.data(Qt.UserRole)
+        copying = not app.streams and self.copy.isChecked()
+        self.always.setEnabled(bool(self.suffix and not copying))
+        self.open.setText("Save and open…" if copying else "Open")
+        self.badge.setText("Separate copy" if copying else "Read only")
+        if app.browser:
+            hint = (
+                "A private local link opens in this browser. It may keep history, cache "
+                "or download the file. Close access when finished."
+            )
+        elif app.streams:
             hint = (
                 "The player receives a temporary local link. Other programs on this computer "
                 "may see it. Close access when finished."
             )
-        elif not self.driver:
+        elif copying:
             hint = (
-                f"Install and enable {_DRIVER} to open this read-only file. No full copy is made."
+                "Choose a private folder with space for the entire file. The verified, "
+                "unencrypted copy stays there. Edits do not change the stored file."
+            )
+        elif self.windows:
+            hint = (
+                "Windows provides a temporary read-only file. It may cache part or all of "
+                "it on disk. Close the app and end access to clear the temporary file."
             )
         elif self.suffix in viewers._ARCHIVES:
             hint = (
@@ -200,7 +286,18 @@ class AppPicker(QDialog):
         if item:
             app = item.data(Qt.UserRole)
             save = True if self.always.isChecked() else False if self.preferred == app else None
-            self.choice = Choice(app, save)
+            copy_to = None
+            if self.copy.isChecked() and not app.streams:
+                folder = QFileDialog.getExistingDirectory(
+                    self, "Save and open a full copy", options=QFileDialog.DontResolveSymlinks
+                )
+                if not folder:
+                    return
+                copy_to = Path(folder)
+                save = None
+            self.choice = Choice(
+                app, save, self.windows and not app.streams and not copy_to, copy_to
+            )
             super().accept()
 
 
@@ -212,6 +309,8 @@ def choose(panel, name, *, automatic=False):
         viewer = choices.automatic(Path(name).suffix.lower())
         if viewer and (viewer.streams or driver):
             return Choice(viewer)
+        if viewer and viewer == choices.preferred and _windows_available():
+            return Choice(viewer, windows=True)
     dialog = AppPicker(panel, name, choices, driver)
     try:
         return dialog.choice if dialog.exec() else None
@@ -226,8 +325,9 @@ def attach(table, open_default, choose_app, enabled):
         index = table.indexAt(point)
         if not index.isValid():
             return
-        table.clearSelection()
-        table.selectRow(index.row())
+        table.selectionModel().setCurrentIndex(
+            index.siblingAtColumn(0), QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows
+        )
         if not enabled():
             return
         menu = QMenu(table)

@@ -279,10 +279,18 @@ def launch(viewer: Viewer, bridge, mount) -> None:
             return
         if not mount or not mount.running:
             raise OSError("The read-only drive is unavailable.")
-        target = mount.path / bridge.name
-        if viewer.kind == "desktop":
-            desktop.launch(viewer.key, target)
-        elif viewer.kind == "program":
-            _start(Path(viewer.key), str(target))
-        else:
-            raise ValueError("Unknown viewer.")
+        _launch_path(viewer, mount.path / bridge.name)
+
+
+def launch_copy(viewer: Viewer, target: Path):
+    with external_libraries():
+        _launch_path(viewer, target)
+
+
+def _launch_path(viewer: Viewer, target: Path):
+    if viewer.kind == "desktop":
+        desktop.launch(viewer.key, target)
+    elif viewer.kind == "program":
+        _start(Path(viewer.key), str(target))
+    else:
+        raise ValueError("Unknown viewer.")
