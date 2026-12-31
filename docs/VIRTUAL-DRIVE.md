@@ -5,7 +5,7 @@
 
 # One file across several drives
 
-[Download Borrow Space 0.3.0](INSTALL.md) · [Watch the 21-second walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
+[Download Borrow Space 0.4.0](INSTALL.md) · [Watch the local drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Watch the wireless walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
 
 Say you have 12 GB free on a laptop and 12 GB on a USB drive. A 20 GB
 video fits across them. Open **Virtual drive**, add both locations and
@@ -22,24 +22,36 @@ unreadable.** Keep a separate backup of the actual data.
 
 | Goal | Open | What happens |
 | --- | --- | --- |
-| Download a file larger than either drive can hold | **Virtual drive** | Borrow Space alternates encrypted parts across the drives you add. |
+| Download a large file across local drives | **Virtual drive → Storage → Add folder** | Borrow Space alternates encrypted parts across the drives you add. |
+| Split a file between your laptop and another computer | **[Virtual drive → Storage → Add computer](WIRELESS-DRIVE.md)** | The second computer holds encrypted parts. Both computers stay connected while you open the file. |
 | Free room on a laptop before an update | **[Make space](../README.md#make-room-for-an-update)** | Each selected file moves intact to a spare. Restore returns it to its original path. |
-| Use space on another computer | **[Wireless](WIRELESS.md)** | The other computer stores encrypted files. You can read them while connected. |
+| Keep a complete file on another computer | **[Wireless → Connect](WIRELESS.md)** | The host stores the whole encrypted file. You can read it on demand. |
 
-In the **0.4.0 preview**, [add a wireless computer](WIRELESS-DRIVE.md)
-using a private invitation. Version **0.3.0** supports local volumes only.
-Network mounts and synced folders remain unsupported. Adding a drive does not increase
-the free space reported for your laptop’s normal Downloads folder.
+Use private local folders on each computer. Network mounts and synced
+folders are unsupported. Adding storage changes the virtual drive only.
+The laptop’s normal Downloads folder still uses the laptop’s own disk.
 
 ## Set up the drive
 
-1. Connect your external drive. Open **Borrow Space → Virtual drive → Storage**.
-2. Set **Limit** and choose **Add folder**. Select an existing private folder
-   on the laptop, such as `My files`. Repeat for the external drive.
-3. Check that both folders show **Online**. Use **Change limit** if needed.
-   A limit of **0** lets Borrow Space use the available space after its reserve.
-4. Open **Files**. Use one of the methods below. Afterward select the file
-   and choose **Verify**. Make a [library backup](#recover-the-library).
+1. Open **Borrow Space → Virtual drive → Storage** on the laptop.
+   Set **Limit** and choose **Add folder**. Select a private local folder,
+   such as `My files`. Check that its status is **Online**.
+2. Choose where the other parts should go.
+   - **External drive** — Connect the drive, set its limit and choose
+     **Add folder** again. Select a folder on that drive.
+   - **Second computer** — [Install 0.4.0 on both computers](INSTALL.md#upgrade).
+     On the host, open **Wireless → Share space**. On the laptop, set a
+     second limit and choose **Add computer**. Enter the invitation and
+     choose **Connect**. [Check the Storage ID](WIRELESS-DRIVE.md#set-up-both-computers).
+3. Choose **Refresh**. A local folder shows **Online** and a paired computer
+   shows **Connected**. **Change limit** adjusts future writes. A limit of
+   **0** uses the available space after the reserve and any host limit.
+4. Open **Files**. Use one of the methods below. Select the new file and
+   choose **Verify**. Make a [library backup](#recover-the-library).
+
+**Upgrading from 0.3.0?** Back up the current library before adding a
+computer. That step switches the catalog and future backups to format 2,
+which requires 0.4.0. [Check upgrade details](INSTALL.md#what-changes-for-an-existing-library).
 
 ### Choose a limit for each drive
 
@@ -48,17 +60,22 @@ Borrow Space places alternating blocks of up to 1 MiB on available drives.
 When one reaches its limit, the remaining blocks go to the others. A
 small file can fit entirely on one drive.
 
-| Example file | Laptop limit | External drive limit | Approximate distribution |
+| Example file | Laptop limit | Second location limit | Approximate distribution |
 | --- | ---: | ---: | --- |
 | 20 GB video | 11 GB | 11 GB | 10 GB per drive |
-| 20 GB video | 5 GB | 16 GB | 5 GB on the laptop and 15 GB on the external drive |
+| 20 GB video | 5 GB | 16 GB | 5 GB on the laptop and 15 GB on an external drive or second computer |
 | 50 GB archive | 30 GB | 30 GB | 25 GB per drive |
 
-A limit caps usage. It does not reserve space or guarantee that a file
-will fit. Check **Available** on each drive. The app leaves 64 MiB free
-per volume. Encryption, filesystem allocation, the local catalog and
-replacement blocks during edits need additional room. Two folders on
-the same volume share capacity and cannot both be added.
+Each limit caps usage without reserving space. The app leaves **64 MiB**
+free per volume and adds **28 bytes per part** for encryption. This makes
+5 GB plus 15 GB too small for a 20 GB file. With a second computer, set
+both its **Storage limit** and the laptop’s **Limit** for that row to
+16 GB. [See the capacity calculation](WIRELESS-DRIVE.md#why-allow-16-gb-for-a-15-gb-share).
+
+Choose **Refresh** and check **Available**. Hover over the total to see
+the estimated maximum for one new file after block overhead. Allow extra
+space for the filesystem, catalog and replacement blocks during edits.
+Two folders on the same local volume cannot both be added.
 
 ### Add or download a file
 
@@ -86,7 +103,9 @@ A correct transfer cannot tell you whether a download is safe.
 
 Playback speed depends on the player, connection and slower drive. A viewer
 can read ahead or cache the entire file. Close the player and end access
-before ejecting any drive.
+before ejecting a drive or stopping sharing. If a computer is offline,
+[reconnect the original folder](WIRELESS-DRIVE.md#reconnect-a-computer)
+before reopening the file.
 
 ### Writable mounts
 
@@ -126,7 +145,10 @@ Space open while using it.
    to storage. Old maps can reference blocks that no longer exist.
 3. If the catalog is lost, reconnect **all original drives** at their
    original paths and drive letters. Keep the `BorrowSpace-pool-…` folders,
-   `member.id` files and encrypted `.bsc` parts intact.
+   `member.id` files and encrypted `.bsc` parts intact. For a library with
+   computers, [recover with a fresh invitation from each original host
+   folder](WIRELESS-DRIVE.md#recover-a-library). Keep each host’s
+   `BorrowSpace Wireless` folder and its `vault-id` intact.
 4. In an **empty** library with no registered drives, choose **Recovery →
    Recover library**. Select your trusted backup and enter the password.
    Recovery verifies each part before saving the catalog. Use only one
@@ -141,7 +163,7 @@ copies to separate storage. A failed backup does not update an earlier one.
 
 | What you see | What to do |
 | --- | --- |
-| A file shows **Offline** | Reconnect the original storage at the original location. Choose **Refresh**, then **Verify**. A replacement disk at the same letter will not work. |
+| A file shows **Offline** | Reattach the original local drives or choose **Storage → Reconnect** for a computer. Choose **Refresh**, then **Verify**. A replacement disk at the same letter will not work. |
 | A direct download stops | Keep all drives connected and retry the link. An interrupted direct import starts again from the beginning. |
 | **Storage** shows obsolete parts | Reconnect the drives and choose **Retry cleanup**. Changed parts stay in place. Avoid deleting files inside a storage folder by hand. |
 | Verification fails | Stop editing. Preserve every drive, catalog and backup. Recover missing bytes from an independent copy. |

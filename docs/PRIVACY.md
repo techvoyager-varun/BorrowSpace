@@ -5,17 +5,18 @@
 
 # Privacy in Borrow Space
 
-**Borrow Space 0.3.0 works offline by default.** Local moves and virtual
-drive imports work without a network connection. The app has no sign-in,
-analytics or automatic crash reporting. **Download** connects to the
-website you choose. [Wireless](WIRELESS.md) connects two computers on
-your private network.
+**Borrow Space 0.4.0 works offline by default.** Local moves and imports
+to local drives work without a network connection. The app has no sign-in,
+analytics or automatic crash reporting. **Download** contacts the website
+you choose. [Wireless](WIRELESS.md) and [Virtual drive → Add computer](WIRELESS-DRIVE.md)
+connect to a computer you pair on your private network.
 
 | Where you put a file | Who can read it |
 | --- | --- |
 | [Make space](#what-stays-on-disk) | Anyone who can read the spare folder can see the files, their names and the recovery map. |
 | [Virtual drive](#virtual-drive) | The local catalog holds names and keys. A storage folder exposes encrypted parts, their sizes and activity. |
-| [Wireless host](#wireless-storage) | The borrower keeps the names and keys. The host stores encrypted files and can see sizes, counts and access patterns. |
+| [Virtual drive with a computer](#wireless-locations) | A paired computer can see the connecting address, encrypted part sizes and access patterns. The borrower holds the file names and keys. |
+| [Whole-file Wireless](#wireless-storage) | The borrower keeps the names and keys. The host stores encrypted files and can see sizes, counts and access patterns. |
 | [Working copy or viewer](#opening-a-wireless-file) | Saved copies are ordinary files. A viewer can keep bytes it reads, even after you disconnect. |
 
 ## Virtual drive
@@ -27,12 +28,27 @@ your private network.
 | `.bspool` library backup | A password-encrypted snapshot of the catalog and keys. Keep the password and independent file backups separately. |
 | **Save a copy** and **Add files** | Exports and original files remain ordinary files outside the encrypted library. A temporary export can survive a crash. |
 
-### Wireless locations in the 0.4.0 preview
+<a id="wireless-locations-in-the-040-preview"></a>
+
+### Wireless locations
 
 The [wireless virtual drive](WIRELESS-DRIVE.md) stores a folder identifier
 in the local catalog. Invitations, network addresses and session credentials
 are excluded from that catalog and its backup. Keep invitations private.
 Someone with access to a clipboard manager may still see copied text.
+
+- **Pairing.** A single-use invitation authorizes one borrower. The
+  **Storage ID** on screen displays the first eight characters of the host
+  folder’s identifier. It helps you choose the right folder. The app checks
+  the full identifier when reconnecting.
+- **Interrupted connection.** The paired computers hold a rotating
+  reconnect credential in memory. After detecting a dropped connection the
+  host waits up to 30 seconds. A read or explicit capacity check can retry
+  once against the same pinned host and folder. **Stop sharing** ends the
+  session. Returning later requires a fresh invitation.
+- **Recovery.** The [encrypted library backup](WIRELESS-DRIVE.md#back-up-the-library)
+  contains storage IDs, the block map and keys. Protect it separately from
+  the password and preserve the encrypted folders on both computers.
 
 The other computer can see the connecting address, encrypted block sizes,
 counts and timing. It can stop sharing, delete blocks or refuse access.
@@ -44,6 +60,8 @@ the next block while you read. Closing the reader releases its cache.
 The optional mount uses private process pipes to exchange encrypted
 blocks with the desktop app. Your operating system or player can still
 cache the readable contents.
+
+### Downloads and viewers
 
 **Download** makes an HTTPS request only after you start it. DNS providers
 can see the requested domain. The site and any redirect destinations can
@@ -68,7 +86,7 @@ Deleting a file does not guarantee secure erasure of its bytes.
 | **History** | Session start time, total bytes and number of files moved | Up to 20 completed sessions, or until you clear history |
 | **Save a copy** folder | An independent working copy with the same filename | Until you remove it yourself, even after restoring the session |
 
-Find `sessions.sqlite` in your [platform’s local data folder](INSTALL.md#upgrade).
+Find `sessions.sqlite` in your [platform’s local data folder](INSTALL.md#where-recovery-data-lives).
 Keep it intact until recovery finishes. The app needs the full paths to
 restore your files automatically.
 
@@ -145,9 +163,10 @@ to session history.
 
 The [website demo](https://techvoyager-varun.github.io/BorrowSpace/) uses
 fixed examples. It never opens your files. Reloading resets the simulation.
-The [original demo](https://techvoyager-varun.github.io/BorrowSpace/#demo)
-and [virtual drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo)
-are silent MP4 recordings served from the same site.
+The [local move demo](https://techvoyager-varun.github.io/BorrowSpace/#demo),
+[virtual drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo)
+and [wireless drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo)
+are MP4 recordings served from the same site.
 The site serves its own assets and uses no analytics, tracking pixels or app
 cookies. Its production policy blocks script connections with `connect-src 'none'`.
 
@@ -166,7 +185,9 @@ You can install and use the app directly from GitHub without visiting the site.
 
 [Desktop tests](../tests/test_privacy.py) check imports, remote file drops
 and Python socket events during startup and a local file transfer.
-[Pairing tests](../tests/test_wireless_peer.py) use loopback connections.
+[Pairing tests](../tests/test_wireless_peer.py) and [virtual drive reconnection tests](../tests/test_pool_peer.py)
+use loopback connections. [Mixed library tests](../tests/test_pool_wireless.py)
+check the stored catalog, encrypted objects and recovery process.
 [Wireless file tests](../tests/test_wireless_library.py) exercise key recovery,
 changed files and on-demand reads.
 [Download tests](../tests/test_pool_download.py) exercise HTTPS with

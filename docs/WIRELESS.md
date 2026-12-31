@@ -7,15 +7,20 @@
 
 Use a second computer as temporary storage. Keep a video on the desktop
 in the next room and read it from your laptop, or open one document from
-a large collection. Install [Borrow Space 0.3.0](INSTALL.md) on both
+a large collection. Install [Borrow Space 0.4.0](INSTALL.md) on both
 computers and use the same trusted private network. Ethernet works too.
 
-**Wireless stores the complete encrypted file on the host.** The borrower
-can read only the sections it needs. To split a file across your laptop and
-an attached external drive, use [Virtual drive](VIRTUAL-DRIVE.md) instead.
-In 0.3.0, a wireless host cannot be part of a virtual drive.
-To split a file between computers in the 0.4.0 preview, follow the
-[wireless virtual drive guide](WIRELESS-DRIVE.md) instead.
+The computer with spare space starts in **Wireless → Share space** for
+both workflows. On the laptop, choose the workflow before pasting the
+invitation. Each code works once.
+
+| Where the file should live | On the laptop | Backup to keep |
+| --- | --- | --- |
+| **All on the other computer** | **Wireless → Connect**. Follow this guide to store and read whole files. | `.bskeys` and the original host folder |
+| **Parts on each computer** | **[Virtual drive → Storage → Add computer](WIRELESS-DRIVE.md)**. [Watch the wireless walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo). | `.bspool` and every storage folder |
+
+For an attached USB drive, [add a local folder](VIRTUAL-DRIVE.md#set-up-the-drive).
+Each workflow also needs an independent backup of the file contents.
 
 [Connect](#connect-the-computers) · [Store files](#store-files-and-free-space) · [Read directly](#read-without-restoring) · [Open as folder](#open-as-folder) · [Reconnect](#reconnect-or-change-computers) · [Recover](#when-something-goes-wrong)
 
@@ -40,7 +45,7 @@ This example starts with a desktop that has room and a laptop that needs it.
 | :--- | :--- | :--- |
 | **1** | Desktop | Choose your home Wi-Fi or Ethernet adapter. Check its private IPv4 address. |
 | **2** | Desktop | Set **Storage limit**. Click **Share space** and choose a private local folder, for example `D:\Spare`. |
-| **3** | Desktop | Send the single-use invitation privately to your laptop. It expires in 10 minutes. |
+| **3** | Desktop | Note the **Storage ID** for this folder and send the single-use invitation privately to your laptop. It expires in 10 minutes. |
 | **4** | Laptop | Under **This computer needs space**, paste the complete invitation into **Private invitation** and choose **Connect**. |
 | **5** | Both | Check for **Encrypted connection** and the available space on the laptop. The desktop should show **Connected**. |
 
@@ -131,10 +136,10 @@ reader and browser option work without these components.
 | Ubuntu | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` from the `fuse3` package |
 
 The folder uses rclone’s [read-only HTTP backend](https://rclone.org/http/)
-on this computer with disk caching disabled. On Ubuntu under WSL, use
-a current official rclone build. Earlier builds can fail while reading
+on this computer with disk caching disabled. Borrow Space 0.4.0 supports
+the rclone package supplied with Ubuntu 24.04. On Ubuntu under WSL,
+use a current official rclone build. Earlier builds can fail while reading
 [WSL mount names containing spaces](https://forum.rclone.org/t/fatal-error-failed-to-mount-fuse-fs-cannot-read-proc-mounts-expected-integer/40034/).
-The 0.4.0 preview also accepts Ubuntu 24.04’s older command-line options.
 The [writable virtual drive](VIRTUAL-DRIVE.md#writable-mounts) uses
 a separate driver integration.
 
@@ -145,8 +150,9 @@ Closing the window also ends the connection. Stored files remain on the
 host. Sharing does not restart automatically.
 
 - **Same computer** — Share the same parent folder again. If the host
-  originally chose `D:\Spare`, select `D:\Spare` again. Use a fresh
-  invitation and the same borrowing account. The local file list returns.
+  originally chose `D:\Spare`, select `D:\Spare` again. Check the
+  **Storage ID** on the host. Use a fresh invitation and the same borrowing
+  account. The local file list returns.
 - **Replacement computer** — Connect to the same host folder, choose
   **Import keys** and supply the trusted `.bskeys` file and password.
   Import restores names and keys. It cannot authorize removal of an original

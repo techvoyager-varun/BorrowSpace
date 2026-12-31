@@ -12,29 +12,47 @@
 
 | Where the file was stored | Start here |
 | --- | --- |
-| **Virtual drive** | [Reconnect the original drives](#recover-a-virtual-file) and preserve `pool.sqlite`. Use a current `.bspool` backup if you lost the catalog. |
-| **Virtual drive with computers** (0.4.0 preview) | [Recover the mixed library](WIRELESS-DRIVE.md#recover-a-library) with the original folders and one fresh invitation per computer. Whole-file Wireless backups cannot open these parts. |
+| **Virtual drive** on local disks | [Reconnect the original drives](#recover-a-virtual-file) and preserve `pool.sqlite`. Use a current `.bspool` backup if you lost the catalog. |
+| **Virtual drive** with computers | [Reconnect the original computer](WIRELESS-DRIVE.md#reconnect-a-computer) if the library opens. If the catalog is lost, [recover the library](WIRELESS-DRIVE.md#recover-a-library) with a current `.bspool` backup and one fresh invitation per shared folder. |
 | Local drive, same computer and account | [Resume or undo](#resume-or-undo-a-transfer) · [Resolve a conflict](#resolve-a-conflict) |
 | Local drive, original computer or journal unavailable | [Manual recovery from the maps](#manual-recovery) |
 | Another computer through **Wireless** | [Reconnect or recover keys](#recover-wireless-files) · [Check interrupted operations](#after-a-wireless-interruption) |
 
 ## Recover a virtual file
 
-Reconnect every drive at its original path or drive letter. Preserve each
-`BorrowSpace-pool-…` folder and the [local catalog](INSTALL.md#where-recovery-data-lives).
-Close any mounted files or viewers before retrying.
+Close any mounted files or viewers, then choose **Unmount** or **Close link**.
+Reconnect local drives at their original paths or drive letters. Preserve
+each `BorrowSpace-pool-…` folder and the [local catalog](INSTALL.md#where-recovery-data-lives).
+For wireless locations, keep each host’s entire `BorrowSpace Wireless`
+folder, including `vault-id` and the encrypted `.bsw` objects.
 
 | Situation | Next step |
 | --- | --- |
-| A file shows **Offline** | Use **Virtual drive → Refresh**. Once the file is ready, select it and choose **Verify**, then **Save a copy** on separate storage. |
+| A file shows **Offline** | Use **Virtual drive → Refresh** to check storage. For an offline computer, [reconnect its original folder](WIRELESS-DRIVE.md#reconnect-a-computer) with a fresh invitation. Once the file is ready, select it and choose **Verify**, then **Save a copy** on separate storage. |
+| A wireless write stopped | Reconnect and verify the file before retrying. Borrow Space never replays uncertain writes or deletions automatically. Check for obsolete parts in **Storage**. |
 | A direct HTTPS download or import stopped | Check the list first. Completed files stay in the library. Unfinished direct imports must be restarted. For an existing file, the original stays in place. |
 | An app was writing through a mount | Check the file and any partial download in the application that created it. An interrupted save can leave earlier writes intact. A successful verification alone cannot establish that a download finished. |
 | **Storage** lists obsolete parts | Choose **Retry cleanup** after reconnecting. A changed part can remain in place. Preserve unexpected files while you investigate. |
 | The catalog is missing | Use [Recover library](VIRTUAL-DRIVE.md#recover-the-library) in an empty library with a current `.bspool` backup, its password and all original drives. |
 | A part is missing or damaged | Stop editing. Recover the file contents from an independent copy. An encrypted library backup holds the map and keys only. |
 
-The numbered folders and `RESTORE.json` instructions below apply to
-**Make space**. Virtual drive uses its own catalog.
+### If the library includes computers
+
+1. Install [0.4.0](INSTALL.md#upgrade) on each computer. A catalog or
+   `.bspool` created with wireless locations uses format 2. Version 0.3.0
+   cannot open it. Keep a working catalog intact.
+2. If your file list still appears, select the original computer in
+   **Storage → Reconnect**. Match its **Storage ID** on the host, paste
+   a fresh invitation and choose **Connect**. Repeat for other offline
+   computers. A new folder with the same name has a different ID.
+3. If the catalog is gone, leave **Storage** empty and follow
+   [Recover library](WIRELESS-DRIVE.md#recover-a-library). The app needs
+   the current `.bspool` file, password and every original location.
+   It reads and verifies every referenced part before saving the catalog.
+
+The `.bskeys` backup belongs to whole-file **Wireless**. The numbered
+folders and `RESTORE.json` instructions below apply to **Make space**.
+Neither can restore a virtual drive.
 
 ## Resume or undo a transfer
 
@@ -85,7 +103,7 @@ you have verified the restored files against your backup.
 
 ## Manual recovery
 
-Find the active journal in your [platform’s local data folder](INSTALL.md#upgrade).
+Find the active journal in your [platform’s local data folder](INSTALL.md#where-recovery-data-lives).
 Keep that folder intact. If you cannot use the journal or app, open each
 trusted spare drive in File Explorer, Finder or your Linux file manager.
 
@@ -119,7 +137,7 @@ Wireless storage uses a separate library. **Restore**, **History** and
    and choose **Share space** with the same **parent folder**. For example,
    if the files live in `D:\Spare\BorrowSpace Wireless`, choose `D:\Spare`.
 2. **On the borrower**, use the same account and computer if possible.
-   Keep `wireless.sqlite` in the [local data folder](INSTALL.md#upgrade).
+   Keep `wireless.sqlite` in the [local data folder](INSTALL.md#where-recovery-data-lives).
    Enter a fresh invitation and choose **Connect**. The list comes from
    this computer’s library for the connected host folder.
 3. **On a new computer or with missing records**, choose **Import keys**.
@@ -140,9 +158,10 @@ key backup. If either part is missing, use your originals or file backup.
 ## After a wireless interruption
 
 Choose **Stop** if an operation is running and wait for the current step.
-Reconnect both computers and check each file before retrying. Wireless
-operations do not resume automatically. A transfer may have finished
-before the file list had time to update.
+Reconnect both computers and check each file before retrying. Whole-file
+**Wireless** operations do not resume automatically. A transfer may have
+finished before the file list had time to update. If the file was split
+across drives, follow the [virtual drive steps](#if-the-library-includes-computers).
 
 | Last action | What to check |
 | --- | --- |

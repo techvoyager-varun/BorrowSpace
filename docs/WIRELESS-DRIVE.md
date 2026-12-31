@@ -5,6 +5,8 @@
 
 # Split one file across two computers
 
+[Install 0.4.0](INSTALL.md) · [Watch the 37-second simulation](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Open the video (MP4)](https://techvoyager-varun.github.io/BorrowSpace/wireless-drive.mp4)
+
 [Set up both computers](#set-up-both-computers) · [Open a file](#open-a-file) · [Reconnect](#reconnect-a-computer) · [Recover a library](#recover-a-library) · [Developer checks](#developer-checks)
 
 You can store about **5 GB on your laptop** and **15 GB on a second
@@ -12,11 +14,16 @@ computer** and open one 20 GB video on the laptop. The player can jump
 to a scene without copying the whole video back. Both computers must stay
 awake and connected while you watch.
 
-> [!NOTE]
-> **0.4.0 preview** · Use the [same development build](BUILD.md#run-from-source)
-> on both computers. The [0.3.0 release](INSTALL.md) supports local virtual
-> drives and a separate [Wireless library for whole files](WIRELESS.md).
-> Adding a computer to a virtual drive requires the newer version.
+[![Simulated walkthrough of sharing 16 GB, adding a computer and opening a 20 GB video from the virtual drive](images/wireless-drive.gif)](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo)
+
+The walkthrough uses sample files and speeds up the transfer. Actual
+download and playback speeds depend on both computers and the network.
+
+> [!IMPORTANT]
+> **Upgrading from 0.3.0?** [Install 0.4.0 on both computers](INSTALL.md#upgrade)
+> and save a library backup before you start. Adding the first computer
+> switches the catalog and future `.bspool` backups to format 2. Version
+> 0.3.0 cannot open them. Save another backup after changing storage.
 
 ## Set up both computers
 
@@ -25,19 +32,20 @@ network. Start with a replaceable file and **keep an independent backup**.
 Each part has one storage location. Losing either disk can make the whole
 file unreadable.
 
-For this example, start with two empty storage locations. Leave more
-than 5 GB free on the laptop and more than 16 GB free on the other
-computer. Use private local folders outside cloud sync.
+For this example, start with two empty storage locations. Use private
+local folders outside cloud sync. To allow the full 5 GB and 16 GB
+limits below, each disk needs its limit **plus at least 64 MiB** of
+free space. Leave extra room for the filesystem, catalog and other apps.
 
 | Step | Computer | What to do |
 | --- | --- | --- |
 | 1 | Laptop | Open **Virtual drive → Storage**. Set **Limit** to **5 GB**, choose **Add folder** and select an existing laptop folder. Check that it shows **Online**. |
 | 2 | Other computer | Open **Wireless → This computer has space**. Select the **Local network adapter** for your private network and set **Storage limit** to **16 GB**. |
-| 3 | Other computer | Choose **Share space** and select a folder such as `D:\Spare`. Keep this window open. Send the single-use invitation privately to your laptop within 10 minutes. |
+| 3 | Other computer | Choose **Share space** and select a folder such as `D:\Spare`. Keep this window open. Send the single-use invitation privately to your laptop. It expires after 10 minutes. |
 | 4 | Laptop | Stay in **Virtual drive → Storage**. Set **Limit** to **16 GB** and choose **Add computer**. Paste the complete `BS1` invitation and choose **Connect**. |
 | 5 | Both | Check that the computer shows **Connected**. Select its row on the laptop and compare the **Storage ID** with the one on the sharing computer. |
 
-The laptop's **Wireless → Connect** opens the separate whole-file library.
+**[Wireless → Connect](WIRELESS.md)** on the laptop opens the separate whole-file library.
 If you used it by mistake, disconnect, start sharing again from the same
 folder and use the fresh invitation in **Virtual drive → Storage**.
 
@@ -50,13 +58,19 @@ file may fit on just one computer.
 
 | Setting | What it controls |
 | --- | --- |
-| Laptop **Limit** | The maximum stored in that location by this library. **0** uses available space. **Change limit** affects future writes and leaves existing parts in place. |
-| Host **Storage limit** | The maximum for the shared folder, including any files already stored there. The lower remaining allowance applies. |
-| **Available** | Estimated room after limits and a 64 MiB disk reserve. Encryption adds 28 bytes per part. The filesystem, local catalog and edits need room too. |
+| **Limit** on the laptop | Set separately for each row. **0** means **All available**. **Change limit** affects future writes. It cannot go below existing usage or redistribute parts. |
+| **Storage limit** on the host | Caps all encrypted objects in the shared folder, including ones already there. The lower remaining allowance between the two computers applies. |
+| **Available** | Estimated bytes remaining after the limits and disk reserve. Choose **Refresh** to check the host. Hover over the total available space to see the maximum size of one new file. |
 
-Caps of exactly 5 GB and 15 GB leave no room for encryption on a
-20,000,000,000-byte file. Check **Available** before starting. A file listed
-as 20 GiB is about 21.47 GB and needs higher limits.
+A 20 GB file is 20,000,000,000 bytes. It takes 19,074 parts. Each part adds
+28 bytes, so encryption alone adds **534,072 bytes**. A full part must
+fit at one location. Two small gaps cannot combine to hold it.
+
+That is why **5 GB + 15 GB is too tight**. Setting **5 GB + 16 GB** gives
+the second computer room for the remaining data and overhead. A file
+listed as **20 GiB** is about **21.47 GB** and needs higher limits. An
+existing library or a busy disk can reduce what fits. Changing the limits
+does not increase the free space in the laptop’s normal Downloads folder.
 
 ## Add or download a file
 
@@ -71,8 +85,8 @@ as 20 GiB is about 21.47 GB and needs higher limits.
    its extension under **Save as**, then choose **Download**. Verify the
    completed file and [back up the library](#back-up-the-library).
 
-Direct downloads require a server that provides the file size. A sign-in
-page, streaming page or link requiring browser cookies will not work.
+Direct downloads require a public HTTPS file response with a known size.
+A sign-in page, streaming page or link requiring browser cookies will not work.
 The laptop receives the download and sends encrypted parts to the host as
 it goes. Choosing the normal **Downloads** folder in a browser still uses
 the laptop's own space.
@@ -113,10 +127,17 @@ also ends the session. Stored parts stay on the host.
 3. Choose **Refresh**, then **Files → Verify** for any interrupted file.
    Reopen the player or mount the drive again.
 
-A brief network interruption during a read can recover automatically.
-The host waits up to 30 seconds for the same session and the reader
-retries once. **Stop sharing** ends that opportunity. Files whose parts
-are all on connected drives remain available.
+### If the connection drops
+
+| What was happening | What to do |
+| --- | --- |
+| Reading a file or checking **Refresh** | The app can retry the interrupted request once. The host waits up to **30 seconds after detecting the loss** for the same session. Playback may still pause or require reopening. |
+| The computer shows **Connected** but seems unreachable | Choose **Refresh** to check its current capacity. A busy connection may need another check after the transfer finishes. |
+| Writing, deleting or downloading | The app does not replay writes or deletions automatically. Preserve any original, reconnect, inspect the file list and verify completed files. Restart any unfinished direct download. |
+| The host stopped sharing or the window expired | Follow the reconnection steps above with a new invitation. **Stop sharing** ends the old session immediately. |
+
+Close file access and unmount before reconnecting. Files whose parts are
+all on available storage stay accessible while another computer is offline.
 
 ## Back up the library
 
@@ -124,11 +145,13 @@ Keep both the actual files and a recovery kit on separate storage.
 Choose **Virtual drive → Recovery → Back up library**, save a new
 `.bspool` file and enter a password of at least 12 characters twice.
 Store the password separately. Repeat after adding, editing, renaming or
-deleting files, or changing storage.
+deleting files, or changing storage. The encrypted snapshot has a **64 MiB**
+size limit. If it no longer fits, preserve the original catalog and folders,
+then export verified copies of your files to separate storage.
 
 | Preserve | Why it matters |
 | --- | --- |
-| The laptop's [app data](INSTALL.md#where-recovery-data-lives) | `pool.sqlite` contains file names, the part map and decryption keys. Protect this account and disk. |
+| The laptop’s [app data](INSTALL.md#where-recovery-data-lives) | `pool.sqlite` contains file names, the part map and decryption keys. Protect this account and disk. |
 | Each local storage folder | Keep the `BorrowSpace-pool-…` directory with its `member.id` and `.bsc` parts on the original drive. |
 | Each host's storage folder | Keep the entire `BorrowSpace Wireless` directory, including `vault-id` and the encrypted `.bsw` objects. |
 | The current `.bspool` and password | The encrypted snapshot holds the catalog and keys. The separate Wireless library's `.bskeys` file cannot restore this drive. |
@@ -148,6 +171,7 @@ instead. Never erase a working library to make the recovery button available.
 3. For **each Storage ID** shown, start sharing the matching folder on
    that host. Paste its new invitation on the laptop and choose **Continue**.
    Keep every host available. Pairing starts after the last invitation.
+   Enter all codes while the first invitation is still valid.
 4. Wait for **Library recovered**. Recovery checks every part of every
    file before saving the catalog. It can take as long as reading the
    entire library. Use only one active catalog for the same storage.
@@ -162,7 +186,7 @@ contents.
 
 | Symptom | Next step |
 | --- | --- |
-| **Add computer** is missing or pairing fails | Check both app versions and the host's private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
+| **Add computer** is missing or pairing fails | Check for [0.4.0](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
 | **Wrong shared folder** | Match the original **Storage ID**. A newly created folder with the same name has a different identity. |
 | Video pauses or seeking fails | Check that the host is awake. Try Ethernet or a stronger Wi-Fi signal. Reconnect and verify the file. For offline playback, save a copy first. |
 | A write or download stopped | Preserve the original. Reconnect and verify completed files. Restart a failed direct download from the beginning. A browser writing to the mount can leave an incomplete file. |
@@ -174,15 +198,19 @@ contents.
 [Pairing](../src/borrowspace/wireless/peer.py) uses TLS 1.3 and a pinned
 certificate. The host sees encrypted object sizes, counts and activity.
 The borrower retains the keys. A reconnect credential rotates in memory.
-The client retries an interrupted read once and never automatically
-replays a write or deletion.
+The client can retry an interrupted read or capacity check once.
+A user-requested **Refresh** allows up to eight seconds per connected
+computer, including waiting for an active request. Writes and deletions
+are never automatically replayed.
 
 The [mount worker](../src/borrowspace/pool/mount.py) uses an
 [anonymous pipe relay](../src/borrowspace/pool/relay.py) for encrypted
 blocks. The desktop process owns the paired network connections. The
 worker opens no extra network listener. Libraries containing wireless
 locations use catalog and [backup](../src/borrowspace/pool/recovery.py)
-format 2, which 0.3.0 cannot open.
+format 2, which 0.3.0 cannot open. Disconnecting preserves that format.
+Removing the last empty wireless location returns the catalog and future
+backups to format 1. Existing snapshots keep their original format.
 
 From the [source checkout](BUILD.md#run-from-source), run the focused tests.
 

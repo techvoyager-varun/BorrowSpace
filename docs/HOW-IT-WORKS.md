@@ -115,13 +115,31 @@ the source of an import. It can store one logical file in multiple locations.
 | Edit | Write replacement blocks for the affected range. One write commits at a time. An application saving in multiple calls can still leave a partially edited file if it stops. |
 | Recover | An interrupted operation can leave unreferenced blocks. Cleanup requires the original volume, marker and known digest. Altered files remain untouched. |
 
-The [0.4.0 preview](WIRELESS-DRIVE.md) supports a mix of local and
-wireless locations. The planner counts complete encrypted blocks and the
-largest usable remainder. Two half-block gaps cannot hold one full block.
-The host verifies uploaded ciphertext before confirming a write.
-An interrupted read can retry once. If an upload loses its confirmation,
-the previous file map stays in place and cleanup checks the staged object
-against its recorded digest after reconnection.
+### Placement across computers
+
+A [wireless virtual drive](WIRELESS-DRIVE.md) can use local folders and
+paired computers together. For each location, the planner applies the
+disk reserve, remaining library limit and, for a computer, the host’s
+remaining allowance. It counts how many full encrypted blocks fit and
+adds the largest usable remainder for the final block. Two half-block
+gaps cannot hold one full block.
+
+For example, a 20 GB file needs 19,074 blocks and 534,072 bytes of
+encryption overhead. [Limits of 5 GB and 16 GB](WIRELESS-DRIVE.md#why-allow-16-gb-for-a-15-gb-share)
+allow an uneven split with room for overhead. The total available space
+and the maximum size of a single file can differ.
+
+| Event | How the paired computers respond |
+| --- | --- |
+| Pairing | After checking the pinned TLS certificate, the borrower exchanges a single-use invitation for an in-memory reconnect credential. The catalog keeps the storage folder ID. |
+| Read | The reader can cache up to eight verified blocks in memory and request one block ahead. A seek can skip intervening parts. |
+| Interrupted read or explicit **Refresh** | The host allows up to 30 seconds after detecting a dropped connection. One retry must reach the same pinned host and storage folder. **Stop sharing** revokes access. |
+| Upload | The host writes and verifies the encrypted bytes before acknowledging the block. A lost confirmation leaves the previous file map in place. |
+| Cleanup | After reconnection, cleanup checks the staged object against its recorded digest. A missing object counts as already removed only after checking the original storage folder. Changed objects stay in place. |
+
+Adding the first wireless location switches the catalog and new backups
+to [format 2](INSTALL.md#what-changes-for-an-existing-library). Existing
+local-only libraries keep format 1.
 
 This is capacity pooling without redundancy. The catalog and every drive
 holding a part of the file must survive. A library backup is a snapshot.
@@ -131,6 +149,9 @@ catalog. The encrypted snapshot size limit is 64 MiB.
 [Catalog](../src/borrowspace/pool/store.py) · [Block format](../src/borrowspace/pool/blocks.py) · [Recovery](../src/borrowspace/pool/recovery.py)
 
 ## Wireless transfers
+
+[Whole-file Wireless](WIRELESS.md) keeps a complete encrypted copy on
+one host. The borrowing computer uses a separate library and key backup.
 
 1. The [host](../src/borrowspace/wireless/peer.py) listens on the private
    adapter you select. The invitation carries the address, a SHA-256
@@ -157,6 +178,8 @@ identities. They check the bytes on disk as well as the session status.
 
 | Interruption or conflict | Expected result |
 | --- | --- |
+| [A wireless virtual drive loses a connection mid-read](../tests/test_pool_peer.py) | The reader discards the partial response and can retry the original range once. An uncertain write or deletion is never replayed automatically. |
+| [A shared storage folder is missing during library recovery](../tests/test_pool_wireless.py) | Recovery leaves the destination catalog empty. Reconnect all original locations and retry with fresh invitations. |
 | [The group cannot save its checksums](../tests/test_groups.py) | The original files remain in place. The group can be retried. |
 | [The process exits after removing the sources](../tests/test_process_recovery.py) | A new process reads the saved checksums and finishes the move or restore. The original bytes return and unrelated files remain. |
 | [A different drive takes the old drive letter](../tests/test_recovery.py) | Restore pauses. Reconnecting the original drive under a new letter lets it continue. |

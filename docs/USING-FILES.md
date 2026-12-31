@@ -7,8 +7,8 @@
 
 | Where is your file? | Quickest route |
 | --- | --- |
-| Virtual drive | [Virtual drive → Files](VIRTUAL-DRIVE.md#open-a-file) opens one file, even when several drives hold its parts. |
-| Virtual drive with a computer (0.4.0 preview) | [Reconnect the computer](WIRELESS-DRIVE.md#reconnect-a-computer), then [open or export the file](WIRELESS-DRIVE.md#open-a-file). |
+| Virtual drive on local disks | [Virtual drive → Files](VIRTUAL-DRIVE.md#open-a-file) opens one file, even when several drives hold its parts. |
+| Virtual drive with a wireless computer | [Reconnect the computer](WIRELESS-DRIVE.md#reconnect-a-computer), then [open or export the file](WIRELESS-DRIVE.md#open-a-file). |
 | A local spare drive | [Restore → Save a copy](#find-the-file-in-restore) makes one verified working copy. |
 | Another computer paired through Wireless | [Wireless → Read](#read-a-wireless-file) opens one file on demand while connected. |
 | A drive used with Make space, without the app | [Read the map](#read-the-map-on-each-drive) to find and copy the file manually. |
@@ -17,8 +17,11 @@
 
 Connect the drives that hold the file and open **Virtual drive → Files**.
 Find the file by name. **Drives** shows how many locations the file needs.
-For **Offline**, reconnect all of them at the original paths and choose
-**Refresh**. Leave the encrypted `.bsc` files in their storage folders.
+For **Offline**, reconnect each local drive at its original path. For
+a wireless location, ask the host to share its original folder and use
+**Storage → Reconnect** with the matching **Storage ID**. Choose
+**Refresh**, then select the file and choose **Verify**. Leave the
+encrypted `.bsc` and `.bsw` parts in their storage folders.
 
 | Task | What to do |
 | --- | --- |
@@ -27,7 +30,7 @@ For **Offline**, reconnect all of them at the original paths and choose
 | Keep an offline copy or edit a document | Choose **Save a copy** in a folder with room for the whole file. Changes to the saved copy stay separate. |
 | Save directly from a compatible app | Choose **Mount drive**. Check [writable mount requirements](VIRTUAL-DRIVE.md#writable-mounts) first. Close all files and choose **Unmount** when finished. |
 
-[Watch the virtual drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Back up the library](VIRTUAL-DRIVE.md#recover-the-library)
+[Watch the local drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Watch the wireless walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Back up the library](VIRTUAL-DRIVE.md#recover-the-library)
 
 ## Read a wireless file
 
@@ -206,12 +209,14 @@ opens the file with the matching keys. The host sees an encrypted file.
 
 ## Watch a movie
 
-**Split across local drives?** Open **Virtual drive → Files**. Select
-the movie and choose **Open in browser**. The app decrypts the parts the
-player requests. Seeking works across drive boundaries. Leave all the
-drives connected until you close the player and the link.
+**Split across drives or computers?** Open **Virtual drive → Files** on
+the computer that created the library. Select the movie and choose **Open
+in browser**. The player sees one file, even if [about 5 GB is on the
+laptop and 15 GB on another computer](WIRELESS-DRIVE.md). Borrow Space
+fetches and decrypts parts as needed. Keep every required drive connected
+and each computer awake. Close the player, then choose **Close link**.
 
-**Stored wirelessly?** Try **Read → Open in browser** on the borrower.
+**Stored as a whole file in Wireless?** Try **Read → Open in browser** on the borrower.
 A compatible player can request parts of the video as you seek. For a
 desktop player, try **Open as folder**. If playback stalls or you need
 offline access, choose **Close file → Save a copy**.
@@ -232,6 +237,10 @@ player, storage speed and device. Borrow Space cannot guarantee uninterrupted
 playback.
 
 ## Games and saved progress
+
+A virtual drive can hold individual exports such as a replay or a screenshot.
+The writable mount supports files at the top level only. A game that needs
+subfolders, executable files or a launcher cannot run from it.
 
 - **Installed game** — Use the launcher’s supported move, install or restore
   feature. Copying selected files can break an installation. Borrow Space
