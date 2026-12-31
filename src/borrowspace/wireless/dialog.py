@@ -27,7 +27,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from .. import APP_NAME
+from .. import APP_NAME, open_with
+from ..file_mount import FileMount
 from ..widgets import amount, box, button, line, row, text
 from ..window import Worker, short
 from .access import _INLINE, Access
@@ -310,17 +311,33 @@ class Wireless(QDialog):
         header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.table.setColumnWidth(2, 210)
         self.table.itemSelectionChanged.connect(self.select)
-        self.table.cellDoubleClicked.connect(lambda *_: self.open_reader())
         layout.addWidget(self.table, 1)
         self.detail = text("", "muted", True)
+        self.open_with_button = button("Open with…", self.choose_app, "dark", "open")
+        open_with.attach(
+            self.table,
+            lambda: self.choose_app(automatic=True),
+            self.choose_app,
+            self.open_with_button.isEnabled,
+        )
         layout.addWidget(self.detail)
-        self.open_button = button("Read", self.open_reader, "dark")
+        self.open_button = button("Read", self.open_reader)
         self.free_button = button("Free space", self.free_space)
         self.save_button = button("Save a copy", lambda: self.save(False))
         self.finish_button = button("Bring back", lambda: self.save(True))
         self.remove_button = button("Return space", self.release)
+        for control in (
+            self.open_with_button,
+            self.open_button,
+            self.free_button,
+            self.save_button,
+            self.finish_button,
+            self.remove_button,
+        ):
+            control.setStyleSheet("QPushButton {padding:9px 10px;}")
         layout.addWidget(
             row(
+                self.open_with_button,
                 self.open_button,
                 self.free_button,
                 None,
@@ -330,6 +347,7 @@ class Wireless(QDialog):
                 gap=6,
             )
         )
+        self.select()
 
     def read_page(self):
         page, layout = box(gap=9)
@@ -360,10 +378,12 @@ class Wireless(QDialog):
                 gap=5,
             )
         )
-        self.external = button("Open in browser", self.open_browser, "dark")
+        self.reader_with_button = button("Open with…", self.choose_app, "dark", "open")
+        self.external = button("Open in browser", self.open_browser)
         self.folder_button = button("Open as folder", self.open_folder)
         layout.addWidget(
             row(
+                self.reader_with_button,
                 self.external,
                 self.folder_button,
                 None,
@@ -506,6 +526,7 @@ class Wireless(QDialog):
         items = self.selected()
         single = len(items) == 1
         self.open_button.setEnabled(single)
+        self.open_with_button.setEnabled(single)
         self.finish_button.setEnabled(single)
         self.save_button.setEnabled(single)
         self.remove_button.setEnabled(single)
@@ -661,17 +682,86 @@ class Wireless(QDialog):
                 lambda _: self.refresh("The local copy was kept. Host space returned."),
             )
 
-    def open_reader(self):
-        if len(self.selected()) != 1:
-            return
-        (item,) = self.selected()
+    def prepare_reader(self, item):
         self.reader = Reader(self.peer, item)
+        self.offset = 0
+        self.data = b""
+        self.position.setText("0")
+        self.location.clear()
         suffix = Path(item.name).suffix.lower()[1:]
         self.external.setEnabled(suffix in _INLINE)
         self.plain = suffix in {"md", "txt", "csv", "json", "log", "xml", "yaml", "toml", "py"}
         self.title.setText(short(item.name, 54) + "  ·  " + amount(item.size))
         self.pages.setCurrentIndex(3)
+
+    def open_reader(self):
+        if len(self.selected()) != 1 or self.job or self.reader:
+            return
+        self.prepare_reader(self.selected()[0])
         self.read_at(0)
+
+    def choose_app(self, *, automatic=False):
+        if self.job or not self.peer or self.peer.closed:
+            return
+        reader, peer = self.reader, self.peer
+        if not reader and len(self.selected()) != 1:
+            return
+        item = reader.item if reader else self.selected()[0]
+        choice = open_with.choose(self, item.name, automatic=automatic)
+        # Polling can disconnect a host while the picker is visible.
+        if not choice or self.peer is not peer or peer.closed or self.reader is not reader:
+            return
+        if not reader:
+            self.prepare_reader(item)
+            self.body.setPlainText("Choose Go to preview bytes here while the file is open.")
+            self.mode.setText("Show bytes" if self.plain else "Show text")
+        existing_bridge, existing_mount = self.bridge, self.mount
+
+        def failed():
+            if not reader:
+                self.close_file()
+            elif not existing_bridge:
+                self.stop_bridge()
+
+        def opened(mount):
+            self.mount = mount
+            if self.peer.closed:
+                self.disconnect_peer()
+                return
+            if not choice.open(self, access, mount):
+                if mount and not existing_mount and reader:
+                    mount.close()
+                    self.mount = None
+                failed()
+                return
+            self.note.setText(
+                f"Read only in {choice.viewer.label}. Close it in the app before choosing Close file."
+            )
+
+        try:
+            if choice.viewer.streams:
+                self.start_bridge()
+                access = self.bridge
+                opened(self.mount)
+            else:
+                access = Access(item.name, item.size, self.reader.read)
+                if self.mount:
+                    if not self.mount.running:
+                        self.note.setText(
+                            "Folder disconnected. Choose Close file, then reopen the file."
+                        )
+                        return
+                    opened(self.mount)
+                else:
+                    self.work(
+                        "Opening in app",
+                        lambda tick: FileMount(access).start(),
+                        opened,
+                        cleanup=failed,
+                    )
+        except (OSError, ValueError):
+            failed()
+            self.parent().warn("Could not open the file. Check your connection and try again.")
 
     def go(self):
         if self.position.text().isascii() and self.position.text().isdigit():
@@ -696,6 +786,9 @@ class Wireless(QDialog):
 
     def toggle_mode(self):
         self.plain = not self.plain
+        if not self.data:
+            self.read_at(0)
+            return
         self.show_bytes(self.data)
 
     def show_bytes(self, data):

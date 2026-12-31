@@ -48,6 +48,7 @@ class Capacity(QWidget):
 
 class Overview:
     def __init__(self, panel):
+        from .. import open_with
         from .balance_ui import replace_device
         from .dialog import _Table
 
@@ -114,7 +115,12 @@ class Overview:
         self.drives.selectionModel().selectionChanged.connect(self.filter)
         self.files.selectionModel().selectionChanged.connect(self.details)
         self.drives.doubleClicked.connect(self.manage)
-        self.files.doubleClicked.connect(self.manage_file)
+        open_with.attach(
+            self.files,
+            lambda: self.open_file(automatic=True),
+            self.open_file,
+            lambda: bool(self.files.selected() and self.files.selected().online),
+        )
 
     def update(self, mapping, pending, stale, paused, *, select_id=None):
         self.by_device = mapping
@@ -229,3 +235,7 @@ class Overview:
         if self.files.selected():
             self.manage_file()
             self.panel.access_check.click()
+
+    def open_file(self, *, automatic=False):
+        self.manage_file()
+        self.panel.choose_app(automatic=automatic)

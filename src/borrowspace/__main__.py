@@ -43,7 +43,19 @@ def _check_round_trip(folder: Path) -> bool:
     if pool.read(item, 3, 20) != data[3:23] or pool.save(item, export).read_bytes() != data:
         return False
     if os.getenv("BORROWSPACE_TEST_POOL_MOUNT") == "1":
+        from contextlib import closing
+
+        from .file_mount import FileMount
         from .pool.mount import DriveMount
+        from .wireless.access import Access
+
+        with closing(pool.reader(item)) as reader:
+            access = Access(item.name, item.size, reader.read)
+            with closing(FileMount(access).start()) as single:
+                with (single.path / item.name).open("rb") as handle:
+                    handle.seek(-13, os.SEEK_END)
+                    if handle.read() != data[-13:]:
+                        return False
 
         mount = DriveMount(pool).start()
         try:
