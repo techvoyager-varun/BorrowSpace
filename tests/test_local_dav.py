@@ -1,7 +1,10 @@
 """Local filesystem client contract using ephemeral, disposable loopback views."""
 
 import http.client
+import socket
 from contextlib import closing
+from io import BytesIO
+from types import SimpleNamespace
 from xml.etree import ElementTree
 
 import pytest
@@ -9,7 +12,7 @@ import pytest
 from borrowspace.file_view import FileView
 from borrowspace.pool.dav_store import DavStore
 from borrowspace.pool.store import Pool
-from borrowspace.wireless.dav import LocalDrive
+from borrowspace.wireless.dav import _DAV, LocalDrive
 
 
 def request(server, method, name="", data=None, *, headers=None, root=None):
@@ -100,6 +103,30 @@ def test_loopback_and_mount_scope(drive):
     assert request(drive, "GET", "file.txt")[2] == b"data"
 
 
+def test_rejected_put_returns_status_before_body_and_releases_store(drive):
+    with closing(http.client.HTTPConnection(drive.host, timeout=3)) as client:
+        client.putrequest("PUT", drive.root + "unwanted.txt")
+        client.putheader("Content-Length", "8000000")
+        client.putheader("Origin", "https://example.org")
+        client.endheaders()
+        # Leave the request body unfinished, as a client waiting for a
+        # response can do. Further storage operations must still succeed.
+        with client.getresponse() as response:
+            assert response.status == 403
+            assert request(drive, "PUT", "wanted.txt", b"new")[0] == 201
+    assert request(drive, "GET", "unwanted.txt")[0] == 404
+
+
+def test_early_error_finishes_reply_before_bounded_discard():
+    calls = []
+    connection = SimpleNamespace(shutdown=calls.append, settimeout=calls.append)
+    body = BytesIO(b"x" * (2 * 1024 * 1024))
+    _DAV._finish_rejection(SimpleNamespace(connection=connection, rfile=body))
+    assert calls[0] == socket.SHUT_WR
+    assert all(0 < wait <= 0.25 for wait in calls[1:])
+    assert 0 < body.tell() <= 1024 * 1024
+
+
 def test_chunked_upload_and_failed_write_preserve_published_file(drive):
     chunks = iter([b"A" * 900000, b"B" * 400000])
     status, h, _ = request(drive, "PUT", "x.bin", chunks)
@@ -113,8 +140,6 @@ def test_chunked_upload_and_failed_write_preserve_published_file(drive):
         client.putheader("Transfer-Encoding", "chunked")
         client.endheaders()
         client.send(b"100000\r\n" + b"x" * 1048576 + b"\r\n2\r\nA")
-        import socket
-
         client.sock.shutdown(socket.SHUT_WR)
         response = client.getresponse()
         assert response.status == 400

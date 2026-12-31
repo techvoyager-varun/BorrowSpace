@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import errno
 import re
+import socket
 import sys
 import time
 import uuid
@@ -429,6 +430,30 @@ class _DAV(_Handler):
             code = 500
         if not self.replied:
             self._reply(code)
+            if "Content-Length" in self.headers or "Transfer-Encoding" in self.headers:
+                self._finish_rejection()
+
+    def _finish_rejection(self):
+        # A client can send a PUT body just after we reject its headers.
+        # Closing with unread bytes can reset TCP and discard the status on
+        # Windows. Finish the response first, then discard a bounded amount
+        # outside the storage lock. Never parse or commit the rejected body.
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            deadline = time.monotonic() + 0.25
+            remaining = 1024 * 1024
+            while remaining:
+                wait = deadline - time.monotonic()
+                if wait <= 0:
+                    break
+                self.connection.settimeout(wait)
+                data = self.rfile.read1(min(remaining, 65536))
+                if not data:
+                    break
+                remaining -= len(data)
+        except OSError:
+            # The peer may have closed as soon as it received the status.
+            pass
 
     do_OPTIONS = do_PROPFIND = do_HEAD = do_GET = _serve
     do_PUT = do_MKCOL = do_MOVE = do_DELETE = _serve
