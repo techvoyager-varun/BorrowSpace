@@ -239,6 +239,19 @@ jobs.start_file(Pool(sys.argv[1]), Path(sys.argv[2]))
     assert len(final) == item.parts and set(initial) <= set(final)
 
 
+def test_initial_checkpoint_failure_does_not_upgrade_legacy_catalog(sample):
+    pool, source = sample
+    with pool._db() as db, db:
+        before = db.execute("PRAGMA user_version").fetchone()[0]
+        db.execute("""CREATE TRIGGER deny BEFORE INSERT ON transfer_jobs
+                    BEGIN SELECT RAISE(ABORT,'checkpoint failed'); END;""")
+    with pytest.raises(sqlite3.IntegrityError, match="checkpoint failed"):
+        jobs.start_file(pool, source)
+    assert not jobs.pending(pool) and not pool.items()
+    with pool._db() as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == before
+
+
 def test_publication_rolls_back_checkpoint_and_name_together(sample):
     pool, source = sample
     with pool._db() as db, db:

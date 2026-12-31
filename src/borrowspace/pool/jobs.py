@@ -229,11 +229,13 @@ def _transfer(pool, source, name, web, tick, ident=None):
             ident = secrets.token_hex(16)
             key = AESGCM.generate_key(bit_length=256)
             with db:
-                _upgrade(db)
                 db.execute(
                     "INSERT INTO transfer_jobs VALUES (?,?,?,?,?,?,?)",
                     (ident, name, folded, web, size, identity, key),
                 )
+                # sqlite3 opens the transaction on INSERT. The catalog version
+                # must roll back with the first checkpoint if the write fails.
+                _upgrade(db)
         elif size != expected_size or identity != expected_id:
             raise ResumeUnavailable(
                 "Choose the same source and version. The transfer remains paused."
