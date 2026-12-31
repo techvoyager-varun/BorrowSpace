@@ -105,6 +105,49 @@ def test_spare_policy_does_not_deprioritize_a_different_device_when_first_offlin
     assert not panel.pool.affected(third.id)
 
 
+def test_overview_keeps_file_and_verification_status_in_sync(ui):
+    from borrowspace.pool import mobility
+
+    ui.add()
+    ui.add(1)
+    panel = ui.panel
+    view = panel.overview
+    first = ui.root / "first.txt"
+    first.write_bytes(b"first")
+    ui.store(first)
+    first_item = panel.files.selected()
+    view.find.setText("first")
+    view.drives.selectRow(0)
+    second = ui.root / "second.txt"
+    second.write_bytes(b"second")
+    ui.store(second)
+    item = panel.files.selected()
+    assert item.name == "second.txt"
+    panel.tabs.button(4).click()
+    assert view.files.selected().id == item.id
+    assert not view.find.text()
+    assert view.drives.selected() == panel.drives[0]
+    mobility.verify_set(panel.pool, item, {panel.drives[0].id})
+    panel.refresh()
+    ui.finish()
+
+    def access():
+        table = view.files
+        selected = table.selectionModel().selectedRows()[0].row()
+        return table.model().index(selected, 2).data()
+
+    assert access() == "Offline tested"
+    panel.pool.write(item, 0, b"changed")
+    panel.refresh()
+    ui.finish()
+    assert access() == "Test again"
+    view.find.setText(first_item.name)
+    panel.refresh()
+    ui.finish()
+    assert view.files.selected().id == first_item.id
+    assert view.find.text() == first_item.name
+
+
 def test_overview_filters_by_device_and_name_and_keeps_file_selection(ui):
     panel = ui.panel
     view = panel.overview

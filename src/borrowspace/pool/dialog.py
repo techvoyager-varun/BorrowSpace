@@ -625,7 +625,7 @@ class VirtualDrive(QDialog):
                 snapshot
             )
             self.connected = {d.id for d in self.drives if d.online}
-            self.overview.update(mapping, pending, stale, paused)
+            self.overview.update(mapping, pending, stale, paused, select_id=select_id)
             self.reconnect.update(self.drives)
             self.access_check.setEnabled(bool(self.items))
             self.tabs.button(3).setText(f"Tools · {paused:,}" if paused else "Tools")
@@ -773,10 +773,15 @@ class VirtualDrive(QDialog):
             stale = [test.purpose for test in tests if test.revision != item.revision]
             if stale:
                 info = f"File or copies changed, or a test stopped. Repeat the {' and '.join(stale)} test before disconnecting."
+            elif tests and not any(test.devices <= self.connected for test in tests):
+                info = "The previously tested devices are disconnected. Check access before relying on this set."
             elif tests:
                 from datetime import datetime
 
-                latest = max(tests, key=lambda t: t.tested_at)
+                latest = max(
+                    (test for test in tests if test.devices <= self.connected),
+                    key=lambda t: t.tested_at,
+                )
                 date = datetime.fromtimestamp(latest.tested_at).strftime("%Y-%m-%d %H:%M")
                 info = f"Last {latest.purpose} test passed {date}. Recheck before disconnecting."
         self.detail.setText(info)
