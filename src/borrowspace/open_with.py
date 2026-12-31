@@ -5,6 +5,7 @@ import os
 import sqlite3
 import sys
 from dataclasses import dataclass
+from enum import Enum, auto
 from pathlib import Path
 
 from PySide6.QtCore import QItemSelectionModel, Qt
@@ -19,22 +20,50 @@ from PySide6.QtWidgets import (
 )
 
 from . import storage, transfer, viewers
-from .file_mount import WindowsView
+from .file_mount import FileMount, WindowsView
 from .local_files import _safe_name, _write_file
 from .pool.blocks import BLOCK, RESERVE
-from .pool.mount import _DRIVER
 from .widgets import button, row, text
+
+
+class FileMethod(Enum):
+    """Expose one read-only file. Only Direct stream starts a browser bridge."""
+
+    DRIVER = auto()
+    WINDOWS = auto()
+    WEBDAV = auto()
+
+    @property
+    def notice(self):
+        if self is FileMethod.WINDOWS:
+            return (
+                "Windows provides a temporary read-only file. It may cache part or all of "
+                "it on disk. Close the app and end access to clear the temporary file."
+            )
+        if self is FileMethod.WEBDAV:
+            return (
+                "The local WebDAV link can appear in system mount information. Other apps "
+                "on this computer may see it. The system may cache the entire file and "
+                "fill the disk. Close the file before ending access."
+            )
+        return ""
+
+    def mount(self, file):
+        if self is FileMethod.WINDOWS:
+            return WindowsView(file).start()
+        if self is FileMethod.WEBDAV:
+            from .native_access import NativeFileMount
+
+            return NativeFileMount(file).start()
+        return FileMount(file).start()
 
 
 @dataclass(frozen=True)
 class Choice:
     viewer: viewers.Viewer
     remember: bool | None = None
-    windows: bool = False
+    method: FileMethod = FileMethod.DRIVER
     copy_to: Path | None = None
-
-    def mount(self, access, driver):
-        return (WindowsView if self.windows else driver)(access).start()
 
     def save(self, file, tick, *, expected=None):
         """Only the explicit Save and open action writes a lasting copy."""
@@ -130,8 +159,32 @@ def _windows_available():
     return available()
 
 
+def file_method():
+    """Prefer an existing driver over creating a local OS cache."""
+    if _driver_detected():
+        return FileMethod.DRIVER
+    if _windows_available():
+        return FileMethod.WINDOWS
+    if sys.platform in {"win32", "darwin"}:
+        return FileMethod.WEBDAV
+    return None
+
+
+def folder_method(panel, confirm):
+    method = file_method()
+    if not method:
+        panel.parent().warn(
+            "A read-only folder is unavailable. Choose Open with to stream the file "
+            "or save a verified copy."
+        )
+        return None
+    if method.notice and not confirm(panel, "Open a read-only folder?", method.notice):
+        return None
+    return method
+
+
 class AppPicker(QDialog):
-    def __init__(self, panel, name, choices, driver):
+    def __init__(self, panel, name, choices, method):
         super().__init__(panel)
         self.setWindowTitle("Open with")
         self.setObjectName("viewerPicker")
@@ -146,8 +199,7 @@ class AppPicker(QDialog):
         self.resize(498, 450)
         self.preferred = choices.preferred
         self.suffix = Path(name).suffix.lower()
-        self.driver = driver
-        self.windows = not driver and _windows_available()
+        self.method = method
         self.choice = None
         box = QVBoxLayout(self)
         box.setContentsMargins(22, 20, 22, 18)
@@ -185,7 +237,7 @@ class AppPicker(QDialog):
             choices.apps,
             key=lambda item: (
                 item != self.preferred,
-                not driver and not item.streams,
+                method is not FileMethod.DRIVER and not item.streams,
                 item != choices.default,
             ),
         ):
@@ -217,8 +269,8 @@ class AppPicker(QDialog):
         self.open.setEnabled(bool(item))
         self.always.setEnabled(bool(item and self.suffix))
         self.copy.setVisible(bool(item and not item.data(Qt.UserRole).streams))
-        self.copy.setEnabled(bool(self.driver or self.windows))
-        self.copy.setChecked(not self.driver and not self.windows)
+        self.copy.setEnabled(bool(self.method))
+        self.copy.setChecked(not self.method)
         if not item:
             self.hint.setText(
                 "No matching apps found. Choose a trusted viewer installed on this computer."
@@ -252,11 +304,8 @@ class AppPicker(QDialog):
                 "Choose a private folder with space for the entire file. The verified, "
                 "unencrypted copy stays there. Edits do not change the stored file."
             )
-        elif self.windows:
-            hint = (
-                "Windows provides a temporary read-only file. It may cache part or all of "
-                "it on disk. Close the app and end access to clear the temporary file."
-            )
+        elif self.method and self.method.notice:
+            hint = self.method.notice
         elif self.suffix in viewers._ARCHIVES:
             hint = (
                 "Choose an archive viewer to browse entries. Extract to a different folder. "
@@ -264,7 +313,7 @@ class AppPicker(QDialog):
             )
         else:
             hint = (
-                f"Only this file is mounted using {_DRIVER}. The app may read or cache "
+                "Only this file is mounted. The app may read or cache "
                 "the whole file. Choose Save a copy if you need to edit."
             )
         self.hint.setText(hint)
@@ -300,23 +349,21 @@ class AppPicker(QDialog):
                     return
                 copy_to = Path(folder)
                 save = None
-            self.choice = Choice(
-                app, save, self.windows and not app.streams and not copy_to, copy_to
-            )
+            self.choice = Choice(app, save, self.method or FileMethod.DRIVER, copy_to)
             super().accept()
 
 
 def choose(panel, name, *, automatic=False):
     name = name.rsplit("/", 1)[-1]
     choices = viewers.options(panel.parent().db, name)
-    driver = _driver_detected()
+    method = file_method()
     if automatic:
         viewer = choices.automatic(Path(name).suffix.lower())
-        if viewer and (viewer.streams or driver):
+        if viewer and (viewer.streams or method is FileMethod.DRIVER):
             return Choice(viewer)
-        if viewer and viewer == choices.preferred and _windows_available():
-            return Choice(viewer, windows=True)
-    dialog = AppPicker(panel, name, choices, driver)
+        if viewer and viewer == choices.preferred and method:
+            return Choice(viewer, method=method)
+    dialog = AppPicker(panel, name, choices, method)
     try:
         return dialog.choice if dialog.exec() else None
     finally:

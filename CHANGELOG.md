@@ -7,6 +7,33 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
+## [0.8.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.8.0) · 1 January 2027
+
+**Mount a drive or open one file with a single download.** On supported
+desktops, install Borrow Space and choose [Mount drive](docs/MOUNT.md)
+for a writable library or [Open as folder](docs/WIRELESS.md#open-as-folder)
+for one read-only file.
+
+[Download 0.8.0](README.md#downloads) · [Upgrade](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.7.0...v0.8.0)
+
+- **Windows** uses WebClient for a drive and can use Cloud Files for a
+  single file. A fixed WebClient mount uses `Z:`.
+- **macOS** can mount either option with its built-in WebDAV client.
+- **Ubuntu Desktop** uses system FUSE 3. Minimal installations may lack
+  `fusermount3` or access to `/dev/fuse`.
+
+Borrow Space prefers an existing compatible driver. Disabled system
+services can prevent mounting. If you switch to WebDAV, review
+[automatic mounting](docs/MOUNT.md#choose-how-to-connect) before enabling it again.
+
+Windows WebDAV often limits file access to **50,000,000 bytes**. For larger
+files use [Transfers](docs/TRANSFERS.md), **Open with… → Direct stream**
+or **Open as folder** with Cloud Files.
+
+Use WebDAV on a trusted computer. Other local users may see the mount
+address and the system can cache complete readable files. The mount
+creates no LAN share. [Review mount privacy](docs/PRIVACY.md#local-mounts).
+
 ## [0.7.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.7.0) · 1 January 2027
 
 **Open a file in your preferred app.** Select
@@ -14,7 +41,7 @@ one file in **Virtual drive → Files** or **Wireless** and choose
 [Open with…](docs/USING-FILES.md#open-with). You can also right-click a
 file in **Overview** or choose a viewer from the wireless **Read** screen.
 
-[Download 0.7.0](README.md#downloads) · [Upgrade](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.6.2...v0.7.0)
+[Download 0.7.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.7.0) · [Upgrade](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.6.2...v0.7.0)
 
 | Feature | How it works |
 | --- | --- |
@@ -168,10 +195,10 @@ the laptop and seek through it while both computers are connected.
 | Safer writes | The app checks block sizes against the available space before importing and keeps the previous revision if an edit fails before commit. |
 | Compatibility | Adding a computer upgrades that library to a format that requires 0.4.0. Keep a current library backup and independent file backups. Local-only libraries keep their original format. |
 
-**Mount fixes** · On Linux, unmounting gives the driver time to finish
-closing the last file. **Open as folder** also works with rclone builds
-that lack the newer memory-limit flag. On WSL, use a
-[current rclone release](docs/WIRELESS.md#open-as-folder).
+**Mount fixes** · On Linux, unmounting gave the driver time to finish
+closing the last file. **Open as folder** gained support for older
+mounting tools. See the [current instructions](docs/WIRELESS.md#open-as-folder)
+for built-in folder access.
 
 **Before upgrading** · Install 0.4.0 on each computer using the virtual
 drive. Keep independent copies of the files as well as the library backup.

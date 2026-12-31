@@ -1040,8 +1040,8 @@ class Window(QMainWindow):
                 "Open a stored file in your own app",
                 "In Virtual drive → Files or Wireless, select a file and choose Open with… "
                 "For a stored folder, select a file inside its snapshot. Direct stream uses "
-                "a private local link. Windows can supply a temporary read-only file without "
-                "WinFsp and may cache the whole file. Close the viewer before ending access. "
+                "a private local link. Windows can provide a temporary read-only file and "
+                "may cache the whole file. Close the viewer before ending access. "
                 "Save and open… keeps a separate unencrypted copy in the folder you choose.",
             ),
             (

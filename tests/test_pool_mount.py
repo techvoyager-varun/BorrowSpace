@@ -207,6 +207,7 @@ def test_winfsp_cleanup_cannot_delete_a_new_file_at_the_old_path(files, tmp_path
 
 
 def test_worker_failure_does_not_expose_database_or_delete_unexpected_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(mount, "native_client", lambda: False)
     pool = SimpleNamespace(path=tmp_path / "private.sqlite")
     monkeypatch.setattr(mount.tempfile, "tempdir", str(tmp_path))
     monkeypatch.setenv("FUSE_LIBRARY_PATH", "ignored")

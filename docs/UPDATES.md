@@ -5,7 +5,7 @@
 
 # Plan space for an update
 
-[Install 0.7.0](INSTALL.md) · [Calculate the move](#calculate-the-move) · [Restore priority files](#restore-priority-files) · [What can change](#what-can-change)
+[Install 0.8.0](INSTALL.md) · [Calculate the move](#calculate-the-move) · [Restore priority files](#restore-priority-files) · [What can change](#what-can-change)
 
 An installer may need extra room to rebuild files. Some of that space
 returns when the installation finishes. **Make space → Update calculator**

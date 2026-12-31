@@ -24,7 +24,7 @@
 | Ubuntu has no Applications shortcut | [Launch the extracted app](docs/INSTALL.md#ubuntu). Choose **Guide → Add to Applications**. Keep the extracted folder in place. |
 | Windows cannot start the app | [Check the download](docs/INSTALL.md#verify-the-download). If Windows blocks it, leave protections enabled. For the [portable ZIP](docs/INSTALL.md#windows-portable), extract the whole folder and keep `_internal` beside the executable. |
 | The Mac download will not open | The same ZIP contains code for both processors. The app is not notarized. Leave Gatekeeper on. See [Mac setup](docs/INSTALL.md#macos). |
-| A previous version cannot open my library | Launch [0.7.0](docs/INSTALL.md#upgrade) under the original account. [Mounted folders require format 4](docs/INSTALL.md#what-changes-for-an-existing-library). Transfers and extra copies require at least format 3. Keep the current catalog and all storage folders intact. |
+| A previous version cannot open my library | Launch [0.8.0](docs/INSTALL.md#upgrade) under the original account. [Mounted folders require format 4](docs/INSTALL.md#what-changes-for-an-existing-library). Transfers and extra copies require at least format 3. Keep the current catalog and all storage folders intact. |
 | **Checksum mismatch** | Do not open the file. Download the same version again from the [official release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest). If a fresh copy still fails, report the version and package name privately. |
 | Linux reports a missing Qt platform plugin | Check [Ubuntu dependencies](docs/BUILD.md#ubuntu-dependencies). Extract the entire TAR.GZ on a local filesystem with permissions and links intact. |
 
@@ -32,12 +32,12 @@
 
 | What you see | What to do |
 | --- | --- |
-| **Open with…** is missing or unavailable | [Upgrade to 0.7.0](docs/INSTALL.md#upgrade). Select one online file in **Virtual drive → Files** or one stored file in **Wireless** on the borrower. For **Make space**, use **Restore → Save a copy**. |
+| **Open with…** is missing or unavailable | [Upgrade to 0.8.0](docs/INSTALL.md#upgrade). Select one online file in **Virtual drive → Files** or one stored file in **Wireless** on the borrower. For **Make space**, use **Restore → Save a copy**. |
 | My viewer is missing | Select **Choose another app…** and locate the [installed program](docs/USING-FILES.md#desktop-app-requirements). Look for **Direct stream** beside browsers for supported PDFs, text, images and media, or VLC and mpv for media. |
 | A folder opens in Borrow Space | Expand the [snapshot](docs/FOLDERS.md#browse-and-save), select a file and choose **Open with…**. Folders can be expanded or saved. Only individual files can open in a viewer. |
 | Windows cannot provide a temporary file | Check that your temporary folder is on a local, fixed NTFS drive with enough free space, outside synced folders. If Windows Cloud Files is unavailable, try **Direct stream** or [Save and open…](docs/USING-FILES.md#save-and-open). |
-| The system drive is filling up | Windows may cache the entire temporary file. Close the viewer, then choose **Close file** or **Unmount**. A crash or a busy file can [leave cached bytes behind](docs/PRIVACY.md#open-with). A saved working copy stays where you put it. |
-| I see **Save and open…** instead of **Open** | This option makes a full, readable copy in a folder you choose. Clear **Save a full copy in a folder I choose** if available, or try **Direct stream**. Read-only file paths on macOS and Linux require [macFUSE or FUSE 3](docs/USING-FILES.md#desktop-app-requirements). |
+| The system drive is filling up | Windows Cloud Files and [WebDAV](docs/PRIVACY.md#local-mounts) can cache entire readable files. Close the viewer, then choose **Close file** or **Unmount**. A crash or a busy file can [leave cached bytes behind](docs/PRIVACY.md#open-with). A saved working copy stays where you put it. |
+| I see **Save and open…** instead of **Open** | This option makes a full, readable copy in a folder you choose. Clear **Save a full copy in a folder I choose** if available, or try **Direct stream**. Check [read-only path requirements](docs/USING-FILES.md#desktop-app-requirements). |
 | Double-click keeps asking | [Remember the app](docs/USING-FILES.md#remember-or-change-a-viewer) for that extension to allow automatic browser links or temporary Windows files. **Suggest this app** still requires confirmation. |
 | The viewer cannot read or save the file | Some apps need a writable folder or cannot reach temporary files. Close the viewer, end access in Borrow Space and choose **Save a copy** or [Save and open…](docs/USING-FILES.md#save-and-open). |
 | A drive or computer disconnected | Close the viewer and choose **Unmount**, **Close link** or **Close file**. [Reconnect missing storage](docs/USING-FILES.md#what-the-viewer-can-read) before reopening. |
@@ -52,7 +52,7 @@
 | A file disappears from Overview | Clear the search and choose **Show all**. An offline location can still have a stored copy. Use **Check access** to identify missing parts. |
 | A nearby computer is missing | Start [two-minute visibility](docs/SHARING.md) again on the host. Try the original invitation method if the network blocks multicast. |
 | Closing the window leaves sharing active | Use the tray icon or small sharing window to **Stop sharing**. Background sharing is optional. |
-| A mount did not reopen | Reconnect all required locations. Check [mount settings](docs/MOUNT.md) and make sure the fixed path is free. |
+| A mount did not reopen | Reconnect all required locations. Check [mount settings](docs/MOUNT.md#choose-how-to-connect). If switching to WebDAV, review the notice and enable automatic mounting again. Leave an occupied `Z:` alone and turn off the fixed location to use a free letter. |
 | Balance moved fewer bytes than expected | Check [eligible parts and reserves](docs/BALANCE.md). Offline sets, protection copies and unfinished jobs can limit the move. |
 | A replacement cannot recover all parts | Reconnect the original device or a complete set of copies. Keep every storage folder intact. |
 | The app reports an update problem | Follow [update troubleshooting](docs/APP-UPDATES.md#if-an-update-stops). Never disable system protections. |
@@ -77,11 +77,12 @@
 
 | What you see | What to do |
 | --- | --- |
-| **Virtual drive** or **Add computer** is missing | [Install 0.7.0](docs/INSTALL.md) on both computers. Check that the shortcut points to the updated app. |
+| **Virtual drive** or **Add computer** is missing | [Install 0.8.0](docs/INSTALL.md) on both computers. Check that the shortcut points to the updated app. |
 | A download runs out of space | Check **Storage → Available**. Raise the limit if there is room. For a paused job, [add storage and choose a resume destination](docs/TRANSFERS.md#finish-on-another-drive). Leave room for overhead. |
 | The link fails | Choose a direct public HTTPS file link with a known size. Pages requiring sign-in or browser cookies are unsupported. Avoid sharing the URL in reports. |
 | A file shows **Offline** | Use **Files → Check access** to identify missing parts. Reconnect the required locations, choose **Refresh**, then **Verify**. |
-| **Mount drive** fails | Check the [filesystem driver](docs/VIRTUAL-DRIVE.md#writable-mounts). **Open in browser** and **Save a copy** work without it. |
+| **Mount drive** fails | Borrow Space is the only download on [supported desktops](docs/VIRTUAL-DRIVE.md#writable-mounts). Windows may have WebClient disabled. macOS uses built-in WebDAV. Ubuntu Desktop needs system FUSE 3, `fusermount3` and access to `/dev/fuse`. On restricted systems use **Open in browser** or **Save a copy**. |
+| A large file fails on the mounted Windows drive | WebDAV often limits file access to 50,000,000 bytes. Use [Transfers](docs/TRANSFERS.md) for downloads, **Open with… → Direct stream** for viewing, or **Open as folder** with Windows Cloud Files. |
 | An app cannot save an edit | Some editors require hidden lock files or replacement saves. Use **Save a copy** to edit locally. See [mount troubleshooting](docs/MOUNT.md#when-something-gets-in-the-way). |
 | You want to split one file across two computers | Use **Wireless → Share space** on the host and **Virtual drive → Storage → Add computer** on the borrower. [Follow the setup guide](docs/WIRELESS-DRIVE.md). |
 | A shared computer went to sleep | Wake it and choose **Refresh**. If needed, share the original folder again and [reconnect the existing location](docs/WIRELESS-DRIVE.md#reconnect-a-computer). |
@@ -123,7 +124,7 @@ connected. This mode uses a fresh invitation for each session.
 | **Free space** is disabled | Check every selected row. Each needs a linked original and a completed **Back up keys** step. A local drive session must also be finished first. |
 | **No link** next to a file | The library has no linked local path. This is normal for imported records. Check the original folder before assuming a file is missing. |
 | **Open in browser** is unavailable or playback stalls | Select one file and choose **Read**. Only selected formats support browser viewing. Try [a desktop viewer or verified copy](docs/USING-FILES.md#read-a-wireless-file). |
-| **Open as folder** fails | Check rclone and the [driver for your platform](docs/WIRELESS.md#open-as-folder), then restart Borrow Space. **Read** and **Save a copy** work without those tools. |
+| **Open as folder** fails | Check [the borrowing computer](docs/WIRELESS.md#open-as-folder). Windows Cloud Files needs a fixed local NTFS temporary folder outside synced folders and enough free space. Try **Read** or **Save a copy** if the system cannot mount a folder. |
 | A connection dropped during a transfer | [Check each completed step](docs/RECOVERY.md#after-a-wireless-interruption) before retrying. Wireless operations do not automatically resume. |
 
 ## Contact the project
@@ -138,5 +139,5 @@ connected. This mode uses a fresh invitation for each session.
 Share the app version, operating systems, drive types and last action.
 For Wireless, say which computer was sharing and which was borrowing.
 Use invented names and paths. Leave out real files, databases, maps,
-identifiers, invitations, pairing records or codes, viewer links, download
-URLs, recovery kits, key backups and passwords.
+identifiers, invitations, pairing records or codes, viewer links, WebDAV
+addresses, download URLs, recovery kits, key backups and passwords.

@@ -7,12 +7,21 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QApplication, QCheckBox, QDialog, QVBoxLayout
 
 from ..widgets import button, row, text
-from .mount import stable_path
+from .mount import client_notice, mount_location, native_client
 
 
 def _mode(db):
     row = db.execute("SELECT mode FROM mount_settings WHERE id=1").fetchone()
-    return row[0] if row and row[0] in ("auto", "fixed") else ""
+    mode = row[0] if row and row[0] in ("auto", "fixed") else ""
+    # An earlier opt-in to a private filesystem worker is not an opt-in
+    # to a writable local WebDAV address. Show the new notice first.
+    if mode == "auto" and native_client():
+        exists = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_mount_consent'"
+        ).fetchone()
+        if not exists or not db.execute("SELECT 1 FROM native_mount_consent WHERE id=1").fetchone():
+            return "fixed"
+    return mode
 
 
 def reopening(database):
@@ -51,6 +60,12 @@ def save_mode(pool, mode):
     # Preferences are local to the active library. Never restore them from a kit.
     with pool._db() as db, db:
         db.execute("DELETE FROM mount_settings")
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS native_mount_consent(id INTEGER PRIMARY KEY CHECK(id=1))"
+        )
+        db.execute("DELETE FROM native_mount_consent")
+        if mode == "auto" and native_client():
+            db.execute("INSERT INTO native_mount_consent VALUES(1)")
         if mode:
             db.execute("INSERT INTO mount_settings VALUES(1,?)", (mode,))
 
@@ -64,19 +79,21 @@ class MountSettings(QDialog):
         layout.setContentsMargins(22, 20, 22, 18)
         layout.setSpacing(13)
         layout.addWidget(text("Keep a familiar location", "section"))
-        self.fixed = QCheckBox("Use the same folder every time I mount this drive")
+        self.fixed = QCheckBox("Use the same location every time I mount this drive")
         self.fixed.setChecked(bool(mode))
         layout.addWidget(self.fixed)
-        path = text(str(stable_path(panel.pool.path)), "muted", True)
+        path = text(str(mount_location(panel.pool.path)), "muted", True)
         path.setTextInteractionFlags(Qt.TextSelectableByMouse)
         layout.addWidget(path)
+        if notice := client_notice():
+            layout.addWidget(text(notice, "body", True))
         self.auto = QCheckBox("Mount when I open Borrow Space or Virtual drive")
         self.auto.setChecked(mode == "auto")
         self.auto.setEnabled(self.fixed.isChecked())
         layout.addWidget(self.auto)
         layout.addWidget(
             text(
-                "Launch Borrow Space to make the folder available. The app waits for all storage. "
+                "Launch Borrow Space to make the drive available. The app waits for all storage. "
                 "You still unlock trusted computers yourself. Keep the app running while mounted.",
                 "body",
                 True,

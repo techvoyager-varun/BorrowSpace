@@ -219,9 +219,9 @@ one host. The borrowing computer uses a separate library and key backup.
    The host checks the encrypted bytes after publishing to disk. The
    borrower keeps the original after upload.
 3. **Read** requests only the blocks needed and verifies their authentication
-   tags. [Browser access](../src/borrowspace/wireless/access.py) and the
-   [optional folder](../src/borrowspace/wireless/mount.py) use a temporary
-   single-file link bound to the borrower’s loopback address.
+   tags. [Browser access](../src/borrowspace/wireless/access.py) uses a
+   temporary link on the borrower’s loopback address. **Open as folder**
+   uses the same read-only path as [Open with…](#opening-one-file-in-a-desktop-app).
 4. **Free space** requires a key backup. It reads and verifies the entire
    encrypted copy and compares it against the local file before removal.
    [Bring back or recover a file](WIRELESS.md#reconnect-or-change-computers)
@@ -239,8 +239,14 @@ the filename alone. Sibling files and the folder hierarchy stay private.
 | --- | --- |
 | Browser or player marked **Direct stream** | A [temporary local link](../src/borrowspace/wireless/access.py) that accepts HTTP byte ranges for one file. |
 | Windows app using a temporary file | A [worker](../src/borrowspace/windows_worker.py) registers a [Windows Cloud Files placeholder](../src/borrowspace/windows_file.py) on a fixed local NTFS drive. Windows requests ranges as needed and may cache the full contents on disk. There is no cloud upload. |
-| App using a filesystem driver | A [read-only mount](../src/borrowspace/file_mount.py) with one file. The worker requests ranges over a pipe. Borrow Space prefers this route on Windows when it detects a compatible driver. |
+| App using a filesystem driver | A [read-only mount](../src/borrowspace/file_mount.py) with one file. The worker requests ranges over a pipe. Borrow Space prefers this route when it detects a compatible driver. |
+| App using built-in WebDAV | The [system client](../src/borrowspace/native_mount.py) connects to a [loopback service](../src/borrowspace/wireless/dav.py) for one read-only file on macOS or on Windows when Cloud Files is unavailable. |
 | App opened with **Save and open…** | A complete, verified, unencrypted working copy in the chosen folder. It remains there when the app closes. |
+
+For **Mount drive**, the same [local service](../src/borrowspace/native_access.py)
+can use the [writable library adapter](../src/borrowspace/pool/dav_store.py).
+Keep the [mount URL private](PRIVACY.md#local-mounts). The system can
+cache complete readable files.
 
 The [chooser](../src/borrowspace/open_with.py) lists local apps.
 [Saved choices](../src/borrowspace/viewers.py) are keyed by extension in

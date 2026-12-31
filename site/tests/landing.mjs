@@ -261,7 +261,9 @@ for (const mobile of [false, true]) {
     await page.getByRole('link', { name: 'Open it in your usual app' }).click()
     await page.waitForURL('**/BorrowSpace/#open-with')
     const viewers = page.getByRole('region', { name: 'Open with your apps' })
-    assert.ok(await viewers.getByText('New in ' + pkg.version).isVisible())
+    assert.ok(await viewers.getByText('Built-in mounts · ' + pkg.version).isVisible())
+    assert.match(await viewers.innerText(), /Borrow Space is the only download.*supported Windows, macOS and Ubuntu desktops.*system features enabled/)
+    assert.match(await viewers.locator('figcaption').innerText(), /0\.7\.0 walkthrough/)
     const playOpenWith = viewers.getByRole('button', { name: /Play Open with demo/ })
     assert.ok(await playOpenWith.locator('img').evaluate(image => image.complete &&
       image.naturalWidth === 1600 && image.naturalHeight === 900))
@@ -289,11 +291,17 @@ for (const mobile of [false, true]) {
       assert.ok(windowsHelp.includes(text), text)
     }
     assert.match(windowsHelp, /no cloud account or upload/i)
+    const folders = await viewers.locator('details').filter({ hasText: 'How does Open as folder work?' }).innerText()
+    for (const label of ['Virtual drive → Files', 'In Wireless, choose Read first', 'macOS uses built-in WebDAV',
+      'WebClient service if Cloud Files is unavailable', 'Ubuntu Desktop', 'FUSE 3', 'already installed',
+      'local users and apps', 'system mount information', 'full, readable copy on disk']) {
+      assert.ok(folders.includes(label), label)
+    }
     const copyOptions = await viewers.locator('details').filter({ hasText: 'Save and open…' }).innerText()
     assert.match(copyOptions, /one full copy plus 64 MiB/)
     assert.match(copyOptions, /unencrypted copy only after you choose the folder/)
-    assert.match(copyOptions, /On Windows.*writable Mount drive.*compatible filesystem driver.*Open as folder.*driver and rclone/)
-    for (const label of ['Windows Cloud Files', 'macFUSE', 'FUSE 3', 'Save a full copy in a folder I choose',
+    assert.match(copyOptions, /missing or disabled, try Direct stream/)
+    for (const label of ['Windows Cloud Files', 'FUSE 3', 'Save a full copy in a folder I choose',
       'Save a copy', 'Choose another app…',
       'Always use this app', 'Unmount', 'Close link', 'Close file']) {
       assert.ok(await viewers.getByText(label, { exact: true }).isVisible(), label)
@@ -312,11 +320,13 @@ for (const mobile of [false, true]) {
     await page.waitForURL('**/BorrowSpace/#file-downloads')
     const transfers = virtual.getByRole('region', { name: 'When to use Borrow Space' })
     for (const label of ['Files → Transfers → Download', 'Save as', 'Mount drive', 'Unmount', 'other closed files',
-      'Files → Add files', 'Verify', 'Open with…']) {
+      'Files → Add files', 'Verify', 'Open as folder']) {
       assert.ok(await transfers.getByText(label, { exact: true }).isVisible(), label)
     }
+    assert.ok(await transfers.getByRole('link', { name: 'Open with…' }).isVisible())
     assert.match(await transfers.innerText(), /can’t take over another app’s partial file/)
-    assert.match(await transfers.innerText(), /compatible filesystem driver.*Mount drive.*Save as/)
+    assert.match(await transfers.innerText(), /mount limits.*Mount drive.*Save as/)
+    assert.match(await transfers.innerText(), /Windows WebClient limits reads.*50 MB by default.*Transfers → Download.*Open with….*Open as folder.*Windows Cloud Files/)
     assert.deepEqual(await transfers.getByRole('link').evaluateAll(links => links.map(a => a.getAttribute('href'))), [
       project + '/blob/main/docs/TRANSFERS.md#which-links-work', virtualGuide + '#writable-mounts', '#how', '#open-with',
     ])
@@ -381,8 +391,9 @@ for (const mobile of [false, true]) {
     for (const label of ['Add folder', 'Files → Download', 'Open in browser', 'Storage → Change limit', 'Recovery → Back up library', 'Mount drive']) {
       assert.ok(await virtual.getByText(label, { exact: true }).first().isVisible())
     }
-    assert.equal(await virtual.getByRole('link', { name: 'Check driver requirements' }).getAttribute('href'), virtualGuide + '#writable-mounts')
-    assert.match(await virtual.innerText(), /compatible filesystem driver on Windows, macFUSE on macOS or FUSE 3 on Linux/)
+    assert.equal(await virtual.getByRole('link', { name: 'Check mount support and limits' }).getAttribute('href'), virtualGuide + '#writable-mounts')
+    assert.match(await virtual.innerText(), /Windows WebClient, built-in WebDAV on macOS or system FUSE 3 on Ubuntu Desktop/)
+    assert.match(await virtual.innerText(), /Other local users or apps.*mount URL.*cache entire files in readable form on disk/)
     await checkWidth()
     await page.getByRole('navigation').getByRole('link', { name: 'Wireless' }).click()
     await page.waitForURL('**/BorrowSpace/#wireless')
@@ -400,7 +411,7 @@ for (const mobile of [false, true]) {
       assert.ok(await wireless.getByText(label, { exact: true }).isVisible())
     }
     assert.equal(await wireless.getByRole('link', { name: 'Open with…' }).getAttribute('href'), '#open-with')
-    assert.match(await wireless.innerText(), /Open as folder.*rclone and a filesystem driver/)
+    assert.match(await wireless.innerText(), /Open as folder.*one read-only file in your file manager/)
     await checkWidth()
 
     await page.getByRole('link', { name: 'All downloads' }).click()

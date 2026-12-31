@@ -62,7 +62,7 @@ def test_large_media_seeks_read_only_requested_bytes(video):
         assert body == bytes([start % 251]) * count
 
 
-def test_head_and_rclone_listing_are_metadata_only(video):
+def test_head_and_folder_listing_are_metadata_only(video):
     bridge, reads = video
     assert bridge.root_url.endswith("/")
     name = quote(bridge.name, safe="")

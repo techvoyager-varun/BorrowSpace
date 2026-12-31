@@ -10,11 +10,11 @@ from unittest.mock import Mock
 import pytest
 
 from borrowspace import _mount_cleanup, storage
+from borrowspace.file_mount import FileMount
 from borrowspace.pool import mount
 from borrowspace.pool.blocks import BLOCK
 from borrowspace.pool.store import Pool
 from borrowspace.wireless.access import Access
-from borrowspace.wireless.mount import Mount
 
 
 @pytest.fixture
@@ -205,7 +205,7 @@ def test_native_fuse_failed_worker_can_be_unmounted_and_remounted(tmp_path):
 
 @pytest.mark.skipif(
     not sys.platform.startswith("linux") or os.environ.get("BORROWSPACE_TEST_MOUNT") != "1",
-    reason="Requires Linux FUSE and rclone.",
+    reason="Requires Linux FUSE.",
 )
 def test_native_read_only_worker_crash_does_not_strand_folder(monkeypatch):
     data = b"exported report"
@@ -213,8 +213,8 @@ def test_native_read_only_worker_crash_does_not_strand_folder(monkeypatch):
     def read(offset, count):
         return data[offset : offset + count]
 
-    with closing(Access("Report.pdf", len(data), read).start()) as bridge:
-        folder = Mount(bridge.root_url).start()
+    with closing(Access("Report.pdf", len(data), read)) as bridge:
+        folder = FileMount(bridge).start()
         try:
             assert folder.running and (folder.path / "Report.pdf").read_bytes() == data
             folder._process.kill()
@@ -226,7 +226,7 @@ def test_native_read_only_worker_crash_does_not_strand_folder(monkeypatch):
                 with pytest.raises(OSError) as error:
                     folder.close()
                 assert error.value.errno == errno.EBUSY
-                assert folder._parent is not None
+                assert not folder._closed
             folder.close()
             assert not folder.path.parent.exists()
         finally:

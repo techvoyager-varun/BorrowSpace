@@ -5,7 +5,7 @@
 
 # One file across several drives
 
-[Download Borrow Space 0.7.0](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
+[Download Borrow Space 0.8.0](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
 
 **Watch** · [Local drives](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Wireless storage](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Prepare for offline use](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo)
 
@@ -43,7 +43,7 @@ The laptop’s normal Downloads folder still uses the laptop’s own disk.
 2. Choose where the other parts should go.
    - **External drive** — Connect the drive, set its limit and choose
      **Add folder** again. Select a folder on that drive.
-   - **Second computer** — [Install 0.7.0 on both computers](INSTALL.md#upgrade).
+   - **Second computer** — [Install 0.8.0 on both computers](INSTALL.md#upgrade).
      On the host, open **Wireless → Share space**. On the laptop, set a
      second limit and choose **Add computer**. Enter the invitation and
      choose **Connect**. [Check the Storage ID](WIRELESS-DRIVE.md#set-up-both-computers).
@@ -123,8 +123,8 @@ reading. Close the viewer, then choose **Close link** for a stream or
 | [Open with…](USING-FILES.md#open-with) | Choose an installed app for one file | Select a browser or player marked **Direct stream**, or choose an app that needs a [read-only path](USING-FILES.md#desktop-app-requirements). Windows Cloud Files can provide that path without a separate driver. |
 | [Open with… → Save and open…](USING-FILES.md#save-and-open) | Use an app that needs a writable folder | A private destination for a complete, verified copy. The copy remains after use. |
 | **Open in browser** | Play supported media or view an image, PDF or plain text file | Your browser and its supported codecs. Keep this window open, then choose **Close link**. |
-| **Open as folder** | See one read-only file in your file manager | [rclone and a mount driver](WIRELESS.md#open-as-folder). Close the file before choosing **Unmount**. |
-| **Mount drive** | Read and write files directly in the library | A [filesystem driver](#writable-mounts). Any app with access can change or delete files. |
+| **Open as folder** | See one read-only file in your file manager | [Check platform support](USING-FILES.md#desktop-app-requirements). Close the file before choosing **Unmount**. |
+| **Mount drive** | Read and write files directly in the library | [Check mount requirements](#writable-mounts). Any app with access can change or delete files. |
 | **Save a copy** | Edit a document normally or keep it available offline | A private folder with room for the whole file and no file of that name. The virtual copy remains in place. |
 | **[Check access → Local only](STORAGE-TOOLS.md#prepare-for-a-trip)** | Take a file across several local drives | Select the devices you will carry. Prepare any missing parts, test the set and keep the laptop and those drives together. |
 
@@ -156,11 +156,25 @@ You still unlock trusted computers yourself.
 > before 0.6.0 cannot reopen it. Save a recovery kit and an independent
 > backup before creating folders. Save a fresh kit after unmounting.
 
-| Operating system | Separate driver for **Mount drive** |
+**On supported desktops, Borrow Space is the only download.** If a
+compatible filesystem driver is already installed, Borrow Space prefers it.
+Otherwise, these system components provide the mount.
+
+| Operating system | How **Mount drive** works |
 | --- | --- |
-| Windows x64 | A compatible Windows filesystem driver. If it’s missing, **Mount drive** shows the driver name and required version. |
-| macOS | [macFUSE](https://macfuse.github.io/) |
-| Ubuntu / Linux | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` and access to `/dev/fuse` |
+| Windows x64 | The WebClient service connects a local WebDAV drive. The [fixed location](MOUNT.md#choose-how-to-connect) uses `Z:`. If the service is disabled, mounting may be unavailable. |
+| macOS | The built-in WebDAV client opens a folder in Finder. |
+| Ubuntu Desktop | System FUSE 3 requires `fusermount3` and access to `/dev/fuse`. Minimal or restricted systems may lack these. |
+
+The [Windows WebDAV file size limit](https://learn.microsoft.com/en-us/iis/publish/using-webdav/using-the-webdav-redirector)
+is often **50,000,000 bytes**. For larger files, import or download with
+[Transfers](TRANSFERS.md), view using **Open with… → Direct stream** or
+choose **Open as folder** when [Cloud Files](USING-FILES.md#desktop-app-requirements)
+is available.
+
+Use WebDAV on a trusted computer. The local address can be visible to
+other users on that computer, and the system may cache whole readable files.
+The mount does not share the drive on your LAN. See [Local mounts](PRIVACY.md#local-mounts).
 
 - Files with extra copies are read-only for content changes.
   [Release copies](STORAGE-TOOLS.md#keep-an-extra-copy) only after
@@ -171,8 +185,8 @@ You still unlock trusted computers yourself.
   are unsupported. Installed games and applications need their normal
   storage. An editor that saves via a replacement file may fail. Use
   **Save a copy** for that workflow.
-- Closing a writable mount waits for open handles. Close all files and
-  downloads, then choose **Unmount**. Back up the updated library.
+- Finish downloads, close files and choose **Unmount**. If the drive is
+  busy, close preview panes and retry. Back up the updated library.
 - Direct HTTPS imports appear only after the whole transfer completes.
   A browser writing to the mount can leave a partial file on interruption.
 

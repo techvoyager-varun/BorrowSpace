@@ -173,7 +173,7 @@ def test_folder_browser_opens_only_the_selected_clip_and_closes_access(
         dest.mkdir()
     viewer = viewers.Viewer("desktop" if dest else kind, "test-player", "Player")
     mount = Mock() if kind == "desktop" else None
-    monkeypatch.setattr(dialog.FileMount, "start", lambda self: mount)
+    monkeypatch.setattr(open_with.FileMount, "start", lambda self: mount)
     choose = Mock(return_value=None)
     launch = Mock()
     open_copy = Mock()

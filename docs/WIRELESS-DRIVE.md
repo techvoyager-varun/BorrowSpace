@@ -5,7 +5,7 @@
 
 # Split one file across two computers
 
-[Install 0.7.0](INSTALL.md) · [Watch the overview](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo) · [Watch the earlier Wi-Fi simulation](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Open the simulation (MP4)](https://techvoyager-varun.github.io/BorrowSpace/wireless-drive.mp4)
+[Install 0.8.0](INSTALL.md) · [Watch the overview](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo) · [Watch the earlier Wi-Fi simulation](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Open the simulation (MP4)](https://techvoyager-varun.github.io/BorrowSpace/wireless-drive.mp4)
 
 [Set up both computers](#set-up-both-computers) · [Use multiple hosts](#use-more-than-one-host) · [Open a file](#open-a-file) · [Reconnect](#reconnect-a-computer) · [Recover a library](#recover-a-library) · [Developer checks](#developer-checks)
 
@@ -27,7 +27,7 @@ download and playback speeds depend on both computers and the network.
 
 > [!IMPORTANT]
 > **Before upgrading**, back up your library and the original files.
-> [Install 0.7.0 on both computers](INSTALL.md#upgrade). A wireless
+> [Install 0.8.0 on both computers](INSTALL.md#upgrade). A wireless
 > location needs at least catalog format 2. Resumable jobs, folder imports
 > and extra block copies require format 3, which 0.4.0 cannot open.
 > Creating a folder in the [mounted drive](MOUNT.md) requires format 4.
@@ -151,8 +151,8 @@ the laptop's own space.
 | --- | --- | --- |
 | Choose an installed viewer | In **Files**, select [Open with…](USING-FILES.md#open-with). Try a browser or media player marked **Direct stream**. Other viewers can use a [read-only path](USING-FILES.md#desktop-app-requirements). | Close the viewer. Choose **Close link** for a stream or **Unmount** for a read-only path. |
 | Play supported media or view a PDF | Select the file in **Files** and choose **Open in browser**. Try seeking near the end. | Close the tab and choose **Close link**. |
-| Browse a temporary folder | Choose **Open as folder** and open the read-only file. This requires [rclone and a driver](WIRELESS.md#open-as-folder). | Close the file and choose **Unmount**. |
-| Save directly from another app | Choose **Mount drive** and save in the displayed folder. Review the [driver requirements and limits](VIRTUAL-DRIVE.md#writable-mounts) first. | Finish downloads, close all files, choose **Unmount** and update the library backup. |
+| Browse a temporary folder | Choose **Open as folder** and open the read-only file. Check [desktop requirements](USING-FILES.md#desktop-app-requirements). | Close the file and choose **Unmount**. |
+| Save directly from another app | Choose **Mount drive** and save in the displayed folder. Review the [platform requirements and limits](VIRTUAL-DRIVE.md#writable-mounts) first. | Finish downloads, close all files, choose **Unmount** and update the library backup. |
 | Edit a document or take it offline | Choose **Save a copy** and select a private folder with room for the whole file. | Open the verified copy. Changes to that copy stay separate. |
 | Leave the host behind | Choose **Files → Check access → Local only** and select the drives you will carry. | [Prepare and test](STORAGE-TOOLS.md#prepare-for-a-trip) the file before disconnecting. |
 
@@ -276,7 +276,7 @@ contents.
 
 | Symptom | Next step |
 | --- | --- |
-| **Add computer** is missing or pairing fails | Check for [0.7.0](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
+| **Add computer** is missing or pairing fails | Check for [0.8.0](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
 | **Wrong shared folder** | Match the original **Storage ID**. A newly created folder with the same name has a different identity. |
 | Video pauses or seeking fails | If you need parts from the host, wake it and check the connection. For offline playback, use **Save a copy** or **Check access → Local only** to prepare and test a set of drives. |
 | A write or download stopped | Preserve the original. Reconnect and verify completed files. Check [Files → Transfers](TRANSFERS.md) before restarting a one-time download. |
@@ -295,10 +295,14 @@ A user-requested **Refresh** allows up to eight seconds per connected
 computer, including waiting for an active request. Writes and deletions
 are never automatically replayed.
 
-The [mount worker](../src/borrowspace/pool/mount.py) uses an
-[anonymous pipe relay](../src/borrowspace/pool/relay.py) for encrypted
-blocks. The desktop process owns the paired network connections. The
-worker opens no extra network listener. Wireless locations require catalog
+The desktop app owns the paired network connections. When using a
+filesystem driver, the [mount worker](../src/borrowspace/pool/mount.py)
+uses an [anonymous pipe relay](../src/borrowspace/pool/relay.py) for
+encrypted blocks. Windows and macOS can also use a [local WebDAV mount](PRIVACY.md#local-mounts).
+The mount address works only on the borrowing computer. Other local
+users may see the address and the system can cache whole readable files.
+
+Wireless locations require catalog
 format 2 or later. Removing the last empty wireless location can return a
 format 2 catalog to format 1. Formats 3 and 4 persist even after cleanup.
 Each [recovery kit](../src/borrowspace/pool/recovery.py) uses format 4
@@ -319,7 +323,7 @@ uv run --frozen pytest -q tests/test_pool_peer.py tests/test_pool_wireless.py te
 
 The suite uses temporary files and loopback TLS. Enable the
 [native mount tests](BUILD.md#test-the-virtual-drive) to exercise a real
-filesystem driver. For a physical network check, repeat the small-file
+system mount. For a physical network check, repeat the small-file
 exercise on two computers, seek across the file, disconnect and reconnect,
 then compare a saved copy with the original byte for byte.
 

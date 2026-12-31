@@ -29,7 +29,6 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME, open_with
-from ..file_mount import FileMount
 from ..widgets import amount, box, button, line, row, text
 from ..window import Worker, short
 from .access import _INLINE, Access
@@ -393,8 +392,8 @@ class Wireless(QDialog):
         )
         layout.addWidget(
             text(
-                "Open as folder uses rclone and a filesystem driver. Other apps may read "
-                "or cache the full file. Close those apps before closing this file.",
+                "Open as folder shows only this file. Other apps may read or cache the "
+                "full file. Close those apps before choosing Close file.",
                 "muted",
                 True,
             )
@@ -774,7 +773,7 @@ class Wireless(QDialog):
                 else:
                     self.work(
                         "Opening in app",
-                        lambda tick: choice.mount(access, FileMount),
+                        lambda tick: choice.method.mount(access),
                         opened,
                         cleanup=failed,
                     )
@@ -858,32 +857,32 @@ class Wireless(QDialog):
             self.parent().warn(exc)
 
     def open_folder(self):
-        from .mount import Mount
-
+        if self.job or not self.reader:
+            return
         if self.mount:
             if self.mount.running:
                 self.folder_ready(self.mount)
             else:
                 self.note.setText("Folder disconnected. Choose Close file, then reopen the file.")
             return
-        existing = self.bridge
-        try:
-            self.start_bridge()
-        except (OSError, ValueError) as exc:
-            self.parent().warn(exc)
+        reader = self.reader
+        method = open_with.folder_method(self, confirm)
+        if not method or self.reader is not reader or self.job:
             return
-        url = self.bridge.root_url
-        self.work(
-            "Opening the read-only folder",
-            lambda tick: Mount(url).start(),
-            self.folder_ready,
-            cleanup=None if existing else self.stop_bridge,
-        )
+
+        def start(tick):
+            item = reader.item
+            return method.mount(Access(item.name, item.size, reader.read))
+
+        self.work("Opening the read-only folder", start, self.folder_ready)
 
     def folder_ready(self, mount):
         self.mount = mount
+        if self.peer and self.peer.closed:
+            self.disconnect_peer()
+            return
         self.note.setText(
-            "The folder is read only. Close other apps using it before you disconnect."
+            "This file is read only. Close other apps using it before you disconnect."
         )
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(mount.path))):
             self.note.setText("Open this folder in your file manager · " + str(mount.path))

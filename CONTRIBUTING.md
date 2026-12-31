@@ -91,6 +91,7 @@ no spare drive.
 | Return borrowed space or swap files | [Relocation](src/borrowspace/pool/relocate.py) · [Recovery kits](src/borrowspace/pool/checkpoints.py) | [Moves](tests/test_relocate.py) · [Process exits](tests/test_swap_crash.py) |
 | Estimate an update or restore part of a session | [Space estimates](src/borrowspace/updates.py) · [Window](src/borrowspace/window.py) | [Update calculator and restore](tests/test_updates.py) |
 | Change downloads or mounted access | [HTTPS importer](src/borrowspace/pool/download.py) · [Mount worker](src/borrowspace/pool/mount.py) · [UI](src/borrowspace/pool/dialog.py) | [HTTPS](tests/test_pool_download.py) · [Mounts](tests/test_pool_mount.py) · [UI](tests/test_pool_dialog.py) |
+| Built-in Windows and macOS mounts | [System client](src/borrowspace/native_mount.py) · [Mount lifetime](src/borrowspace/native_access.py) · [Local WebDAV](src/borrowspace/wireless/dav.py) · [Library adapter](src/borrowspace/pool/dav_store.py) | [Client](tests/test_native_mount.py) · [Live access](tests/test_native_access.py) · [Server](tests/test_local_dav.py) · [Library](tests/test_dav_store.py) |
 | Change saved progress or history | [SQLite journal](src/borrowspace/journal.py) | [Migration and retention](tests/test_journal.py) · [Restart](tests/test_process_recovery.py) |
 | Fix a sorted selection or progress display | [Window](src/borrowspace/window.py) · [Tables](src/borrowspace/views.py) · [Widgets](src/borrowspace/widgets.py) | [Working copies](tests/test_access.py) · [Large lists](tests/test_large_ui.py) |
 | Test a wireless connection or a media seek | [Peer connection](src/borrowspace/wireless/peer.py) · [On-demand access](src/borrowspace/wireless/access.py) | [Pairing and storage](tests/test_wireless_peer.py) · [Reading ranges](tests/test_wireless_access.py) |
@@ -159,7 +160,7 @@ uv run --frozen pytest -q -rs -k "pool or mobility or relocate or swap_crash"
 | [Folder snapshots](docs/FOLDERS.md) | Include empty folders and duplicate basenames in different subfolders. Compare paths and bytes after a resumed import and selective export. |
 | [Swap or return](docs/STORAGE-TOOLS.md#return-space) | Verify both files across a restart. Test a failed kit save and ensure cleanup keeps the prior blocks until the new kit is available. |
 | Catalog backups | Recover into a fresh empty library. Test a wrong password, missing drive and changed block. Verify that failed recovery leaves the library empty. |
-| A writable mount | Check the [native mount test](docs/BUILD.md#test-the-virtual-drive). Close active files before unmounting. Report the filesystem driver, version and platform. |
+| A writable mount | Check the [native mount test](docs/BUILD.md#test-the-virtual-drive). Close active files before unmounting. Report the platform and mount method. Keep the local WebDAV address private. |
 
 ### Test Open with
 
@@ -169,7 +170,9 @@ uv run --frozen pytest -q -rs tests/test_open_with.py tests/test_file_mount.py t
 
 Check [platform setup and native test coverage](docs/BUILD.md#test-the-virtual-drive)
 when a test skips. Use disposable files in **Virtual drive** and **Wireless**.
-Report the platform, viewer, access method and any driver version.
+Report the platform, viewer, access method and any skipped live tests.
+Borrow Space prefers an existing compatible driver. On a supported
+desktop the app is the only download needed for normal use.
 
 - Try a browser and a player marked **Direct stream**. Check that a default
   browser alone cannot silently receive a link. Save a viewer for a file
@@ -178,6 +181,11 @@ Report the platform, viewer, access method and any driver version.
   Files path on a local NTFS drive. Check cache growth while reading.
   Keep the file busy, close the viewer and retry cleanup. Confirm that
   ending access stops new reads.
+- Compare **Open as folder** with **Open with…** using the same file.
+  Confirm that the file is read-only. With Windows WebClient or macOS
+  WebDAV, check [cache and privacy warnings](docs/PRIVACY.md#local-mounts).
+  Keep mount addresses out of logs. On Ubuntu, check `fusermount3` and
+  access to `/dev/fuse`.
 - In a folder snapshot, open one of two files with the same name under
   different folders. Check the first and last bytes and the filename
   received by the viewer. Leave the other file untouched.
@@ -260,7 +268,7 @@ native Qt. The [build guide](docs/BUILD.md) covers local builds.
 | Download | What CI checks |
 | :--- | :--- |
 | Windows x64 Setup | Installs and reinstalls for the runner account, checks the Start shortcut and version, launches the app, then checks uninstall and retention of a test file in app data. |
-| Windows x64 portable ZIP | Compares each extracted file with its installed counterpart by SHA-256. Tests the writable mount using the driver installed by the [CI workflow](.github/workflows/ci.yml). |
+| Windows x64 portable ZIP | Compares each extracted file with its installed counterpart by SHA-256. See [live mount checks](docs/BUILD.md#test-the-virtual-drive) for separate coverage. |
 | macOS universal ZIP | Runs the same archive on Intel and Apple silicon. Checks both architectures, the signature, Cocoa and wireless transfers. Both runners also test 1,024 files on APFS. |
 | Ubuntu 24.04 x64 TAR.GZ | Uses Xvfb for X11, tests a writable FUSE 3 mount and moves 1,024 files out and back on a temporary ext4 volume. |
 

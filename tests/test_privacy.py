@@ -58,11 +58,13 @@ def test_no_network_libraries_in_offline_core():
                     assert node.module in {
                         "wireless.access",
                         "wireless.library",
-                        "wireless.mount",
                         "wireless.dialog",
                     }
                 else:
-                    assert file.name in {"window.py", "__main__.py"}
+                    if file.name == "native_access.py":
+                        assert node.module == "wireless.dav"
+                    else:
+                        assert file.name in {"window.py", "__main__.py"}
             if isinstance(node, ast.Import):
                 names = [m.name for m in node.names]
             elif isinstance(node, ast.ImportFrom):

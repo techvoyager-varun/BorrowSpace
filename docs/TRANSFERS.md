@@ -5,7 +5,7 @@
 
 # Pause and resume a transfer
 
-[Install 0.7.0](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [Check offline access](STORAGE-TOOLS.md#check-which-files-will-open)
+[Install 0.8.0](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [Check offline access](STORAGE-TOOLS.md#check-which-files-will-open)
 
 Open **Virtual drive → Files → Transfers** or **Tools → Transfers**.
 The number beside **Transfers** counts unfinished jobs across sessions.
@@ -35,7 +35,11 @@ for the encrypted parts, filesystem overhead and the drive reserve.
 | **Files → Download** | Use a direct public HTTPS link with a known file size. | This is a one-time transfer. Start again if it stops. |
 | Browser or another downloader | Choose [**Mount drive**](MOUNT.md) first. Have the app ask where to save, then choose the mounted folder. | The downloading app, if it supports resuming to that path. |
 
-The first two routes need no filesystem driver. Use the browser for a
+For large downloads prefer **Transfers**. The first two routes work
+without a mount, avoiding [WebDAV caching](PRIVACY.md#local-mounts)
+and the Windows WebDAV file access limit, often 50,000,000 bytes.
+
+Use the browser for a
 site that requires sign-in. A page address or a streaming player link
 may not point to a downloadable file. Keep Borrow Space running and
 all necessary locations connected. A browser may still need local

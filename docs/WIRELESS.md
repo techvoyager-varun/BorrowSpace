@@ -7,7 +7,7 @@
 
 Use a second computer as temporary storage. Keep a video on the desktop
 in the next room and read it from your laptop, or open one document from
-a large collection. Install [Borrow Space 0.7.0](INSTALL.md) on both
+a large collection. Install [Borrow Space 0.8.0](INSTALL.md) on both
 computers and use the same trusted private network. Ethernet works too.
 
 The computer with spare space starts in **Wireless → Share space** for
@@ -110,12 +110,12 @@ See [how much data a seek uses](PERFORMANCE.md#wireless-reads-in-020).
 | Check a text file | **Show text** | UTF-8 text. A character split across two pages may display as a replacement character. |
 | Play a video or audio file | **Open in browser** | The default browser can seek in supported formats. A player may buffer ahead. |
 | View a PDF or image | **Open in browser** | Browser support and preferences determine whether it opens or downloads. |
-| Browse in a file manager | **Open as folder** | One read-only file appears in a temporary folder. See [optional setup](#open-as-folder). |
+| Browse in a file manager | **Open as folder** | One read-only file appears in a temporary folder. See [desktop requirements](#open-as-folder). |
 | Edit a document | **Save a copy** | A complete, verified local copy for editing. Changes stay separate. |
 
 ![Wireless reader showing sample workshop notes](images/wireless-read.png)
 
-**Direct stream**, **Open in browser** and **Open as folder** use a temporary
+**Direct stream** and **Open in browser** use a temporary
 link on the borrowing computer. Close the viewer and choose **Close file** when done.
 Apps may cache data, read a whole file, keep recent items or record links
 in browser history. Never share the link. Wi-Fi quality, the host drive,
@@ -136,33 +136,27 @@ their folder layout. See [games and saved progress](USING-FILES.md#games-and-sav
 
 ## Open as folder
 
-This optional feature shows one file in your file manager using rclone.
-[Open with…](USING-FILES.md#open-with) works without rclone. The built-in
-reader, browser option and direct streaming also work without a driver.
+On supported desktops, Borrow Space is the only download. This option
+uses the same [read-only path](USING-FILES.md#desktop-app-requirements)
+as **Open with…**. It shows a single file in your file manager.
 
-1. Install a recent official [rclone build](https://rclone.org/install/)
-   with [mount support](https://rclone.org/commands/rclone_mount/).
-   It must be available on the borrowing computer’s executable search
-   path. Borrow Space does not install drivers or configure cloud accounts.
-2. Install the matching filesystem support below if needed. Follow the
-   vendor’s instructions and your device’s software policy.
-3. Restart Borrow Space, reconnect, select **Read → Open as folder** and
-   open the file in your usual app. If the app requires writes, use
-   **Save a copy** instead.
+1. Keep the host sharing and both computers awake.
+2. On the borrower, select the file and choose **Read → Open as folder**.
+   Open the file in your usual app. Use **Save a copy** if you need to edit it.
+3. Close the viewer and choose **Close file** in Wireless. In **Virtual
+   drive → Files**, use **Unmount** to close a single-file folder.
 
-| Borrowing computer | Additional component |
-| :--- | :--- |
-| Windows | A compatible Windows filesystem driver and `rclone.exe` on PATH. If the driver is missing, **Open as folder** names it in the setup message. |
-| macOS | [macFUSE](https://macfuse.github.io/) and an rclone build that supports mounting |
-| Ubuntu | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` from the `fuse3` package |
+Borrow Space prefers a compatible filesystem driver if installed. Windows
+can use Cloud Files on a fixed local NTFS drive outside synced folders,
+or WebDAV through WebClient when Cloud Files is unavailable. macOS has
+built-in WebDAV. Ubuntu Desktop uses FUSE 3 with `fusermount3` and access
+to `/dev/fuse`. Minimal systems and disabled services may prevent mounting.
 
-The folder uses rclone’s [read-only HTTP backend](https://rclone.org/http/)
-on this computer with disk caching disabled. Borrow Space 0.7.0 supports
-the rclone package supplied with Ubuntu 24.04. On Ubuntu under WSL,
-use a current official rclone build. Earlier builds can fail while reading
-[WSL mount names containing spaces](https://forum.rclone.org/t/fatal-error-failed-to-mount-fuse-fs-cannot-read-proc-mounts-expected-integer/40034/).
-The [writable virtual drive](VIRTUAL-DRIVE.md#writable-mounts) uses
-a separate driver integration.
+Use a trusted computer. Cloud Files and WebDAV can cache a whole readable
+file. Other users on the borrower may see a [local WebDAV address](PRIVACY.md#local-mounts).
+The folder creates no LAN share. Windows WebDAV often limits file access
+to 50,000,000 bytes. For larger files use **Read**, **Open with… → Direct
+stream** or a Cloud Files path.
 
 ## Reconnect or change computers
 

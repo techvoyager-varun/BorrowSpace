@@ -1,10 +1,10 @@
-"""A private FUSE filesystem backed directly by the encrypted pool.
+"""Mount the encrypted pool via a direct filesystem or the OS WebDAV client.
 
 Run the native driver in a separate process. Two anonymous pipes carry the
 startup parameters, readiness, shutdown signals and either encrypted
 wireless blocks or verified ranges from one read-only file. The GUI keeps
-each authenticated connection. No network listener or plaintext working
-directory is necessary.
+each authenticated connection. This direct path needs no network listener.
+The built-in WebDAV client uses a separate, temporary loopback endpoint.
 """
 
 from __future__ import annotations
@@ -36,16 +36,12 @@ if TYPE_CHECKING:
 
 _WINDOWS = sys.platform == "win32"
 _MAC = sys.platform == "darwin"
-_DRIVER = (
-    "WinFsp 2.2 or newer"
-    if _WINDOWS
-    else "macFUSE"
-    if _MAC
-    else "FUSE 3 (libfuse3 and fusermount3)"
-)
 _RELEASE_GRACE = 2.5
 _MAX_STARTUP = 65536
-_HELP = f"Could not mount the drive. Check that {_DRIVER} is installed and enabled."
+_HELP = (
+    "Could not mount the drive. Check filesystem access on this computer. "
+    "You can still use Files to import, download or save a copy."
+)
 _BUSY = "Close files and downloads on the virtual drive, then try again."
 
 
@@ -532,6 +528,37 @@ def stable_path(database: Path):
     return database.absolute().parent / "BorrowSpace-mount" / "Borrow Space"
 
 
+def native_client():
+    """Use a system DAV client when a direct filesystem provider is absent."""
+    if not (_WINDOWS or _MAC):
+        return False
+    from ..open_with import _driver_detected
+
+    return not _driver_detected()
+
+
+def mount_location(database: Path):
+    if _WINDOWS and native_client():
+        return Path("Z:/")
+    return stable_path(database)
+
+
+def client_notice():
+    if not native_client():
+        return ""
+    limit = (
+        "Windows can limit reads to 50 MB. For large files, use Open with or "
+        "Files → Transfers → Download. "
+        if _WINDOWS
+        else ""
+    )
+    return (
+        "The built-in WebDAV client can cache entire files on this computer. "
+        "Other local users or apps that see the mount address can access this "
+        "drive while it is mounted. " + limit + "Use only a trusted computer."
+    )
+
+
 def _private_directory(path: Path):
     info = path.lstat()
     if (
@@ -712,6 +739,8 @@ class DriveMount(_MountProcess):
     """Mount once. Keep the worker alive until all file handles have closed."""
 
     def __init__(self, pool: Pool, *, persistent=False):
+        self._pool = pool
+        self._native = None
         self._db = pool.path.absolute()
         super().__init__(persistent=persistent)
         self._peers = {
@@ -721,6 +750,41 @@ class DriveMount(_MountProcess):
         }
 
         self._request_code = b"Q" if self._peers else None
+
+    @property
+    def running(self):
+        if self._native is not None:
+            return self._native.running
+        return super().running
+
+    def start(self):
+        if not native_client():
+            return super().start()
+        from ..native_access import NativeDriveMount
+
+        with self._lock:
+            if self._native or self._closed or self._process:
+                raise RuntimeError("This mount already started or closed.")
+            location = None
+            if self._persistent:
+                # Do not silently redirect an occupied legacy fixed mount.
+                try:
+                    if os.path.lexists(stable_path(self._db).parent):
+                        _fixed_location(self._db)
+                    location = mount_location(self._db)
+                except OSError:
+                    raise OSError("The saved location is unavailable or occupied.") from None
+            self._native = NativeDriveMount(self._pool, location=location).start()
+            self.path = self._native.path
+            return self
+
+    def close(self):
+        if self._native is not None:
+            with self._lock:
+                self._native.close()
+                self._closed = True
+            return
+        super().close()
 
     def _startup(self):
         capacities = {vault: peer.free for vault, peer in self._peers.items() if not peer.closed}

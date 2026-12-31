@@ -36,7 +36,7 @@ def mount_id(path: Path, source: str) -> int | None:
                     found is not None
                     or fields[3] != b"/"
                     or len(details) < 3
-                    or details[0] not in (b"fuse", b"fuse.rclone")
+                    or details[0] != b"fuse"
                     or details[1] != os.fsencode(source)
                     or not fields[0].isdigit()
                 ):
@@ -54,7 +54,7 @@ def detach_failed(path: Path, expected: int | None, source: str) -> None:
         return
     current = mount_id(path, source)
     try:
-        # rclone can leave a valid cached stat for a second after a crash.
+        # A failed mount can leave a cached stat after a worker crash.
         # statvfs asks the filesystem itself instead of reading cached attrs.
         os.statvfs(path)
         return

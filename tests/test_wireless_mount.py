@@ -1,146 +1,75 @@
-"""Simulated mount lifecycle, plus an opt-in real mount over loopback TLS."""
+"""Exercise shared one-file backend selection and real mounted reads over loopback TLS."""
 
 import os
 import random
-import subprocess
 from contextlib import ExitStack, closing
-from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
-from borrowspace.wireless import access, mount
-
-URL = "http://127.0.0.1:49876/fixture_token/"
-
-
-@pytest.fixture
-def tools(tmp_path, monkeypatch):
-    folder = tmp_path / "programs"
-    folder.mkdir()
-    exe = folder / ("rclone.exe" if mount._WINDOWS else "rclone")
-    exe.touch(mode=0o700)
-    monkeypatch.setenv("PATH", str(folder))
-    monkeypatch.setenv("RCLONE_LOG_FILE", "ignored")
-    monkeypatch.setenv("RCLONE_CONFIG", "ignored")
-    monkeypatch.setenv("HTTP_PROXY", "ignored")
-    monkeypatch.setenv("https_proxy", "ignored")
-    monkeypatch.setattr(mount.tempfile, "tempdir", str(tmp_path))
-    process = Mock()
-    process.poll.return_value = None
-    launch = Mock(return_value=process)
-    monkeypatch.setattr(mount.subprocess, "Popen", launch)
-    return exe, launch, process
-
-
-def test_lifecycle_and_private_environment(tools):
-    exe, launch, process = tools
-    item = mount.Mount(URL)
-
-    def start(args, **options):
-        assert item.path.exists() is not mount._WINDOWS
-        item.path.mkdir(exist_ok=True)
-        (item.path / "example.txt").touch()
-        return process
-
-    launch.side_effect = start
-    assert item.start() is item
-    args = launch.call_args.args[0]
-    options = launch.call_args.kwargs
-    assert args[:4] == [str(exe), "mount", ":http:", str(item.path)]
-    assert URL not in repr(args)
-    timeout = next(arg for arg in args if arg.startswith("--timeout="))
-    assert int(timeout.removeprefix("--timeout=").removesuffix("s")) > access._TIMEOUT
-    assert {"--config=", "--read-only", "--vfs-cache-mode=off", "--buffer-size=0"} <= set(args)
-    assert not options["shell"] and options["stdout"] == options["stderr"] == subprocess.DEVNULL
-    if os.name == "nt":
-        assert options["creationflags"] == subprocess.CREATE_NO_WINDOW
-    env = options["env"]
-    assert env["RCLONE_HTTP_URL"] == URL
-    assert all("PROXY" not in key.upper() for key in env)
-    assert not any(flag.startswith("--max-buffer-memory") for flag in args)
-    assert {key: env[key] for key in env if key.startswith("RCLONE_")} == {
-        "RCLONE_HTTP_URL": URL,
-        "RCLONE_MAX_BUFFER_MEMORY": "8M",
-    }
-    assert (item.path / "example.txt").is_file()
-    process.terminate.side_effect = lambda: (item.path / "example.txt").unlink()
-    item.close()
-    item.close()
-    process.terminate.assert_called_once()
-    process.wait.assert_called_once()
-    assert not item.path.parent.exists()
-
-
-def test_ignores_working_directory_and_relative_path(tools, tmp_path, monkeypatch):
-    exe, launch, _ = tools
-    monkeypatch.chdir(exe.parent)
-    monkeypatch.setenv("PATH", os.pathsep.join(["", ".", str(exe.parent), "../programs"]))
-    monkeypatch.setattr(mount, "_MAC", False)
-    with pytest.raises(OSError, match="Install rclone"):
-        mount.Mount(URL).start()
-    launch.assert_not_called()
-
-
-@pytest.mark.parametrize("failure", ["exited", "timeout", "spawn"])
-def test_start_failure_cleans_up_and_redacts_link(tools, failure, monkeypatch):
-    _, launch, process = tools
-    if failure == "exited":
-        process.poll.return_value = 1
-    elif failure == "timeout":
-        monkeypatch.setattr(mount, "_START_TIMEOUT", 0)
-        process.wait.side_effect = [subprocess.TimeoutExpired("rclone", 3), 1]
-    else:
-        launch.side_effect = OSError(URL)
-    item = mount.Mount(URL)
-    with pytest.raises(OSError, match="rclone") as exc:
-        item.start()
-    assert URL not in str(exc.value)
-    assert mount._DRIVER in str(exc.value)
-    item.close()
-    assert not item.path.parent.exists()
-    assert process.kill.called == (failure == "timeout")
-
-
-def test_cleanup_preserves_unexpected_files(tools):
-    _, launch, process = tools
-
-    def start(args, **options):
-        path = Path(args[3])
-        path.mkdir(exist_ok=True)
-        (path / "keep").write_bytes(b"preserve me")
-        return process
-
-    launch.side_effect = start
-    item = mount.Mount(URL).start()
-    item.close()
-    assert (item.path / "keep").read_bytes() == b"preserve me"
+from borrowspace import open_with
+from borrowspace.open_with import FileMethod
+from borrowspace.wireless.access import Access
 
 
 @pytest.mark.parametrize(
-    "invalid",
+    ("platform", "driver", "windows", "expected"),
     [
-        "http://localhost:8080/token/",
-        "https://127.0.0.1:1234/token/",
-        "http://127.0.0.1:65536/token/",
-        "http://127.0.0.1:1234/",
-        URL + "another/",
-        URL + "?query",
-        URL + "file.txt",
-        "file:///test/",
+        ("win32", True, True, FileMethod.DRIVER),
+        ("win32", False, True, FileMethod.WINDOWS),
+        ("win32", False, False, FileMethod.WEBDAV),
+        ("darwin", True, False, FileMethod.DRIVER),
+        ("darwin", False, False, FileMethod.WEBDAV),
+        ("linux", True, False, FileMethod.DRIVER),
+        ("linux", False, False, None),
     ],
 )
-def test_requires_scoped_loopback_url(invalid):
-    with pytest.raises(ValueError, match="local"):
-        mount.Mount(invalid)
+def test_folder_and_viewer_share_one_read_only_backend(
+    platform, driver, windows, expected, monkeypatch
+):
+    monkeypatch.setattr(open_with, "sys", SimpleNamespace(platform=platform))
+    monkeypatch.setattr(open_with, "_driver_detected", lambda: driver)
+    monkeypatch.setattr(open_with, "_windows_available", lambda: windows)
+    panel = Mock()
+    confirm = Mock(return_value=True)
+    assert open_with.file_method() is expected
+    assert open_with.folder_method(panel, confirm) is expected
+    if expected and expected.notice:
+        confirm.assert_called_once_with(panel, "Open a read-only folder?", expected.notice)
+        confirm.return_value = False
+        assert open_with.folder_method(panel, confirm) is None
+    else:
+        confirm.assert_not_called()
+    assert panel.parent().warn.call_count == (expected is None)
+
+
+@pytest.mark.parametrize("method", list(FileMethod))
+def test_only_the_selected_backend_starts_and_no_browser_url_is_created(method, monkeypatch):
+    from borrowspace import native_access
+
+    constructors = {
+        FileMethod.DRIVER: Mock(),
+        FileMethod.WINDOWS: Mock(),
+        FileMethod.WEBDAV: Mock(),
+    }
+    monkeypatch.setattr(open_with, "FileMount", constructors[FileMethod.DRIVER])
+    monkeypatch.setattr(open_with, "WindowsView", constructors[FileMethod.WINDOWS])
+    monkeypatch.setattr(native_access, "NativeFileMount", constructors[FileMethod.WEBDAV])
+    access = Access("Report.pdf", 1, lambda offset, size: b"A")
+    assert method.mount(access) is constructors[method].return_value.start.return_value
+    assert access._server is None
+    constructors[method].assert_called_once_with(access)
+    for other in FileMethod:
+        if other != method:
+            constructors[other].assert_not_called()
 
 
 @pytest.mark.skipif(
     os.environ.get("BORROWSPACE_TEST_MOUNT") != "1",
-    reason="Set BORROWSPACE_TEST_MOUNT=1 with rclone and a mount driver installed.",
+    reason="Set BORROWSPACE_TEST_MOUNT=1 to test a real read-only folder.",
 )
 def test_real_mount_seeks_over_loopback_tls_and_disconnects(tmp_path, monkeypatch):
-    from borrowspace.wireless.access import Access
     from borrowspace.wireless.library import Library, Reader
     from borrowspace.wireless.peer import Host, Peer
 
@@ -168,9 +97,10 @@ def test_real_mount_seeks_over_loopback_tls_and_disconnects(tmp_path, monkeypatc
 
         monkeypatch.setattr(peer, "read", observe)
         reader = stack.enter_context(closing(Reader(peer, item)))
-        bridge = stack.enter_context(closing(Access(item.name, item.size, reader.read).start()))
-        drive = stack.enter_context(closing(mount.Mount(bridge.root_url).start()))
-        process = drive._process
+        bridge = stack.enter_context(closing(Access(item.name, item.size, reader.read)))
+        method = open_with.file_method()
+        drive = stack.enter_context(closing(method.mount(bridge)))
+        assert drive.running and bridge._server is None
         mounted = drive.path / original.name
         assert list(drive.path.iterdir()) == [mounted]
         assert mounted.stat().st_size == original.stat().st_size
@@ -179,27 +109,31 @@ def test_real_mount_seeks_over_loopback_tls_and_disconnects(tmp_path, monkeypatc
                 view.seek(offset)
                 expected.seek(offset)
                 assert view.read(4096) == expected.read(4096)
-        assert 0 < sum(reads) < item.size
+        assert sum(reads) > 0
+        if method is FileMethod.DRIVER:
+            assert sum(reads) < item.size
+            with pytest.raises(OSError):
+                (drive.path / "write-test.txt").write_bytes(b"must be read-only")
         with pytest.raises(OSError):
-            (drive.path / "write-test.txt").write_bytes(b"must be read-only")
+            mounted.write_bytes(b"must be read-only")
 
         # Simulate a user disconnect while the folder is still mounted.
         peer.close()
         assert peer.closed
 
-    assert process.poll() is not None
-    assert not drive.path.exists() and not drive.path.parent.exists()
+    assert not drive.running and not drive.path.exists()
+    if method is FileMethod.DRIVER:
+        assert not drive.path.parent.exists()
     assert reader.closed and not reader.cache
 
 
 @pytest.mark.skipif(
     os.environ.get("BORROWSPACE_TEST_MOUNT") != "1",
-    reason="Set BORROWSPACE_TEST_MOUNT=1 with rclone and a mount driver installed.",
+    reason="Set BORROWSPACE_TEST_MOUNT=1 to test a real read-only folder.",
 )
 def test_read_only_folder_for_one_mixed_virtual_file(tmp_path):
     from borrowspace.pool.blocks import BLOCK, OVERHEAD
     from borrowspace.pool.store import Pool
-    from borrowspace.wireless.access import Access
     from borrowspace.wireless.peer import Host, PoolPeer
 
     root = tmp_path.resolve()
@@ -213,8 +147,9 @@ def test_read_only_folder_for_one_mixed_virtual_file(tmp_path):
         item = pool.write(pool.create("First trip #1.mp4"), 0, data)
         assert item.drives == 2
         reader = stack.enter_context(closing(pool.reader(item)))
-        link = stack.enter_context(closing(Access(item.name, item.size, reader.read).start()))
-        folder = stack.enter_context(closing(mount.Mount(link.root_url).start()))
+        bridge = stack.enter_context(closing(Access(item.name, item.size, reader.read)))
+        folder = stack.enter_context(closing(open_with.file_method().mount(bridge)))
+        assert bridge._server is None
         with (folder.path / item.name).open("rb") as file:
             for offset in (item.size - 128, BLOCK - 51, 0, 2 * BLOCK):
                 file.seek(offset)

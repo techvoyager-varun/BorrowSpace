@@ -11,7 +11,7 @@ you choose. [Wireless](WIRELESS.md) and [Virtual drive → Add computer](WIRELES
 connect to a computer you pair on your private network.
 [Nearby discovery](#nearby-discovery) is optional.
 
-**Borrow Space 0.7.0 [checks GitHub at startup](#checking-for-updates)**
+**Borrow Space 0.8.0 [checks GitHub at startup](#checking-for-updates)**
 unless you turn automatic checks off. Automatic package downloads are optional.
 
 [Trusted computers](#trusted-computers) are optional for virtual drives. The host must
@@ -70,9 +70,26 @@ protocol. Keep independent copies of important data.
 Read-only access can keep eight verified blocks in memory. Sequential
 reads can request up to six blocks ahead, depending on recent speed and
 read size. Closing the reader releases its cache.
-The optional mount uses private process pipes to exchange encrypted
-blocks with the desktop app. Your operating system or player can still
-cache the readable contents.
+
+### Local mounts
+
+Use [Mount drive](MOUNT.md) and [Open as folder](WIRELESS.md#open-as-folder)
+only on a trusted computer. Borrow Space prefers a compatible installed
+filesystem driver. With a driver, the mount worker exchanges data with
+the desktop app over private pipes.
+
+Windows WebClient and the macOS WebDAV client use a temporary address
+on `127.0.0.1`. This creates no LAN share. Other users or apps on the
+same computer may see the URL in system mount information. Anyone who
+can use that address while the mount is active may read the selected
+file or, for a writable drive, read, change or delete library files.
+Keep the address out of screenshots, logs and support requests.
+
+WebDAV and [Windows Cloud Files](#open-with) can cache entire files
+in readable form. Close all viewers, then choose **Unmount** in Virtual
+drive or **Close file** in Wireless. If the mount is busy, close any
+preview panes and retry. Unmounting cannot erase copies already cached
+by the system or another app.
 
 [Mount settings](MOUNT.md) store the chosen mount mode in the library.
 If you opt in, the app can reopen the mount at launch. A recovery kit
@@ -148,6 +165,7 @@ Deleting a file does not guarantee secure erasure of its bytes.
 | Each spare drive | Readable files and a `RESTORE.json` map with a session ID, file sizes and paths | Until restore and cleanup succeed |
 | **History** | Session start time, total bytes and number of files moved | Up to 20 completed sessions, or until you clear history |
 | [Open with…](#open-with) preferences | File extension and viewer identifier or path | Until you [change or clear the choice](USING-FILES.md#remember-or-change-a-viewer). Clearing history leaves these preferences intact. |
+| [WebDAV caches](#local-mounts) | Readable file data, potentially complete files | The operating system controls retention. Cached bytes may remain after unmounting. |
 | [Temporary Windows file](#open-with) | The selected name and any bytes Windows caches in the local temporary folder, potentially the whole file | Until access closes and cleanup succeeds. A busy file or crash can leave readable data behind. |
 | **Save a copy** or **Save and open…** folder | An independent, unencrypted working copy with the same filename | Until you remove it yourself, even after restoring the session |
 
@@ -207,8 +225,10 @@ independent file backup and review the [trust limits](../SECURITY.md#wireless-st
 
 **Read** fetches authenticated blocks on demand. Between reads the built-in
 reader keeps up to 8 MiB of decrypted blocks in memory. **Open in browser**
-and **Open as folder** make one decrypted file available through a temporary
-HTTP link on `127.0.0.1` on the borrowing computer. Keep that link private.
+makes one decrypted file available through a temporary HTTP link on
+`127.0.0.1` on the borrowing computer. Keep that link private.
+**Open as folder** provides one read-only path using the same
+[desktop options](#open-with) as **Open with…**.
 
 Browsers, players and other local programs can read the entire file, cache it,
 download it or record its name and link. Close viewers, then choose **Close file**
@@ -234,10 +254,9 @@ the computer sharing space.
   your temporary folder. Borrow Space tries to remove the temporary file
   when you end access. A crash or an app holding the file open can leave
   readable data on disk.
-- **A read-only mount** gives the app access to one file through a
-  filesystem driver. The worker requests byte ranges through private pipes
-  without creating a browser link. Other programs with access to a
-  temporary or mounted path can also read the file.
+- **A read-only mount** exposes one file through a filesystem driver
+  or [local WebDAV](#local-mounts). Other programs with access to the
+  temporary path or WebDAV address can also read the file.
 - **[Save and open…](USING-FILES.md#save-and-open)** writes a full,
   unencrypted copy in a folder you choose. It stays there even if the
   viewer fails to launch. Remove it yourself when finished.
