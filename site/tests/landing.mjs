@@ -57,6 +57,7 @@ test('Download checker accepts only matching packages and sends no file data', a
   for (const [name, bytes, result] of [
     ...names.map(name => [name, name, 'match']),
     [names[0], names[1], 'error'],
+    ['BorrowSpace-0.3.0-windows-x64.zip', names[3], 'error'],
     ['personal.txt', 'private', 'error'],
   ]) {
     const [picker] = await Promise.all([page.waitForEvent('filechooser'), pick.click()])
@@ -79,6 +80,23 @@ async function checkStorage(page) {
   assert.deepEqual(await page.evaluate(() => caches.keys()), [])
 }
 
+test('Download checker stays hidden if a package link belongs to a different release', async t => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  t.after(() => page.close())
+  const base = server.resolvedUrls.local[0]
+  const hashes = packages.map(([name]) => createHash('sha256').update(name).digest('hex')).join(',')
+  await page.route(base, async route => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace('BORROWSPACE_RELEASE_HASHES', hashes)
+      .replace(asset + 'macos-universal2.zip', project + '/releases/download/v0.3.0/BorrowSpace-0.3.0-macos-universal2.zip')
+    return route.fulfill({ response, body })
+  })
+  await page.goto(base)
+  assert.ok(await page.getByRole('link', { name: /Watch the Wi-Fi demo/ }).isVisible())
+  assert.ok(await page.locator('#verify').isHidden())
+  await checkStorage(page)
+})
+
 for (const mobile of [false, true]) {
   test(mobile ? 'Small screen, reduced motion and no WebGL' : 'Desktop with 3D animation', async t => {
     const page = await browser.newPage({
@@ -91,6 +109,7 @@ for (const mobile of [false, true]) {
     const requests = []
     const recording = base + 'demo.mp4'
     const virtualRecording = base + 'virtual-drive.mp4'
+    const wifiRecording = base + 'wireless-drive.mp4'
     let watching = null
     // Refuse unexpected traffic before it leaves the browser. Also surface
     // CSP violations, which Chrome can block before a request is made.
@@ -161,6 +180,9 @@ for (const mobile of [false, true]) {
     assert.equal(await version.getAttribute('href'), project + '/releases/tag/v' + pkg.version)
     assert.equal((await version.innerText()).trim(), 'v' + pkg.version)
     assert.ok(await page.getByText('Unsigned x64 EXE', { exact: true }).isVisible())
+    const preview = page.getByRole('link', { name: /Watch the Wi-Fi demo/ })
+    assert.equal(await preview.getAttribute('href'), '#wireless-drive-demo')
+    assert.ok(await preview.isVisible())
 
     const free = () => page.locator('#simulation .meter strong').allTextContents()
     const checkWidth = async () => assert.ok(
@@ -192,32 +214,66 @@ for (const mobile of [false, true]) {
       assert.ok(!requests.some(url => url.includes('/sculpture-')))
     }
     const splitLink = mobile
-      ? page.getByRole('link', { name: 'one file across several drives' })
+      ? page.getByRole('link', { name: 'one file across two computers' })
       : page.getByRole('navigation').getByRole('link', { name: 'Virtual drive' })
     await splitLink.click()
     await page.waitForURL('**/BorrowSpace/#virtual-drive')
     const virtual = page.getByRole('region', { name: 'Virtual drive' })
     const virtualGuide = project + '/blob/main/docs/VIRTUAL-DRIVE.md'
-    assert.equal(await virtual.getByRole('link', { name: 'Virtual drive guide' }).getAttribute('href'), virtualGuide)
+    assert.equal(await virtual.getByRole('link', { name: 'Two-computer guide' }).getAttribute('href'), project + '/blob/main/docs/WIRELESS-DRIVE.md')
     assert.deepEqual(await virtual.locator('.split-values strong').allTextContents(), ['5 GB', '15 GB'])
+    const limits = virtual.locator('.split-values small')
+    assert.deepEqual(await limits.allTextContents(), ['5 GB limit', '16 GB limit'])
+    assert.ok(await virtual.getByText('Add computer', { exact: true }).isVisible())
+    const size = virtual.getByRole('spinbutton', { name: 'File size in GB' })
     const share = virtual.getByRole('slider')
     for (const [key, laptop] of [['Home', 1], ['ArrowRight', 2], ['End', 19], ['ArrowLeft', 18]]) {
       await share.press(key)
       assert.deepEqual(await virtual.locator('.split-values strong').allTextContents(), [laptop + ' GB', (20 - laptop) + ' GB'])
-      assert.equal(await share.getAttribute('aria-valuetext'), laptop + ' GB on the laptop and ' + (20 - laptop) + ' GB on the external drive')
+      assert.ok((await share.getAttribute('aria-valuetext')).startsWith(laptop + ' GB on the laptop and ' + (20 - laptop) + ' GB on the Wi-Fi computer.'))
     }
+    assert.deepEqual(await limits.allTextContents(), ['19 GB limit', '2 GB limit'])
     for (const topic of await virtual.locator('details').all()) {
       await topic.locator('summary').click()
       assert.ok(await topic.locator('p').first().isVisible())
     }
     const tip = virtual.locator('#split-tip')
-    assert.match(await tip.textContent(), /external drive limit to 2 GB/)
+    assert.match(await tip.textContent(), /Wi-Fi computer limit to 2 GB/)
     await share.fill('10')
-    assert.match(await tip.textContent(), /over 10 GB on each drive/)
+    assert.deepEqual(await limits.allTextContents(), ['11 GB limit', '11 GB limit'])
     await share.fill('5')
     assert.match(await tip.textContent(), /laptop limit to 5 GB/)
+    await virtual.getByRole('radio', { name: 'USB drive' }).check()
+    assert.match(await tip.textContent(), /USB drive limit to 16 GB/)
+    assert.ok(!await virtual.getByText('Add computer', { exact: true }).isVisible())
+    assert.ok(await virtual.locator('#usb-step').isVisible())
+    await size.fill('36')
+    assert.deepEqual(await virtual.locator('.split-values strong').allTextContents(), ['5 GB', '31 GB'])
+    assert.deepEqual(await limits.allTextContents(), ['5 GB limit', '32 GB limit'])
+    assert.equal(await virtual.locator('#usb-cap').textContent(), '32 GB')
+    await size.fill('2')
+    assert.ok(await share.isDisabled())
+    assert.deepEqual(await limits.allTextContents(), ['2 GB limit', '2 GB limit'])
+    for (const invalid of ['', '0', '1', '5.5', '100001']) {
+      await size.fill(invalid)
+      assert.equal(await size.getAttribute('aria-invalid'), 'true')
+      assert.ok(await virtual.getByRole('alert').isVisible())
+      assert.ok(await share.isDisabled())
+      assert.ok(!(await virtual.innerText()).includes('NaN'))
+    }
+    await size.fill('100000')
+    assert.deepEqual(await limits.allTextContents(), ['5 GB limit', '99,998 GB limit'])
+    await checkWidth()
+    await size.fill('20')
+    await virtual.getByRole('radio', { name: 'Wi-Fi computer' }).check()
+    assert.deepEqual(await limits.allTextContents(), ['5 GB limit', '16 GB limit'])
+    assert.ok(await share.isEnabled())
+    assert.ok(!await virtual.locator('#usb-step').isVisible())
+    assert.equal(await virtual.locator('#host-cap').textContent(), '16 GB')
+    assert.equal(await virtual.locator('#wifi-cap').textContent(), '16 GB')
+    assert.equal(await virtual.getByRole('link', { name: 'Virtual drive guide' }).getAttribute('href'), virtualGuide)
     for (const label of ['Add folder', 'Files → Download', 'Open in browser', 'Storage → Change limit', 'Recovery → Back up library', 'Mount drive']) {
-      assert.ok(await virtual.getByText(label, { exact: true }).isVisible())
+      assert.ok(await virtual.getByText(label, { exact: true }).first().isVisible())
     }
     assert.equal(await virtual.getByRole('link', { name: 'Check driver requirements' }).getAttribute('href'), virtualGuide + '#writable-mounts')
     await checkWidth()
@@ -329,7 +385,7 @@ for (const mobile of [false, true]) {
     if (mobile) {
       await page.goto(base + '#virtual-drive-demo')
     } else {
-      await virtual.getByRole('button', { name: /Watch the video/ }).click()
+      await virtual.getByRole('button', { name: /USB walkthrough/ }).click()
     }
     await driveDialog.waitFor()
     assert.equal(await driveDialog.getByRole('link', { name: 'Download MP4' }).getAttribute('href'), './virtual-drive.mp4')
@@ -351,6 +407,41 @@ for (const mobile of [false, true]) {
     await page.waitForFunction(() => !document.querySelector('#virtual-drive-demo video').hasAttribute('src'))
     assert.ok(await driveVideo.evaluate(v => v.paused))
     assert.notEqual(new URL(page.url()).hash, '#virtual-drive-demo')
+    const wifi = page.locator('#wireless-drive-demo')
+    const wifiVideo = wifi.locator('video')
+    assert.equal(await wifiVideo.getAttribute('src'), null)
+    assert.ok(!requests.includes(wifiRecording), 'Older demos must not preload the Wi-Fi video')
+    watching = wifiRecording
+    if (mobile) {
+      await page.goto('about:blank')
+      await page.goto(base + '#wireless-drive-demo')
+    } else {
+      await preview.click()
+    }
+    await wifi.waitFor()
+    assert.equal(await wifi.getByRole('link', { name: 'Download MP4' }).getAttribute('href'), './wireless-drive.mp4')
+    await page.waitForFunction(() => {
+      const video = document.querySelector('#wireless-drive-demo video')
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+      return video.error || (video.videoWidth > 0 && (reduced || video.currentTime > 0))
+    })
+    assert.ok(requests.includes(wifiRecording))
+    assert.ok(await wifiVideo.evaluate(v => v.controls && !v.error && v.videoWidth === 1600 &&
+      v.videoHeight === 900 && Math.abs(v.duration - 37.2) < 0.05))
+    assert.equal(await wifiVideo.evaluate(v => v.paused), mobile)
+    assert.ok(await wifi.evaluate(node => {
+      const box = node.getBoundingClientRect()
+      return node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight
+        && box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+    }))
+    await wifi.getByRole('button', { name: 'Close Wi-Fi walkthrough' }).click()
+    await wifi.waitFor({ state: 'hidden' })
+    await page.waitForFunction(() => !document.querySelector('#wireless-drive-demo video').hasAttribute('src'))
+    assert.notEqual(new URL(page.url()).hash, '#wireless-drive-demo')
+    await virtual.getByRole('button', { name: /Wi-Fi walkthrough/ }).click()
+    await wifi.waitFor()
+    await page.keyboard.press('Escape')
+    await wifi.waitFor({ state: 'hidden' })
     await checkStorage(page)
     assert.deepEqual(errors, [])
   })

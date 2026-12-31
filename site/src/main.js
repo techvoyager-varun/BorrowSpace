@@ -106,26 +106,80 @@ function toggleMove() {
 button.hidden = false
 button.addEventListener('click', toggleMove)
 
-// This illustration is an estimate. It never reads the visitor's storage.
+// Estimate two empty members without inspecting any drives. Match the 1 MiB
+// parts and 28 bytes of authenticated encryption overhead in pool/blocks.py.
+const GB = 1_000_000_000
+const block = 1024 * 1024
+const overhead = 28
+const size = document.querySelector('#size')
 const share = document.querySelector('#share')
-const laptop = document.querySelector('#laptop')
-const external = document.querySelector('#external-drive')
-const tip = document.querySelector('#split-tip')
-function updateShare() {
-  const gb = share.valueAsNumber
-  laptop.textContent = gb + ' GB'
-  external.textContent = (20 - gb) + ' GB'
-  const [smaller, larger] = gb < 10 ? ['laptop', 'external drive'] : ['external drive', 'laptop']
-  tip.textContent = gb === 10
-    ? 'For an even split, allow a little over 10 GB on each drive.'
-    : 'For this example, set the ' + smaller + ' limit to ' + Math.min(gb, 20 - gb) +
-      ' GB and allow a little over ' + Math.max(gb, 20 - gb) + ' GB on the ' + larger + '.'
-  share.parentElement.style.setProperty('--share', gb * 5 + '%')
-  share.setAttribute('aria-valuetext', gb + ' GB on the laptop and ' + (20 - gb) + ' GB on the external drive')
+const destinations = document.querySelector('.destinations')
+let requestedShare = share.valueAsNumber
+const put = (id, value) => { document.getElementById(id).textContent = value }
+const gb = value => value.toLocaleString('en-US') + ' GB'
+
+function limits(total, local) {
+  const bytes = total * GB
+  const parts = Math.ceil(bytes / block)
+  const encrypted = bytes + parts * overhead
+  if (local * 2 === total) {
+    // One drive can receive the odd block, even when the requested split is even.
+    const cap = Math.ceil(Math.ceil(parts / 2) * (block + overhead) / GB)
+    return [cap, cap]
+  }
+  const smaller = Math.min(local, total - local)
+  const fullParts = Math.floor(smaller * GB / (block + overhead))
+  const larger = Math.ceil((encrypted - fullParts * (block + overhead)) / GB)
+  return local === smaller ? [smaller, larger] : [larger, smaller]
 }
+
+function updateShare() {
+  const valid = size.value !== '' && size.validity.valid
+  size.setAttribute('aria-invalid', String(!valid))
+  document.querySelector('#size-error').hidden = valid
+  const total = valid ? size.valueAsNumber : Number(share.max) + 1
+  const wifi = destinations.querySelector(':checked').value === 'wifi'
+  const name = wifi ? 'Wi-Fi computer' : 'USB drive'
+  share.max = String(total - 1)
+  share.disabled = !valid || total === 2
+  const local = Math.min(requestedShare, total - 1)
+  share.value = String(local)
+  const other = total - local
+  const [localLimit, otherLimit] = limits(total, local)
+  put('laptop', gb(local))
+  put('external-drive', gb(other))
+  put('destination-name', name)
+  put('laptop-limit', gb(localLimit) + ' limit')
+  put('other-limit', gb(otherLimit) + ' limit')
+  put('example-size', gb(total))
+  put('example-local', gb(local) + ' on your laptop')
+  put('example-remote', gb(other) + (wifi ? ' on a second computer' : ' on a USB drive'))
+  put('example-connection', wifi
+    ? 'Keep both computers awake on the same private network.'
+    : 'Keep the USB drive connected while using the file.')
+  put('local-cap', gb(localLimit))
+  for (const id of ['host-cap', 'wifi-cap', 'usb-cap']) put(id, gb(otherLimit))
+  for (const step of document.querySelectorAll('.wifi-step')) step.hidden = !wifi
+  document.querySelector('#usb-step').hidden = wifi
+  put('split-tip', 'For a ' + gb(total) + ' file, set the laptop limit to ' + gb(localLimit) +
+    ' and the ' + name + ' limit to ' + gb(otherLimit) + '.' +
+    (wifi ? ' Use the same ' + gb(otherLimit) + ' limit when sharing the folder.' : ''))
+  share.parentElement.style.setProperty('--share', local / total * 100 + '%')
+  share.parentElement.style.setProperty('--unit', 100 / total + '%')
+  share.setAttribute('aria-valuetext', gb(local) + ' on the laptop and ' + gb(other) + ' on the ' + name +
+    '. Suggested limits of ' + gb(localLimit) + ' and ' + gb(otherLimit) + '.')
+}
+document.querySelector('.preview-link').hidden = false
+size.parentElement.hidden = false
+destinations.hidden = false
 share.hidden = false
 document.querySelector('#split-help').hidden = false
-share.addEventListener('input', updateShare)
+size.addEventListener('input', updateShare)
+destinations.addEventListener('change', updateShare)
+share.addEventListener('input', () => {
+  requestedShare = share.valueAsNumber
+  updateShare()
+})
 updateShare()
 
 function showRecording(recording) {

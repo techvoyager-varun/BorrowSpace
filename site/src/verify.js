@@ -1,10 +1,17 @@
+import { version } from '../package.json'
+
 // Pages embeds checksums only after verifying the actual release downloads.
 // A local preview without a release manifest keeps this optional control hidden.
 const panel = document.querySelector('#verify')
 const hashes = panel.dataset.hashes.split(',')
-const names = Array.from(document.querySelectorAll('.packages a'), a => a.href.split('/').pop()).sort()
+const release = 'https://github.com/techvoyager-varun/BorrowSpace/releases/download/v' + version + '/'
+const links = Array.from(document.querySelectorAll('.packages a'), a => a.href).sort()
+const names = ['linux-x64.tar.gz', 'macos-universal2.zip', 'windows-x64-setup.exe', 'windows-x64.zip']
+  .map(suffix => 'BorrowSpace-' + version + '-' + suffix)
 
-if (crypto.subtle && names.length === 4 && hashes.length === names.length &&
+// Only pair checksums with the exact downloads in the release manifest's order.
+if (crypto.subtle && links.length === names.length && names.every((name, i) => links[i] === release + name) &&
+    hashes.length === names.length &&
     hashes.every(value => /^[a-f0-9]{64}$/.test(value))) {
   const button = panel.querySelector('button')
   const input = panel.querySelector('input')

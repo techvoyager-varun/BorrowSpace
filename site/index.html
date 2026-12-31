@@ -11,11 +11,11 @@
     <meta property="og:title" content="Borrow Space — Make room. Get it back.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://techvoyager-varun.github.io/BorrowSpace/">
-    <meta property="og:description" content="Store one file across several drives, make room for an update or borrow storage over Wi-Fi. Free and open source for Windows, macOS and Linux.">
+    <meta property="og:description" content="Split one file across two computers over private Wi-Fi. Open it from your laptop. Free and open source for Windows, macOS and Linux.">
     <meta property="og:image" content="https://techvoyager-varun.github.io/BorrowSpace/stack.png">
     <meta property="og:image:alt" content="Three Borrow Space drives stacked in orange, ivory and graphite">
     <link rel="license" href="./third-party.txt">
-    <meta name="description" content="Download a large video across two drives and watch it as one file. Borrow Space also moves files to spare drives or encrypted storage on a second computer over Wi-Fi.">
+    <meta name="description" content="Run out of laptop space? Combine its storage with a USB drive or a second computer over Wi-Fi. Download a video once and open it as one file.">
     <title>Borrow Space — Temporary disk space for Windows, macOS and Linux</title>
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./src/style.css">
@@ -58,9 +58,9 @@
       <section class="product" aria-labelledby="title">
         <div class="intro">
           <h1 id="title">Make room.<br>Get it back<span>.</span></h1>
-          <p class="lede">Store <a href="#virtual-drive">one file across several drives</a>. Free up room for an update or borrow space from another computer on your Wi-Fi.</p>
+          <p class="lede">Store <a href="#virtual-drive">one file across two computers</a> on your Wi-Fi. Open it on your laptop without copying it all back. A USB drive works too.</p>
           <div class="actions">
-            <a class="button download" href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/BorrowSpace-0.3.0-windows-x64-setup.exe">
+            <a class="button download" href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-windows-x64-setup.exe">
               <svg aria-hidden="true"><use href="#windows"/></svg>
               Download for Windows
             </a>
@@ -72,12 +72,16 @@
             </button>
           </div>
           <div class="meta">
-            <a class="version" href="https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.3.0" aria-label="Release notes for version 0.3.0">v0.3.0 <svg aria-hidden="true" class="arrow"><use href="#external"/></svg></a>
+            <a class="version" href="https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.4.0" aria-label="Release notes for version 0.4.0">v0.4.0 <svg aria-hidden="true" class="arrow"><use href="#external"/></svg></a>
             <span>Unsigned x64 EXE</span>
             <a class="all-downloads" href="#downloads">All downloads
               <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v13m-5-5 5 5 5-5" stroke="currentColor" stroke-width="1.7" fill="none"/></svg>
             </a>
           </div>
+          <a class="preview-link" href="#wireless-drive-demo" aria-haspopup="dialog" hidden>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 18 10 4 18Z" fill="currentColor"/></svg>
+            Watch the Wi-Fi demo <span>37s</span>
+          </a>
         </div>
         <figure class="model" id="stack" aria-label="Three stacked drives. The orange drive moves files to the white and graphite drives in this simulation.">
           <div class="registration" aria-hidden="true"></div>
@@ -109,46 +113,73 @@
       <section class="faq virtual" id="virtual-drive" aria-labelledby="virtual-title">
         <div class="virtual-intro">
           <h2 id="virtual-title">Virtual drive</h2>
-          <a class="guide-link" href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md">
-            Virtual drive guide <svg class="arrow" aria-hidden="true"><use href="#external"/></svg>
+          <a class="guide-link" href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/WIRELESS-DRIVE.md">
+            Two-computer guide <svg class="arrow" aria-hidden="true"><use href="#external"/></svg>
           </a>
           <figure class="split">
             <figcaption>
-              <span class="micro">Example</span>
-              <strong>20 GB video</strong>
+              <span class="micro">File size</span>
+              <label class="file-size" hidden>
+                <input id="size" type="number" inputmode="numeric" min="2" max="100000" value="20" aria-label="File size in GB" aria-describedby="size-error"> GB
+              </label>
+              <noscript><strong>20 GB video</strong></noscript>
             </figcaption>
+            <p id="size-error" role="alert" hidden>Try a whole number from 2 to 100,000 GB in this example.</p>
+            <fieldset class="destinations" hidden>
+              <legend class="sr-only">Second storage location</legend>
+              <label><input type="radio" name="destination" value="wifi" checked>Wi-Fi computer</label>
+              <label><input type="radio" name="destination" value="usb">USB drive</label>
+            </fieldset>
             <div class="split-track">
-              <input id="share" type="range" min="1" max="19" value="5" aria-label="Laptop share of the 20 GB video" aria-describedby="split-help" hidden>
+              <input id="share" type="range" min="1" max="19" value="5" aria-label="Approximate share on the laptop" aria-describedby="split-help" hidden>
             </div>
             <div class="split-values">
-              <span>Laptop <strong id="laptop">5 GB</strong></span>
-              <span>External drive <strong id="external-drive">15 GB</strong></span>
+              <span>Laptop <strong id="laptop">5 GB</strong><small id="laptop-limit">5 GB limit</small></span>
+              <span><span id="destination-name">Wi-Fi computer</span> <strong id="external-drive">15 GB</strong><small id="other-limit">16 GB limit</small></span>
             </div>
-            <p id="split-help" hidden>Drag to try a different split. The app allocates space automatically based on drive limits and free space.</p>
+            <p id="split-help" hidden>Drag to estimate the split. The suggested limits allow for encryption. Keep extra disk space free on both devices.</p>
           </figure>
-          <button class="button watch" type="button" aria-haspopup="dialog" aria-controls="virtual-drive-demo" hidden>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 18 10 4 18Z" fill="currentColor"/></svg>
-            Watch the video <span>21s</span>
-          </button>
-          <noscript><a href="./virtual-drive.mp4">Watch the virtual drive walkthrough</a></noscript>
+          <div class="walkthroughs">
+            <button class="button watch" type="button" aria-haspopup="dialog" aria-controls="wireless-drive-demo" hidden>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 18 10 4 18Z" fill="currentColor"/></svg>
+              Wi-Fi walkthrough <span>37s</span>
+            </button>
+            <button class="button watch" type="button" aria-haspopup="dialog" aria-controls="virtual-drive-demo" hidden>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 18 10 4 18Z" fill="currentColor"/></svg>
+              USB walkthrough <span>21s</span>
+            </button>
+            <noscript><a href="./wireless-drive.mp4">Watch the Wi-Fi demo</a> · <a href="./virtual-drive.mp4">Watch the USB demo</a></noscript>
+          </div>
         </div>
         <div class="questions">
-          <p class="example">Video too big for either drive? <strong>Download it across both</strong> and watch it as one file while they’re connected.</p>
+          <p class="example">A <span id="example-size">20 GB</span> file can use about <strong id="example-local">5 GB on your laptop</strong> and <strong id="example-remote">15 GB on a second computer</strong>. <span id="example-connection">Keep both computers awake on the same private network.</span></p>
           <ol class="pairing">
-            <li>Open <strong>Virtual drive → Storage</strong>. Choose <strong>Add folder</strong> once on your laptop and again on an external drive.</li>
-            <li>Under <strong>Files → Download</strong>, paste a direct public HTTPS file link and enter a name. For an existing file, choose <strong>Add files</strong> to import a copy.</li>
-            <li>Select the video and choose <strong>Open in browser</strong>. For supported formats, you can jump ahead without saving a complete copy to your laptop.</li>
+            <li>On the laptop, open <strong>Virtual drive → Storage</strong>. Set the limit to <span id="local-cap">5 GB</span> and choose <strong>Add folder</strong>.</li>
+            <li class="wifi-step">On the second computer, open <strong>Wireless</strong>. Allow <span id="host-cap">16 GB</span>, choose <strong>Share space</strong> and pick a private folder. Send the single-use invitation privately to your laptop.</li>
+            <li class="wifi-step">Back in Storage on the laptop, set the limit to <span id="wifi-cap">16 GB</span>. Choose <strong>Add computer</strong>, paste the invitation within 10 minutes and connect. Compare the Storage ID on both screens.</li>
+            <li id="usb-step" hidden>Connect your USB drive. Set the next limit to <span id="usb-cap">16 GB</span> and choose <strong>Add folder</strong> again. Pick a private folder on the USB drive.</li>
+            <li>Under <strong>Files → Download</strong>, paste a direct public HTTPS file link and enter a name. Or use <strong>Add files</strong> to import a copy. Choose <strong>Verify</strong> when the file is ready.</li>
+            <li>Choose <strong>Open in browser</strong> for supported media and PDFs. Speed depends on the network, drives and player. Keep the temporary link private and choose <strong>Close link</strong> when finished.</li>
           </ol>
           <details>
-            <summary>Choose how much space to use</summary>
-            <p>Each drive starts with a 10 GB limit. Use <strong>Storage → Change limit</strong> to adjust it or enter <strong>0</strong> to use the available space.</p>
-            <p id="split-tip">For this example, set the laptop limit to 5 GB and allow a little over 15 GB on the external drive.</p>
-            <p>20 GB is just an example. Files can be larger or smaller. Allow extra room for encryption, filesystem overhead and the 64 MiB reserve on each drive. Two folders on the same volume share its capacity.</p>
+            <summary>Can I use a USB drive?</summary>
+            <p>Yes. Add a laptop folder and then a folder on the USB drive. Set the limit before adding each folder. Skip the invitation and keep the drive connected while using the file. Follow the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md">Virtual drive guide</a>.</p>
+          </details>
+          <details>
+            <summary>How much space should I allow?</summary>
+            <p id="split-tip">For a 20 GB file, set the laptop limit to 5 GB and the Wi-Fi computer limit to 16 GB. Use the same 16 GB limit when sharing the folder.</p>
+            <p>The calculator assumes two empty locations and decimal GB. Borrow Space alternates parts of up to 1 MiB until a limit is reached. Encryption adds 28 bytes per part. Leave room for the filesystem and a 64 MiB reserve on each drive.</p>
+            <p>20 GB is an example. Smaller and larger files work too. Hover over <strong>Available</strong> in the app to check the estimated maximum for a new file. Use <strong>Storage → Change limit</strong> for future writes. Changing a limit leaves existing parts in place.</p>
+          </details>
+          <details>
+            <summary>Reconnect after closing the app</summary>
+            <p>On the sharing computer, choose the same original folder and send a fresh invitation. On your laptop, select that computer under <strong>Storage → Reconnect</strong> and check its Storage ID. Choose <strong>Refresh</strong> to check available space. Files stored entirely on connected drives stay accessible.</p>
+            <p>For a USB drive, reconnect it at the original path. After an interruption, verify affected files. Keep every copy until you’ve checked the result.</p>
           </details>
           <details>
             <summary>Keep your files recoverable</summary>
             <p>Store independent copies of your files. After each change, choose <strong>Recovery → Back up library</strong> and save the password-protected map and keys separately. Losing a drive can make an entire file unreadable.</p>
-            <p>Use <strong>Verify</strong> to check every part, or <strong>Save a copy</strong> to export one ordinary file. Keep all the original drives connected until you close the link or unmount the drive.</p>
+            <p>The backup contains the library and keys. You still need all original storage locations, including a fresh invitation from each sharing computer for recovery. Use <strong>Save a copy</strong> to export one ordinary file.</p>
           </details>
           <details>
             <summary>Open the drive in another app</summary>
@@ -221,7 +252,7 @@
           </svg>
         </div>
         <div class="questions">
-          <p class="example">No spare drive? Open <strong>Wireless</strong> in Borrow Space on both computers. Keep them awake with both apps open on the same trusted private network.</p>
+          <p class="example">Want to keep <strong>whole files</strong> on a second computer? Open <strong>Wireless</strong> on both computers. To split a file across computers, use <a href="#virtual-drive">Virtual drive</a> on your laptop instead.</p>
           <ol class="pairing">
             <li><strong>On the computer with room</strong>, select its private network adapter, set the storage limit and choose <strong>Share space</strong>. Pick a private folder. Send the single-use invitation through a trusted channel. It expires in 10 minutes.</li>
             <li><strong>On the computer that needs room</strong>, paste the invitation, click <strong>Connect</strong> and choose <strong>Store files</strong>. Borrow Space sends encrypted copies and keeps your originals.</li>
@@ -243,7 +274,7 @@
           <details>
             <summary>What can the other computer see?</summary>
             <p>Borrow Space encrypts each block with AES-GCM before sending it over TLS 1.3. The host stores encrypted files with random names in <code>BorrowSpace Wireless</code>. It can see sizes and transfer times. Original names and keys stay on the borrowing computer and in your protected key backup.</p>
-            <p>Anyone with the unused invitation can connect and use the drive’s available space above a 64 MiB reserve. Keep it private. The host’s other folders aren’t shared. Use a trusted host because its owner can remove the stored data.</p>
+            <p>Anyone with an unused invitation can use the shared storage within its limit. Keep it private. Use a trusted host because its owner can remove the stored data. Keep both computers awake on the same private Wi-Fi or Ethernet network.</p>
           </details>
         </div>
       </section>
@@ -276,7 +307,7 @@
           </details>
           <details>
             <summary>Watch a movie</summary>
-            <p>For a movie in <a href="#virtual-drive">Virtual drive</a>, connect every drive holding a part, select the file and choose <strong>Open in browser</strong>. Playback depends on your browser, the video format and the slower drive.</p>
+            <p>For a movie in <a href="#virtual-drive">Virtual drive</a>, connect every drive and computer holding a part, select the file and choose <strong>Open in browser</strong>. Playback depends on the network, drives, browser and video format. Your browser may cache or download the file.</p>
             <p>If the map lists <code>Summer/Trip.mp4</code> as <code>00000/Trip.mp4</code>, copy it from folder <code>00000</code> on that drive. Wait for the entire file to arrive locally, then open it in your video player.</p>
             <p>For a video stored with <a href="#wireless">Wireless</a>, try <strong>Read → Open in browser</strong>. If playback stutters, save a local copy first. See the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md#watch-a-movie">movie playback guide</a>.</p>
           </details>
@@ -302,24 +333,24 @@
         </div>
         <div class="download-options">
           <div class="packages">
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/BorrowSpace-0.3.0-windows-x64-setup.exe">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-windows-x64-setup.exe">
               <strong>Windows</strong><span>Setup (x64)</span><small>EXE <svg aria-hidden="true"><use href="#save"/></svg></small>
             </a>
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/BorrowSpace-0.3.0-windows-x64.zip">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-windows-x64.zip">
               <strong>Windows</strong><span>Portable (x64)</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
             </a>
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/BorrowSpace-0.3.0-macos-universal2.zip">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-macos-universal2.zip">
               <strong>Mac Universal</strong><span>Apple silicon and Intel</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
             </a>
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/BorrowSpace-0.3.0-linux-x64.tar.gz">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/BorrowSpace-0.4.0-linux-x64.tar.gz">
               <strong>Ubuntu / Linux</strong><span>x64</span><small>TAR.GZ <svg aria-hidden="true"><use href="#save"/></svg></small>
             </a>
           </div>
-          <p>These downloads have no verified publisher signature. Keep system protections on. You can check your file against <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
+          <p>These downloads have no verified publisher signature. Keep system protections on. You can check your file against <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
           <div id="verify" data-hashes="BORROWSPACE_RELEASE_HASHES" hidden>
             <button type="button" aria-describedby="verify-help">Check my download</button>
             <input type="file" hidden accept=".exe,.zip,.gz" aria-label="Borrow Space download">
-            <span id="verify-help">Choose one of the four downloads above. Your browser checks the file on this device. Nothing is uploaded.</span>
+            <span id="verify-help">Choose an original 0.4.0 package from the list above. Your browser checks its SHA-256 checksum on this device. Nothing is uploaded.</span>
             <output role="status" aria-live="polite"></output>
           </div>
         </div>
@@ -344,12 +375,13 @@
           </details>
           <details>
             <summary>Which drives and files can I use?</summary>
-            <p><strong>Make space</strong> needs spare volumes separate from your source, such as a USB drive or second internal drive. <strong>Virtual drive</strong> can use the laptop’s own storage too. Network drives and cloud storage aren’t supported. To borrow from another computer, use <a href="#wireless">Wireless</a>.</p>
+            <p><strong>Make space</strong> needs spare volumes separate from your source, such as a USB drive or second internal drive. <strong>Virtual drive</strong> can also use laptop storage and a computer sharing space through Borrow Space. Mapped network drives and cloud storage aren’t supported.</p>
             <p>Use trusted local drives. Windows was tested on NTFS. On macOS choose APFS. On Linux choose ext4, XFS or Btrfs. Linux and macOS skip unsupported volumes such as exFAT. Keep a separate backup and leave synced folders and installed apps alone.</p>
           </details>
           <details>
-            <summary>Can one file span two drives?</summary>
-            <p>Yes. <a href="#virtual-drive">Virtual drive</a> can spread one file across multiple local drives. Wireless storage is separate. In <strong>Make space</strong> and <strong>Wireless</strong>, each file stays on one drive.</p>
+            <summary>Can one file span two computers or drives?</summary>
+            <p>Yes. Install Borrow Space 0.4.0 on both computers. Open <a href="#virtual-drive">Virtual drive</a> on the laptop and <strong>Wireless → Share space</strong> on the other computer. The laptop encrypts file parts before sending them. Each part has one location, so keep a separate backup.</p>
+            <p>Start the download inside Borrow Space. A normal browser download still goes to your usual folder. The separate <strong>Make space</strong> and <strong>Wireless → Connect</strong> workflows keep files whole.</p>
           </details>
           <details>
             <summary>What happens to my originals?</summary>
@@ -360,13 +392,13 @@
           </details>
           <details>
             <summary>What if a drive disconnects?</summary>
-            <p>For <strong>Virtual drive</strong>, reconnect the drive at the original path and choose <strong>Refresh</strong>, then <strong>Verify</strong>. Keep the encrypted parts, the library and any backups. See <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md#recover-the-library">library recovery</a>.</p>
+            <p>For <strong>Virtual drive</strong>, reconnect the original drive at its original path. For a sharing computer, get a fresh invitation from the original folder and select <strong>Storage → Reconnect</strong>. Choose <strong>Refresh</strong>, then <strong>Verify</strong>. Keep the encrypted parts, library and backups. See <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md#recover-the-library">library recovery</a>.</p>
             <p>Reconnect the original drives and reopen Borrow Space on the same computer under the same user account. Check the saved session under <strong>Restore</strong>. Keep the <code>BorrowSpace-…</code> folders on the spare drives intact.</p>
             <p>If the session is unavailable, find <code>RESTORE.json</code> on each spare drive. Follow the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/RECOVERY.md#manual-recovery">manual recovery guide</a> for your map version and avoid overwriting newer files.</p>
           </details>
           <details>
             <summary>Does it work offline?</summary>
-            <p>Local moves, restores and virtual drive imports work offline without an account. Direct HTTPS downloads contact the file server. <a href="#wireless">Wireless</a> is optional and connects two computers on a private IPv4 network. It sends encrypted copies directly between them.</p>
+            <p>Local moves, restores and local files work offline without an account. Direct HTTPS downloads contact the file server. Wireless storage needs a private IPv4 network. When a host is offline, files that need it stay unavailable until you reconnect.</p>
             <p>Borrow Space is free and open source under the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/LICENSE">MIT license</a>.</p>
           </details>
           <details>
@@ -378,6 +410,18 @@
         </div>
       </section>
     </main>
+    <dialog class="recording wide" id="wireless-drive-demo" aria-labelledby="wifi-recording-title">
+      <header>
+        <h2 id="wifi-recording-title">Wi-Fi drive</h2>
+        <a href="./wireless-drive.mp4" download>Download MP4</a>
+        <button type="button" aria-label="Close Wi-Fi walkthrough" autofocus>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 3 14 14M3 17 17 3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </header>
+      <div class="sr-only" id="wifi-walkthrough">This silent, 37-second simulation uses fictional data and compressed time. On the other computer, choose Wireless, allow 16 GB and share a private folder. On the laptop, add a 5 GB folder under Virtual drive, then allow 16 GB for Add computer and paste the private invitation. Download a 20 GB video and use Open in browser while both computers remain connected. Close the link afterward. Back up the library and the file separately.</div>
+      <video controls muted playsinline preload="metadata" aria-label="Wireless virtual drive simulation, silent video" aria-describedby="wifi-walkthrough"></video>
+      <p role="status" hidden>Playback unavailable. Download the MP4 to watch it on your device.</p>
+    </dialog>
     <dialog class="recording wide" id="virtual-drive-demo" aria-labelledby="drive-recording-title">
       <header>
         <h2 id="drive-recording-title">Virtual drive</h2>

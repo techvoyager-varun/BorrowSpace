@@ -101,6 +101,18 @@ h1 span { color: var(--orange) }
 }
 .lede a { text-decoration: underline; text-underline-offset: .2em; text-decoration-color: var(--orange) }
 .lede a:hover { color: #b63610 }
+.preview-link:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 15px;
+  min-height: 40px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.preview-link svg { width: 15px; color: #cf390e }
+.preview-link span { color: var(--muted); font-size: .88em; font-weight: 500 }
+.preview-link:hover { color: #b63610 }
 .actions { display: flex; align-items: stretch; gap: 12px }
 .button {
   display: inline-flex;
@@ -219,18 +231,61 @@ h2 { font-size: clamp(48px, 4.5vw, 68px); line-height: 1.06; letter-spacing: -.0
 .watch svg { color: var(--orange) }
 .watch span { border-left: 1px solid var(--rule); padding-left: .72em; color: var(--muted); font-size: .9em }
 
-/* A 20 GB example. Each square of the track represents one GB. */
+/* Split planner. Track marks are percentages. The handle moves in whole GB. */
 .faq.virtual { border-top: 0; border-bottom: 1px solid var(--rule) }
-.virtual .watch { margin-top: 24px }
+.walkthroughs { display: grid; justify-items: start; gap: 10px; margin-top: 22px }
+.walkthroughs .watch { width: min(100%, 255px); justify-content: start }
+.walkthroughs .watch span { margin-left: auto }
+.walkthroughs .watch:first-child { border-color: var(--ink); background: var(--ink); color: white }
+.walkthroughs .watch:first-child:hover { background: #35382f }
+.walkthroughs .watch:first-child span { color: #edece4; border-color: #64675d }
 .split {
   width: min(100%, 345px);
-  margin-top: clamp(38px, 4.5vw, 76px);
+  margin-top: clamp(25px, 2.2vw, 38px);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
-.split figcaption, .split-values { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem }
+.split figcaption, .split-values { display: flex; justify-content: space-between; align-items: center; gap: .5rem }
 .split figcaption strong { font: 700 1.1em/1.3 var(--title); letter-spacing: -.03em }
-.split-track { --share: 25%; height: 50px; position: relative; margin: 7px 0 }
+.file-size { font-weight: 600; white-space: nowrap }
+#size {
+  width: 6.2em;
+  padding: 6px;
+  margin-right: .25em;
+  min-height: 42px;
+  border: 1px solid #acaea4;
+  border-radius: 7px;
+  text-align: right;
+  color: var(--ink);
+  background: #fffef9;
+  font: 600 16px/1.3 'IBM Plex Sans', Arial, sans-serif;
+}
+#size-error { margin-top: 10px; color: #9c2d0e }
+.destinations:not([hidden]) {
+  display: flex;
+  min-width: 0;
+  padding: 3px;
+  margin: 14px 0 0;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+}
+.destinations label {
+  display: grid;
+  align-items: center;
+  flex: 1;
+  padding: 6px 2px;
+  min-height: 40px;
+  position: relative;
+  cursor: pointer;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: 6px;
+}
+.destinations label:has(:checked) { background: #ffdfce; color: #902504 }
+.destinations label:has(:focus-visible) { outline: 3px solid #b93c14 }
+.destinations input { position: absolute; margin: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; opacity: 0 }
+.split-track { --share: 25%; --unit: 5%; height: 50px; position: relative; margin: 10px 0 7px }
 .split-track::before {
   content: '';
   position: absolute;
@@ -243,8 +298,8 @@ h2 { font-size: clamp(48px, 4.5vw, 68px); line-height: 1.06; letter-spacing: -.0
   appearance: none;
   position: absolute;
   inset: 0 auto;
-  left: calc(5% - 10px);
-  width: calc(90% + 20px);
+  left: calc(var(--unit) - 10px);
+  width: calc(100% - var(--unit) * 2 + 20px);
   height: 100%;
   margin: 0;
   background: transparent;
@@ -268,7 +323,8 @@ h2 { font-size: clamp(48px, 4.5vw, 68px); line-height: 1.06; letter-spacing: -.0
   background: linear-gradient(var(--muted),var(--muted)) center/2px 12px no-repeat var(--paper);
 }
 .split-values span:last-child { text-align: right }
-.split-values strong { display: block; margin-top: 3px; font: 750 1.7em/1.15 var(--title); letter-spacing: -.04em }
+.split-values strong { display: block; margin-block: 3px; font: 750 clamp(19px, 2vw, 25px)/1.15 var(--title); letter-spacing: -.04em }
+.split-values small { font-size: .94em; color: var(--body) }
 .split-values #laptop { color: #b63610 }
 #split-help { margin-top: 18px; color: var(--muted); line-height: 1.42; text-wrap: pretty }
 
@@ -462,7 +518,9 @@ footer .brand { font-size: 21px }
   .pairing { padding-right: 0 }
   h3 { font-size: 21px; margin: 0 }
   .downloads, .faq { grid-template-columns: 100%; gap: 28px }
-  .virtual .watch { margin-top: 10px }
+  .walkthroughs { margin-top: 10px; width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(216px,100%), 1fr)) }
+  .walkthroughs .watch { width: 100% }
+  .preview-link:not([hidden]) { font-size: 15px; margin-top: 8px }
   .virtual h2 { font-size: clamp(40px, 8.4vw, 50px) }
   .split { width: 100%; margin-top: 22px }
   .downloads > div:first-child, .faq > div:first-child {
