@@ -42,6 +42,23 @@ def disconnect(host, client):
     wait_for(lambda: host.status == "Reconnecting")
 
 
+def test_repeat_cleanup_still_requires_directory_sync(host, client, monkeypatch):
+    from borrowspace import transfer
+
+    digest = client.put(OID, len(DATA), [DATA])
+
+    def fail(path):
+        raise OSError("storage offline")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(transfer, "_sync_dir", fail)
+        for _ in range(2):
+            with pytest.raises(OSError):
+                client.remove(OID, digest)
+    client.remove(OID, digest)
+    assert client.refresh() == LIMIT
+
+
 def test_read_recovers_after_a_short_network_outage(client, host, monkeypatch):
     client.put(OID, len(DATA), [DATA])
     disconnect(host, client)

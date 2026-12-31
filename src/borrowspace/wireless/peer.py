@@ -409,6 +409,9 @@ class _Vault:
                     except FileNotFoundError:
                         if resume is None:
                             raise
+                        # An interrupted deletion may have removed the name
+                        # but failed its flush. Repeat it before acknowledging.
+                        transfer._sync_dir(self.root)
                     else:
                         self._remove(sock, path, args)
                     data = _U64.pack(self.free())

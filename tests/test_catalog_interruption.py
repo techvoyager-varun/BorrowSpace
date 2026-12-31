@@ -5,6 +5,7 @@ from contextlib import closing
 
 import pytest
 
+from borrowspace import transfer
 from borrowspace.pool.checkpoints import Checkpoints
 from borrowspace.pool.rescue import Rescue
 from borrowspace.pool.store import Pool
@@ -130,3 +131,27 @@ def test_catalog_synchronizes_rollback_journal_removal(tmp_path, kind):
         assert db.execute("PRAGMA synchronous").fetchone() == (3,)
         if sys.platform == "darwin":
             assert db.execute("PRAGMA fullfsync").fetchone() == (1,)
+
+
+def test_retired_blocks_stay_pending_until_directory_flush_succeeds(tmp_path, monkeypatch):
+    root = tmp_path.resolve()
+    pool = Pool(root / "catalog.sqlite")
+    drive = pool.add_drive(root)
+    item = pool.write(pool.create("notes.txt"), 0, DATA)
+    (old,) = drive.root.glob("*.bsc")
+    sync = transfer._sync_dir
+
+    def unplug_after_unlink(path):
+        if path == drive.root and not old.exists():
+            raise OSError("drive disconnected before the directory was flushed")
+        sync(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(transfer, "_sync_dir", unplug_after_unlink)
+        current = pool.write(item, 0, b"new")
+        assert not old.exists()
+        assert pool.pending_cleanup() == 1
+        assert pool.cleanup() == 1
+    pool = Pool(pool.path)
+    assert pool.cleanup() == 0
+    assert pool.read(current, 0, current.size) == b"new" + DATA[3:]

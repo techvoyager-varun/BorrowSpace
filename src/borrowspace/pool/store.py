@@ -460,6 +460,7 @@ def _clean(db, peers):
         return
     drives = _members(db, peers)
     cleaned = []
+    local = {}
     for disk, blob, digest in db.execute("""SELECT disk,blob,digest FROM garbage g
         WHERE NOT EXISTS(SELECT 1 FROM parts WHERE blob=g.blob)
         AND NOT EXISTS(SELECT 1 FROM copies WHERE blob=g.blob)
@@ -470,7 +471,22 @@ def _clean(db, peers):
             retire_block(drives[disk], blob, digest)
         except (OSError, ValueError):
             continue
-        cleaned.append((blob,))
+        if drives[disk].wireless:
+            cleaned.append((blob,))
+        else:
+            local.setdefault(disk, []).append((blob,))
+    # The catalog and the blocks can be on different disks. Flush each
+    # directory once before forgetting its cleanup records, even on a retry
+    # where the previous unlink succeeded but its directory flush failed.
+    for disk, blobs in local.items():
+        drive = drives[disk]
+        try:
+            drive.check()
+            transfer._sync_dir(drive.root)
+            drive.check()
+        except (OSError, ValueError):
+            continue
+        cleaned.extend(blobs)
     with db:
         db.executemany("DELETE FROM garbage WHERE blob=?", cleaned)
 

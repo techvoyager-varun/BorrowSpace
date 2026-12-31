@@ -210,6 +210,9 @@ def _linux_mount(path: PurePosixPath) -> tuple[PurePosixPath, _Mount]:
     return root, mount
 
 
+_SYS_BLOCK = Path("/sys/dev/block")
+
+
 def _linux_identity(root: Path, mount: _Mount) -> str:
     device = root.stat().st_dev
     if f"{os.major(device)}:{os.minor(device)}" != mount.device:
@@ -217,6 +220,13 @@ def _linux_identity(root: Path, mount: _Mount) -> str:
     # Btrfs subvolumes on one drive have distinct, synthetic st_dev values.
     # Use their shared device UUID so they cannot act as one another's spare.
     block = Path(mount.source).stat().st_rdev if mount.fs == "btrfs" else device
+    # A removed USB disk can still appear in mountinfo. The old filesystem
+    # and even a recently verified file may be readable from the page cache.
+    # Require the live block device where Linux exposes its device table.
+    if block and os.major(block) and _SYS_BLOCK.is_dir():
+        device_path = _SYS_BLOCK / f"{os.major(block)}:{os.minor(block)}"
+        if not device_path.exists():
+            raise OSError("Storage disconnected. Reconnect the original drive and retry.")
     try:
         for link in Path("/dev/disk/by-uuid").iterdir():
             try:

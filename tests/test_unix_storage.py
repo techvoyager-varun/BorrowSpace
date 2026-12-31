@@ -54,6 +54,19 @@ def test_unknown_mount_table_is_not_treated_as_local(monkeypatch):
         storage._linux_mount(PurePosixPath("/folder"))
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux block device table")
+def test_unplugged_disk_with_stale_mount_and_cached_metadata(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    devices = tmp_path / "block"
+    devices.mkdir()
+    monkeypatch.setattr(storage, "_SYS_BLOCK", devices)
+    root = SimpleNamespace(stat=lambda: SimpleNamespace(st_dev=os.makedev(8, 17)))
+    mount = storage._Mount("8:17", "ext4", "/dev/sdb1", True)
+    with pytest.raises(OSError, match="disconnected"):
+        storage._linux_identity(root, mount)
+
+
 def mac_info(root="/Volumes/My Disk", flags=0x1000, fs=b"apfs", uid=1):
     # Fixed portion of Darwin getattrlist followed by two 4-byte-aligned strings.
     path = root.encode() + b"\0"
