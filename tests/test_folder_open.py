@@ -12,6 +12,7 @@ import pytest
 from PySide6.QtWidgets import QMenu
 
 from borrowspace import open_with, storage, transfer, viewers
+from borrowspace.file_view import FileView
 from borrowspace.journal import Journal
 from borrowspace.pool import dialog, folders, folders_ui
 from borrowspace.pool.blocks import BLOCK
@@ -97,6 +98,30 @@ def test_read_ahead_stops_before_next_entry(pool, album, monkeypatch):
         assert reads == [(clip.offset, BLOCK), (2 * BLOCK, clip.offset)]
         assert reader.read(BLOCK, BLOCK) == bytes(BLOCK)
     assert all(clip.offset <= offset < offset + n <= clip.offset + clip.size for offset, n in reads)
+
+
+@pytest.mark.parametrize("damaged", [False, True])
+def test_save_and_open_checks_the_selected_files_checksum(pool, album, damaged):
+    source = folders.import_folder(pool, album)
+    portable = pool.save(source, album.parent)
+    if damaged:
+        data = bytearray(portable.read_bytes())
+        data[folders.browse(None, portable).entries[4].offset] ^= 1
+        portable.write_bytes(data)
+    index = folders.browse(None, portable)
+    selected = folders.SnapshotFile(portable, index, index.entries[4])
+    dest = album.parent / "out"
+    dest.mkdir()
+    choice = open_with.Choice(viewers.Viewer("desktop", "player", "Player"), copy_to=dest)
+    with closing(selected.reader(None)) as reader:
+        file = FileView(selected.name, selected.size, reader.read)
+        if damaged:
+            with pytest.raises(transfer.Conflict, match="verification"):
+                choice.save(file, Mock(), expected=reader.expected)
+            assert not list(dest.iterdir())
+        else:
+            saved = choice.save(file, Mock(), expected=reader.expected)
+            assert saved == dest / selected.name and saved.read_bytes() == b"Day 2 content"
 
 
 def test_exported_snapshot_rechecks_identity_and_serializes_seeks(pool, album):

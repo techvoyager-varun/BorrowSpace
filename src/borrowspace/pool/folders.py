@@ -366,16 +366,24 @@ class _EntryReader:
         self._stack = stack
         self._lock = Lock()
 
+    @property
+    def expected(self):
+        """Only a full copy needs the checksum following the file payload."""
+        return self._exact(self._entry.offset + self._entry.size, 32).hex()
+
     def read(self, offset, length):
         if type(offset) is not int or type(length) is not int or min(offset, length) < 0:
             raise ValueError("Invalid file range.")
+        count = max(0, min(length, self._entry.size - offset))
+        return self._exact(self._entry.offset + offset, count)
+
+    def _exact(self, offset, count):
         with self._lock:
             if self._read is None:
                 raise ValueError("This file is closed.")
-            if offset >= self._entry.size or not length:
+            if not count:
                 return b""
-            count = min(length, self._entry.size - offset)
-            data = self._read(self._entry.offset + offset, count)
+            data = self._read(offset, count)
             if len(data) != count:
                 raise transfer.Conflict("Folder snapshot ended early.")
             return data
