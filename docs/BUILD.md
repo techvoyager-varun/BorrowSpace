@@ -10,9 +10,9 @@ To build it yourself, install [CPython 3.12](https://www.python.org/downloads/)
 and [uv](https://docs.astral.sh/uv/getting-started/installation/) on the
 target operating system. Windows can produce both an installer and a portable ZIP.
 
-This branch builds the **0.4.0 preview**. The public downloads and the
-checksum examples below still refer to **0.3.0**. For a preview, compare
-the file with the checksum supplied by the same build.
+The current release is **0.4.0**. [Download the official packages](../README.md#downloads)
+or use the commands below to build from the corresponding source. Compare
+downloaded packages with the manifest from the same release.
 
 | Build target | CI runner | Files written to `dist/` |
 | --- | --- | --- |
@@ -232,7 +232,7 @@ Use a fresh output directory to avoid mixing builds.
 
 Prefer a graphical check? Use [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
 for the current release. To verify independently, save the package and its
-matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/SHA256SUMS.txt)
+matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/SHA256SUMS.txt)
 in one folder. Run the matching command from that folder. On a mismatch
 or error, stop. A hash match alone cannot identify the publisher.
 
@@ -240,11 +240,11 @@ or error, stop. A hash match alone cannot identify the publisher.
 <summary><strong>Windows · PowerShell</strong></summary>
 
 Choose the setup filename below, or set `$file` to
-`"BorrowSpace-0.3.0-windows-x64.zip"` for the portable build.
+`"BorrowSpace-0.4.0-windows-x64.zip"` for the portable build.
 
 ```powershell
 & {
-    $file = "BorrowSpace-0.3.0-windows-x64-setup.exe"
+    $file = "BorrowSpace-0.4.0-windows-x64-setup.exe"
     $lines = @(Get-Content -LiteralPath ".\SHA256SUMS.txt" -ErrorAction Stop |
         Where-Object { $_.EndsWith("  $file", [StringComparison]::Ordinal) })
     if ($lines.Count -ne 1) { throw "Expected exactly one checksum for $file." }
@@ -262,7 +262,7 @@ Choose the setup filename below, or set `$file` to
 **Ubuntu**
 
 ```sh
-archive=BorrowSpace-0.3.0-linux-x64.tar.gz
+archive=BorrowSpace-0.4.0-linux-x64.tar.gz
 awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
     END { if (n == 1) print line }' SHA256SUMS.txt | sha256sum -c -
 ```
@@ -270,7 +270,7 @@ awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
 **macOS**
 
 ```sh
-archive=BorrowSpace-0.3.0-macos-universal2.zip
+archive=BorrowSpace-0.4.0-macos-universal2.zip
 awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
     END { if (n == 1) print line }' SHA256SUMS.txt | shasum -a 256 -c -
 ```
@@ -281,10 +281,24 @@ Expect **OK** beside the exact filename you downloaded.
 
 ## Recreate the walkthrough
 
-Both recordings use the desktop app’s Qt controls and generated examples.
+All three walkthroughs use the desktop app’s Qt controls and generated examples.
 On Windows, install FFmpeg with the `libx264` encoder and put `ffmpeg` on
 your path. Run the recorder for the walkthrough you need from the repository
 root. Review the rendered media before committing it.
+
+### One file across two computers
+
+```powershell
+$env:QT_QPA_PLATFORM = "windows"
+uv run --frozen python tools/record_wireless_drive.py
+```
+
+The [wireless drive recorder](../tools/record_wireless_drive.py) recreates
+the [37-second video](../site/public/wireless-drive.mp4) and
+[animated README preview](images/wireless-drive.gif). It uses fictional
+data and compressed timing. Check the **5 GB** laptop limit, **16 GB** host
+limit, masked invitation, direct download and recovery screen. Use
+`--output-dir` with a separate directory to inspect a test render.
 
 ### Move, restore and read over Wi-Fi
 

@@ -73,13 +73,13 @@ and [performance](docs/PERFORMANCE.md) for details.
 
 ## Virtual drive
 
-For the [0.4.0 wireless preview](docs/WIRELESS-DRIVE.md), use trusted
+For [virtual files across computers](docs/WIRELESS-DRIVE.md), use trusted
 computers and private storage. Compare the storage ID on both computers.
 Anyone holding the original invitation could try to connect before you.
 Stop sharing and create a new invitation if you suspect it was exposed.
-See [what each computer can see](docs/PRIVACY.md#wireless-locations-in-the-040-preview).
+See [what each computer can see](docs/PRIVACY.md#wireless-locations).
 
-- Each file can depend on several local volumes. Keep separate backups of
+- Each file can depend on several drives and computers. Keep separate backups of
   both the data and the [library](docs/VIRTUAL-DRIVE.md#recover-the-library).
 - Protect the [local catalog](docs/PRIVACY.md#virtual-drive). It
   holds the keys. Encryption on a spare drive cannot protect a file from
@@ -88,6 +88,19 @@ See [what each computer can see](docs/PRIVACY.md#wireless-locations-in-the-040-p
   Verification checks stored bytes and cannot certify the contents.
 - Prefer a read-only link or folder for viewing. A writable mount lets
   other apps change and delete files. Close them before unmounting.
+
+### What happens if Wi-Fi drops?
+
+The borrower can retry a read or an explicit refresh once using the same
+pinned host and shared folder. A short-lived session credential stays in
+memory. Closing the session or choosing **Stop sharing** ends access.
+The app does not automatically replay an uncertain upload or delete request.
+Use a fresh invitation from the original folder to [reconnect](docs/WIRELESS-DRIVE.md#reconnect-a-computer).
+
+| Library | What to protect on the borrower | What to back up |
+| --- | --- | --- |
+| **Virtual drive** with local or wireless storage | `pool.sqlite` holds file keys and the map of 1 MiB blocks. | A current `.bspool` recovery kit and independent copies of the files |
+| **Wireless** whole files | `wireless.sqlite` holds file keys and records for the separate library. | A current `.bskeys` key backup and independent copies of the files |
 
 ## Wireless storage
 
@@ -103,6 +116,9 @@ files. The host can stop sharing, lose the drive or remove stored data.
 | Open a file in another app | Only use a trusted viewer. A temporary local link exposes the selected file to programs with that link on this computer. A viewer may save a full copy. |
 
 ### What the checks cover
+
+These checks describe the whole-file **Wireless** library. A
+[virtual drive](#virtual-drive) uses a different block layout and catalog.
 
 - **Pairing.** The borrower checks the host’s TLS 1.3 certificate against
   the fingerprint in the invitation before sending its secret. The code

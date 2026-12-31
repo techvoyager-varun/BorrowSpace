@@ -5,7 +5,44 @@
 
 # Transfer performance
 
-[Virtual drive](#virtual-drive-in-030) · [Wireless reads](#wireless-reads-in-020) · [Local drives](#local-drives-in-012) · [Recovery checks](#how-recovery-is-tested) · [Run the local benchmark](#reproduce-the-test)
+[Wireless virtual drive](#wireless-virtual-drive-in-040) · [Local virtual drive](#virtual-drive-in-030) · [Wireless whole files](#wireless-reads-in-020) · [Local moves](#local-drives-in-012) · [Recovery](#how-recovery-is-tested)
+
+## Wireless virtual drive in 0.4.0
+
+[Set up both computers](WIRELESS-DRIVE.md) · [Watch the 37-second example](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Run the tests](WIRELESS-DRIVE.md#developer-checks)
+
+The video illustrates a **20 GB** download with a 5 GB laptop limit and
+a 16 GB host limit. The measurements below used a **1 GiB** generated
+stream on a Windows laptop and an Ubuntu guest on the same machine.
+They used a private virtual adapter. Physical Wi-Fi speed depends on the
+network, storage and player.
+
+| Measurement | Result |
+| --- | ---: |
+| Payload on Windows | 256 MiB |
+| Payload on Ubuntu | 768 MiB |
+| Number of encrypted blocks | 1,024 |
+| Total authentication tags and nonces | 28,672 bytes |
+| Storage including encryption and verification | 17.83 MiB/s |
+| Sequential reads in 256 KiB requests including hashing | 13.30 MiB/s |
+| Largest observed reader cache | 8 blocks |
+
+This was [one development run](https://github.com/techvoyager-varun/BorrowSpace/commit/c1232d7d81b11af4ed2e5997a2907069b25181ab)
+with other work running concurrently. The read digest matched the source.
+After closing the library and pairing again, verification passed. Deleting
+the generated file left no test blocks on the host or pending cleanup.
+
+| Additional check | Result |
+| --- | --- |
+| Playback | A generated 12-second clip and the [local drive demo](https://techvoyager-varun.github.io/BorrowSpace/virtual-drive.mp4) were each split between Windows and Ubuntu. Decoded frame hashes matched before and after seeking to 6.25 seconds. |
+| Direct download | The downloader sent the public demo into mixed storage without staging a complete input file. A 128 KiB range across the split matched the original bytes. |
+| Five locations | Three NTFS volumes and two sharing sessions on the same Ubuntu guest held one test file. An unrelated local file opened after one host stopped. After reconnecting, 170 seeks, an edit across a block boundary and a verified export succeeded. |
+| Failed edit | [Interrupted write tests](../tests/test_pool_wireless.py) covered losing the reply before and after the host stored a replacement. The previous revision survived both cases. |
+
+The locations in these tests share hardware. To assess your own connection,
+use a backed-up file on two physical computers, verify it, seek in both
+directions and compare the exported copy. Test with the player you use.
+An average transfer rate cannot predict every pause or seek.
 
 ## Virtual drive in 0.3.0
 

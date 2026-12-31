@@ -42,17 +42,20 @@
 
 ### Virtual drive
 
-[Watch the 21-second example](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Setup and limits](docs/VIRTUAL-DRIVE.md#set-up-the-drive) · [Recover a virtual file](docs/RECOVERY.md#recover-a-virtual-file)
+[Watch the wireless setup](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Watch the local drive example](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Recover a virtual file](docs/RECOVERY.md#recover-a-virtual-file)
 
 | What you see | What to do |
 | --- | --- |
-| **Virtual drive** is missing | [Install 0.3.0](docs/INSTALL.md). Check that the shortcut points to the updated app. |
+| **Virtual drive** or **Add computer** is missing | [Install 0.4.0](docs/INSTALL.md) on both computers. Check that the shortcut points to the updated app. |
 | A download runs out of space | Check **Storage → Available**. **Change limit** can raise the 10 GB default per drive. Use **0** for all available space after the reserve. Leave room for overhead. |
 | The link fails | Choose a direct public HTTPS file link with a known size. Pages requiring sign-in or browser cookies are unsupported. Avoid sharing the URL in reports. |
 | A file shows **Offline** | Reconnect all original drives at their original locations. Choose **Refresh**, then **Verify**. |
 | **Mount drive** fails | Check the [filesystem driver](docs/VIRTUAL-DRIVE.md#writable-mounts). **Open in browser** and **Save a copy** work without it. |
 | An app cannot save an edit | Some editors require subfolders or replacement saves. Use **Save a copy** to edit a separate file outside the virtual drive. |
-| You want to split one file across two computers | Follow the [0.4.0 preview guide](docs/WIRELESS-DRIVE.md). In 0.3.0 the virtual drive uses local storage only and **Wireless** stores whole files. |
+| You want to split one file across two computers | Use **Wireless → Share space** on the host and **Virtual drive → Storage → Add computer** on the borrower. [Follow the setup guide](docs/WIRELESS-DRIVE.md). |
+| A shared computer went to sleep | Wake it and choose **Refresh**. If needed, share the original folder again and [reconnect the existing location](docs/WIRELESS-DRIVE.md#reconnect-a-computer). |
+| Exactly 5 GB plus 15 GB will not fit a 20 GB download | Encryption and block rounding use space too. Allow 16 GB on the second computer and leave extra free space on both drives. Hover over the available space for the maximum new file size. |
+| You have a backup but cannot find the virtual library | Use **Recovery → Recover library** with a current `.bspool` file, the original drives and a new invitation from each wireless location. [Recovery steps](docs/WIRELESS-DRIVE.md#recover-a-library). |
 
 ### Wireless
 

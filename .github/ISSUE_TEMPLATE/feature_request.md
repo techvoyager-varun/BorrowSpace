@@ -22,4 +22,6 @@ to another device, what should happen when you pause, disconnect or stop? -->
 ## What works today?
 
 <!-- Optional. Describe a workaround and its limits. Include the operating
-system, drive type or receiving device if it makes a difference. -->
+system, drive type or receiving device if it makes a difference. For a
+wireless request, say whether you use Virtual drive for split files or
+Wireless for whole files. Leave out storage IDs and invitations. -->

@@ -145,6 +145,23 @@ uv run --frozen pytest -q -rs -k pool
 
 ### Test wireless sharing
 
+**Split files.** Use [Virtual drive on the borrower](docs/WIRELESS-DRIVE.md)
+and **Wireless → Share space** on the host. Add both a local folder and
+the paired computer. Set an unequal limit on each side. Try a seek across
+the split, stop sharing and check an unrelated local file. Reconnect with
+a fresh invitation from the same folder and verify the exported bytes.
+
+```sh
+uv run --frozen pytest -q tests/test_pool_peer.py tests/test_pool_wireless.py tests/test_pool_dialog.py tests/test_pool_relay.py tests/test_pool_mount.py
+```
+
+Capture the access method, file size and how much storage each location
+used. Label loopback, virtual adapters and physical networks separately.
+The [wireless performance notes](docs/PERFORMANCE.md#wireless-virtual-drive-in-040)
+give an example of reporting a test without sharing device details.
+
+**Whole files.** Use the separate **Wireless** library on both computers.
+
 [Wireless sharing](docs/WIRELESS.md) is optional. Local moves and restores
 work offline by default. For sharing changes, use generated files and
 devices you control on a trusted local network.

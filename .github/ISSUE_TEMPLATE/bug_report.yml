@@ -25,6 +25,7 @@ body:
         - Pausing or resuming
         - Restoring files
         - Virtual drive import or download
+        - Adding or reconnecting a computer in Virtual drive
         - Opening or mounting a virtual file
         - Virtual drive backup or recovery
         - Wireless connection or storage
@@ -45,7 +46,8 @@ body:
       label: What steps led to the problem?
       description: |
         Use generated examples only. For a planning issue, include approximate file sizes,
-        available space and your goal. Skip any steps that could put files at risk.
+        available space and your goal. For a split file, mention the number of
+        locations and what was disconnected. Skip steps that could put files at risk.
   - type: dropdown
     id: interruption
     attributes:
@@ -66,7 +68,7 @@ body:
     id: environment
     attributes:
       label: Borrow Space version, build type and operating system
-      placeholder: Borrow Space 0.1.2, portable, Windows 11 x64
+      placeholder: Borrow Space 0.4.0, portable on Windows 11 x64, host on Ubuntu 24.04
   - type: input
     id: drives
     attributes:

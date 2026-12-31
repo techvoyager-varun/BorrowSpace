@@ -16,7 +16,9 @@ For a transfer, describe which copies remain and how you checked resume or undo.
 For a virtual file, explain what a fresh process sees if the operation stops,
 how you verified the surviving blocks and which drivers you tested.
 For wireless sharing, describe what a receiver can read and what happens
-after stopping the share or losing the connection. -->
+after stopping the share or losing the connection. For split files, report
+the storage limits, which files stayed available, and how you verified
+the contents after reconnecting. Identify loopback, VM or physical network. -->
 
 - [ ] I checked the text and attachments for personal file names, paths,
       drive IDs, journals, recovery maps, backup files, private download URLs
