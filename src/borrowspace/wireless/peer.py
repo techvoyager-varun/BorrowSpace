@@ -334,7 +334,7 @@ class _Vault:
                 raise ValueError("Wireless object changed.")
             self.free()
             transfer._unchanged(path, file, info)
-            transfer._retire(path, file)
+            transfer._retire(path, file, original=info)
         self.used = max(0, self.used - info.st_size)
         transfer._sync_dir(self.root)
 

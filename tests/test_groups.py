@@ -215,10 +215,10 @@ def test_progress_does_not_go_back_after_a_late_error(batch, monkeypatch):
     retire = transfer._retire
     failed = batch.job.moves[0]
 
-    def reject_one(path, stream):
+    def reject_one(path, stream, **kwargs):
         if str(path) == failed.src:
             raise PermissionError("Busy file")
-        retire(path, stream)
+        retire(path, stream, **kwargs)
 
     with monkeypatch.context() as patch:
         patch.setattr(engine, "WORKERS", 2)

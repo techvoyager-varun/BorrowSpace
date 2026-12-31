@@ -794,7 +794,7 @@ class Pool:
                         with transfer._read(marker, retire=True) as (stream, info):
                             if stream.read(33) == drive.id.encode():
                                 transfer._unchanged(marker, stream, info)
-                                transfer._retire(marker, stream)
+                                transfer._retire(marker, stream, original=info)
                         drive.root.rmdir()
                 except (OSError, ValueError):
                     pass

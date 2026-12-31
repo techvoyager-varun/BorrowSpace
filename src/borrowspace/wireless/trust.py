@@ -202,7 +202,7 @@ class TrustStore:
         elif os.path.lexists(prompt):
             with transfer._read(prompt, retire=True) as (stream, info):
                 transfer._unchanged(prompt, stream, info)
-                transfer._retire(prompt, stream)
+                transfer._retire(prompt, stream, original=info)
             transfer._sync_dir(self.root)
 
     def save(self, pairing, password):
@@ -253,7 +253,7 @@ class TrustStore:
         path = self._file(role, vault_id)
         with transfer._read(path, retire=True) as (stream, info):
             transfer._unchanged(path, stream, info)
-            transfer._retire(path, stream)
+            transfer._retire(path, stream, original=info)
         transfer._sync_dir(self.root)
         if role == BORROWER:
             self.set_prompt(vault_id, False)

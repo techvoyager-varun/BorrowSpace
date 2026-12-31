@@ -190,7 +190,7 @@ def _discard_interrupted_write(drive, target, created, raw):
                 return
             transfer._unchanged(target, stream, info)
             drive.check()
-            transfer._retire(target, stream)
+            transfer._retire(target, stream, original=info)
         transfer._sync_dir(drive.root)
     except (OSError, ValueError):
         # Keep the original exception. Uncertain files stay protected by
@@ -245,6 +245,6 @@ def retire_block(drive, blob, digest):
                 raise OSError("Obsolete block changed. Left in place.")
             transfer._unchanged(target, stream, info)
             drive.check()
-            transfer._retire(target, stream)
+            transfer._retire(target, stream, original=info)
     except FileNotFoundError:
         drive.check()

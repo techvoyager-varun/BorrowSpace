@@ -415,11 +415,12 @@ class Library:
                     raise Conflict("Local and wireless files differ. Both were kept.")
             # The last read may have completed before a long progress
             # callback or disconnect. Confirm the host still has this object.
-            peer.read(item.oid, wire_size(item.size), 0)
+            end = wire_size(item.size)
+            peer.read(item.oid, end, 0)
             if storage.volume_key(path) != item.volume:
                 raise Conflict("The source drive changed.")
             _unchanged(path, source, info)
-            _retire(path, source)
+            _retire(path, source, original=info)
         _sync_dir(path.parent)
         with self.db() as db:
             db.execute("UPDATE items SET source='', inode='', volume='' WHERE oid=?", (item.oid,))

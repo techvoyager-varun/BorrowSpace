@@ -1,5 +1,6 @@
 """Local move and restore boundaries where identical bytes alone are insufficient."""
 
+import errno
 import os
 from pathlib import Path
 
@@ -151,3 +152,59 @@ def test_source_edited_during_staging_does_not_poison_undo(pair):
     assert src.read_bytes() == modified and not dst.exists()
     assert restart().run(restore=True).phase == "done"
     assert src.read_bytes() == modified
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Windows deletes by handle.")
+@pytest.mark.parametrize("replace", [False, True])
+def test_edit_at_retirement_keeps_the_new_contents(pair, monkeypatch, replace):
+    restart, src, dst = pair
+    retire = transfer._retire
+    modified = b"x" * len(DATA)
+
+    def race(path, stream, *args, **kwargs):
+        assert path == src
+        if replace:
+            newer = src.with_suffix(".new")
+            newer.write_bytes(modified)
+            newer.replace(src)
+        else:
+            src.write_bytes(modified)
+        retire(path, stream, *args, **kwargs)
+
+    monkeypatch.setattr(transfer, "_retire", race)
+    result = restart().run()
+    assert result.errors and restart().db.has_active()
+    assert src.read_bytes() == modified and dst.read_bytes() == DATA
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX advisory locks.")
+def test_locked_source_is_kept_until_the_writer_releases_it(pair):
+    import fcntl
+
+    restart, src, dst = pair
+    with src.open("r+b") as editor:
+        fcntl.flock(editor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        result = restart().run()
+        assert result.errors and not result.moves[0].digest
+        assert src.read_bytes() == DATA and not dst.exists()
+    assert restart().run().phase == "parked"
+    assert dst.read_bytes() == DATA and not src.exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX directory handles.")
+def test_drive_error_on_last_source_identity_check_keeps_both_files(pair, monkeypatch):
+    restart, src, dst = pair
+    stat = os.stat
+
+    def disconnected(path, *args, **kwargs):
+        if path == src.name and kwargs.get("dir_fd") is not None:
+            raise OSError(errno.EIO, "Drive unavailable")
+        return stat(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "stat", disconnected)
+        result = restart().run()
+    assert result.errors and "Drive unavailable" in result.errors[0].issue
+    assert src.read_bytes() == dst.read_bytes() == DATA
+    assert restart().run().phase == "parked"
+    assert dst.read_bytes() == DATA and not src.exists()

@@ -73,11 +73,14 @@ def _identity(st):
     return identity if os.name == "nt" else (*identity, st.st_dev, st.st_ctime_ns)
 
 
-def _unchanged(path, f, start):
-    current = path.lstat()
-    if _identity(current) != _identity(start) or _identity(os.fstat(f.fileno())) != _identity(
-        start
-    ):
+def _unchanged(path, f, start, *, parent_fd=None):
+    opened = os.fstat(f.fileno())
+    current = (
+        path.lstat()
+        if parent_fd is None
+        else os.stat(path.name, dir_fd=parent_fd, follow_symlinks=False)
+    )
+    if _identity(current) != _identity(start) or _identity(opened) != _identity(start):
         raise Conflict(f"File changed during transfer: {path.name}")
     if current.st_nlink != 1 or not stat.S_ISREG(current.st_mode):
         raise Conflict(f"Unexpected link at {path.name}")
@@ -87,11 +90,19 @@ def _unchanged(path, f, start):
 def _read(path, retire=False, *, durable=False):
     info = validate_file(path)
     with _guarded_reader(path, retire, durable=durable) as f:
+        if retire and os.name == "posix":
+            import fcntl
+
+            # Advisory only. Recheck the snapshot for writers that ignore the lock.
+            try:
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise Conflict(f"Close applications using {path.name} and retry.") from exc
         _unchanged(path, f, info)
         yield f, info
 
 
-def _retire(path, stream):
+def _retire(path, stream, *, original):
     if sys.platform == "win32":
         import ctypes
         import msvcrt
@@ -105,7 +116,14 @@ def _retire(path, stream):
         ):
             raise ctypes.WinError(ctypes.get_last_error())
     else:
-        path.unlink()
+        # Pin the parent so a remount cannot redirect the unlink to a new
+        # directory. POSIX has no atomic compare-and-unlink for a path.
+        parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            _unchanged(path, stream, original, parent_fd=parent)
+            os.unlink(path.name, dir_fd=parent)
+        finally:
+            os.close(parent)
 
 
 def _sync_dir(directory):
@@ -301,6 +319,6 @@ def relocate(
             check_volumes()
             _unchanged(source, src, info)
             _unchanged(target, dest, final)
-            _retire(source, src)
+            _retire(source, src, original=info)
     _sync_dir(source.parent)
     return digest
