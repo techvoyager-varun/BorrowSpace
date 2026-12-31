@@ -7,6 +7,7 @@ import pytest
 from borrowspace.pool import jobs
 from borrowspace.pool.blocks import BLOCK, OVERHEAD
 from borrowspace.pool.store import Pool
+from borrowspace.transfer import Halt
 from borrowspace.wireless import peer
 from borrowspace.wireless.peer import Host, PoolPeer
 
@@ -97,20 +98,84 @@ def test_edit_of_local_tail_requires_the_original_wireless_location(network):
     assert not pool.pending_cleanup()
 
 
-def test_publication_checks_each_used_computer_once_without_payload(network, monkeypatch):
+@pytest.mark.parametrize("damage", ["missing", "truncated"])
+def test_earlier_wireless_block_is_checked_before_publication(network, damage):
+    root, pool, _, _, _ = network
+    data = b"a" * BLOCK + b"b" * BLOCK + b"remote tail"
+    source = root / "spread.bin"
+    source.write_bytes(data)
+    shared = root / "shared"
+    first = None
+
+    def damage_after_ack(done, total):
+        nonlocal first
+        if done == BLOCK:
+            (first,) = shared.rglob("*.bsw")
+        if done == total:
+            assert len(list(shared.rglob("*.bsw"))) == 2
+            if damage == "missing":
+                first.unlink()
+            else:
+                with first.open("r+b") as stream:
+                    stream.truncate(BLOCK + OVERHEAD - 1)
+
+    with pytest.raises(OSError, match="unavailable or incomplete"):
+        jobs.start_file(pool, source, damage_after_ack)
+    assert not pool.items()
+    (paused,) = jobs.pending(pool)
+    assert paused.done == len(data) and source.read_bytes() == data
+
+
+def test_publication_checks_each_staged_wireless_block_once_without_payload(network, monkeypatch):
     _, pool, _, link, _ = network
     read = link.read
     requests = []
 
     def record(oid, offset, length):
-        requests.append((offset, length))
+        requests.append((oid, offset, length))
         return read(oid, offset, length)
 
     monkeypatch.setattr(link, "read", record)
     item = pool.create("spread.bin")
     assert not requests
-    pool.write(item, 0, bytes(4 * BLOCK + 7))
-    assert requests == [(7 + OVERHEAD, 0)]
+    item = pool.write(item, 0, bytes(4 * BLOCK + 7))
+    assert len({oid for oid, _, _ in requests}) == 3
+    assert [(offset, length) for _, offset, length in requests] == [
+        (BLOCK + OVERHEAD, 0),
+        (BLOCK + OVERHEAD, 0),
+        (7 + OVERHEAD, 0),
+    ]
+    requests.clear()
+    pool.write(item, BLOCK, b"local edit")
+    assert len(requests) == 1 and requests[0][2] == 0
+
+
+def test_pause_during_final_wireless_checks_keeps_the_complete_checkpoint(network, monkeypatch):
+    root, pool, _, link, _ = network
+    source = root / "spread.bin"
+    data = b"a" * BLOCK + b"b" * BLOCK + b"remote tail"
+    source.write_bytes(data)
+    read = link.read
+    checks = []
+
+    def pause_after_first_probe(oid, offset, length):
+        if not length:
+            checks.append(oid)
+        return read(oid, offset, length)
+
+    def interrupt(done, total):
+        if checks:
+            raise Halt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(link, "read", pause_after_first_probe)
+        with pytest.raises(Halt):
+            jobs.start_file(pool, source, interrupt)
+    assert len(checks) == 1 and not pool.items()
+    (paused,) = jobs.pending(pool)
+    assert paused.done == len(data)
+    item = jobs.resume(pool, paused.id, source)
+    assert pool.read(item, 0, len(data)) == data
 
 
 def test_failed_export_publishes_nothing_until_reconnected(network):

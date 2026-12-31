@@ -313,34 +313,48 @@ def _stage(db, drives, ident, key, start, size, retired, chunks, tick):
     return parts
 
 
-def _publish(db, drives, ident, name, size, secret, parts, old=None, start=0, end=None):
-    checks = {p.disk: p for p in parts}
-    if old and old.drives and any(d.wireless and d.id not in checks for d in drives.values()):
+def _check_wireless_object(drive, blob, length):
+    # A zero-length read at the expected end checks presence and minimum
+    # length through both the live connection and the mount relay.
+    drive.check()
+    try:
+        drive.peer.read(blob, length + OVERHEAD, 0)
+    except OSError as exc:
+        raise OSError(
+            "Wireless file data is unavailable or incomplete. "
+            "Reconnect the original storage and check the file before retrying."
+        ) from exc
+
+
+def _publish(
+    db, drives, ident, name, size, secret, parts, old=None, start=0, end=None, *, tick=_ignore
+):
+    used = set()
+    for part in parts:
+        used.add(part.disk)
+        drive = drives[part.disk]
+        if drive.wireless:
+            # A later upload to this host cannot confirm an earlier object.
+            _check_wireless_object(drive, part.blob, part.length)
+            # This final pass can take time on a slow link. Keep Pause
+            # responsive before committing even when all bytes are stored.
+            tick(size, size)
+    if old and old.drives and any(d.wireless and d.id not in used for d in drives.values()):
         # An edit may only change the local tail of a file whose earlier
         # blocks still depend on another computer.
         for (disk,) in db.execute("SELECT disk FROM coverage WHERE file_id=?", (ident,)):
-            if drives[disk].wireless and disk not in checks:
+            if drives[disk].wireless and disk not in used:
                 row = db.execute(
-                    """SELECT number,disk,blob,length,digest FROM parts
+                    """SELECT blob,length FROM parts
                        WHERE file_id=? AND disk=? ORDER BY number LIMIT 1""",
                     (ident, disk),
                 ).fetchone()
                 if row is None:
                     raise OSError("Incomplete block map. Check your recovery backup.")
-                checks[disk] = Part(*row)
-    for disk, part in checks.items():
-        drive = drives[disk]
-        drive.check()
-        if drive.wireless:
-            # A successful upload can precede a long write to another location.
-            # Check the end of one acknowledged object per host without fetching
-            # its contents before we retire the old revision or clear a checkpoint.
-            try:
-                drive.peer.read(part.blob, part.length + OVERHEAD, 0)
-            except OSError as exc:
-                raise OSError(
-                    "Reconnect the computer sharing this storage folder and retry."
-                ) from exc
+                _check_wireless_object(drives[disk], *row)
+                used.add(disk)
+    for disk in used:
+        drives[disk].check()
     with db:
         if old is None:
             db.execute(
@@ -764,7 +778,7 @@ class Pool:
 
         tick(0, size)
         parts = _stage(db, drives, ident, key, 0, size, Counter(), chunks(), tick)
-        return _publish(db, drives, ident, name, size, key, parts)
+        return _publish(db, drives, ident, name, size, key, parts, tick=tick)
 
     def store(self, path, tick=_ignore):
         path = Path(path)

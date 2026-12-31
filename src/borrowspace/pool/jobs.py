@@ -339,7 +339,7 @@ def _transfer(pool, source, name, kind, tick, ident=None, *, progress=None, dest
         elif kind == LOCAL:
             transfer._unchanged(path, local, info)
         # The trigger removes the checkpoint in the same transaction as publication.
-        return _publish(db, drives, ident, name, size, key, parts)
+        return _publish(db, drives, ident, name, size, key, parts, tick=tick)
 
 
 def start_file(pool, path, tick=_ignore):
