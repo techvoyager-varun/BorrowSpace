@@ -34,6 +34,10 @@ def test_downloads_match_published_site_and_build_outputs_match_source():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     # During preview development users must still be directed to real downloads.
     assert re.search(r"^## \[([\d.]+)\]", changelog, re.M)[1] == stable
+    if changelog.split("## ", 2)[1].startswith("Unreleased\n"):
+        # An ordinary maintenance build must still accept the next stable
+        # update. Reserving its version early would suppress the update.
+        assert __version__ == stable
     if stable != __version__:
         assert changelog.split("## ", 2)[1].startswith(f"{__version__} · Unreleased\n")
         assert tuple(map(int, stable.split("."))) < tuple(map(int, __version__.split(".")))

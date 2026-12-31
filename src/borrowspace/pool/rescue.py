@@ -9,6 +9,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from .. import storage, transfer
 from ..wireless.library import _safe_name, _write_file
+from . import tree
 from .blocks import BLOCK, Part, check_id, read_block
 from .recovery import _INVALID, _check_copies, _digest, _drives, _files, _integer, _snapshot
 from .store import _ignore
@@ -154,15 +155,15 @@ class Rescue:
         storage.validate_path(target)
         if not target.is_dir() or storage.in_storage(target):
             raise ValueError("Choose an existing folder outside Borrow Space storage.")
-        *parents, leaf = name.split("/")
-        for component in parents:
+        leaf = tree.export_name(name)
+        for component in name.split("/")[:-1]:
             target /= _safe_name(component)
             storage.validate_path(target)
             if storage.in_storage(target):
                 raise ValueError("Choose a folder outside Borrow Space storage.")
             target.mkdir(mode=0o700, exist_ok=True)
             storage.validate_path(target)
-        target /= _safe_name(leaf)
+        target /= leaf
         digest = hashlib.sha256()
 
         def chunks():

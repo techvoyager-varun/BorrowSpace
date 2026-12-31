@@ -228,6 +228,11 @@ def replace_device(pool, expected, *, tick=_ignore):
         try:
             pool.remove_drive(source)
         except (OSError, ValueError) as exc:
+            if pool.kit_error:
+                raise OSError(
+                    "New device verified. Keep both devices connected and save a new kit "
+                    "in Recovery before making further changes."
+                ) from exc
             raise OSError(
                 "New device verified and saved. Keep the old device connected. "
                 "Use Retry cleanup, then Remove empty drive and save a fresh recovery kit."

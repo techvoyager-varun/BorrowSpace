@@ -31,12 +31,17 @@ def begin_test(db, item, targets, protect):
     purpose = "protection" if protect else "offline"
     # A cancelled or failed re-test must never leave a current-looking success.
     with db:
-        # Rebuild confidence from scratch after a change or failed check.
+        # A current offline result also keeps automatic balancing from moving
+        # the file. A failed attempt to add protection must not release it.
+        # A new offline test replaces that row below, even on cancellation.
         if db.execute(
             "SELECT 1 FROM access_checks WHERE file_id=? AND revision!=?",
             (item.id, item.revision),
         ).fetchone():
-            db.execute("DELETE FROM access_checks WHERE file_id=?", (item.id,))
+            db.execute(
+                "DELETE FROM access_checks WHERE file_id=? AND (purpose!='offline' OR revision!=?)",
+                (item.id, item.revision),
+            )
         db.execute(
             "INSERT OR REPLACE INTO access_checks VALUES(?,?,-1,?,?)",
             (item.id, purpose, " ".join(sorted(targets)), int(time.time())),

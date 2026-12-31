@@ -226,6 +226,18 @@ class Reconnect(QObject):
         if not self.active and not self.pending:
             self.timer.stop()
 
+    def retry(self, vault, override):
+        """Change only the temporary endpoint of an already unlocked pairing."""
+        grant = self.active.get(vault)
+        if self.stopped or not grant:
+            return
+        address = str(_address(override or grant.address, False))
+        # Cancel an old in-flight dial before it can attach or restore its backoff.
+        self.pause(vault)
+        self.active[vault] = _Grant(grant.identity, address)
+        self.timer.start()
+        self.panel.note.setText(f"Retrying {vault[:8]} with the unlocked pairing.")
+
     def stop(self):
         self.stopped = True
         self.timer.stop()

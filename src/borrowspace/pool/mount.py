@@ -164,7 +164,14 @@ class _Files:
 
     @_callback
     def create(self, path, mode, flags=os.O_RDWR):
-        return self._open(self.pool.create(_name(path), nested=True), flags)
+        from .folders import EXTENSION
+
+        name = _name(path)
+        # Snapshot bytes become immutable. Reject raw copies before the first
+        # write, or a multi-request copy leaves only its first block behind.
+        if name.casefold().endswith(EXTENSION):
+            raise OSError(errno.EROFS, "Import folder snapshots through Tools → Folders.")
+        return self._open(self.pool.create(name, nested=True), flags)
 
     @_callback
     def open(self, path, flags):
@@ -348,6 +355,13 @@ class _WinFspFiles(_WorkerFiles):
     def __call__(self, operation, *args):
         # refuse.high dispatches by name. mfusepy calls the methods directly.
         return getattr(self, operation)(*args)
+
+    def _handle(self, fh: int, *, writing=False) -> Item:
+        # A write or resize after a flush proves the handle is still active.
+        # Require a new cleanup before allowing DeleteFile to remove it.
+        if writing:
+            self._cleaned.discard(fh)
+        return super()._handle(fh, writing=writing)
 
     @_callback
     def flush(self, path, fh):

@@ -30,7 +30,7 @@ folder, including `vault-id` and the encrypted `.bsw` objects.
 
 | Situation | Next step |
 | --- | --- |
-| A file shows **Offline** | Use **Virtual drive → Refresh** to check storage. For an offline computer, [reconnect its original folder](WIRELESS-DRIVE.md#reconnect-a-computer) with a fresh invitation. Once the file is ready, select it and choose **Verify**, then **Save a copy** on separate storage. |
+| A file shows **Offline** | Choose **Refresh**, then **Files → Check access**. Reattach a drive with the missing parts or [reconnect the original host folder](WIRELESS-DRIVE.md#reconnect-a-computer). Choose **Refresh** again, then **Verify**. |
 | A wireless write stopped | Reconnect and verify the file before retrying. Borrow Space never replays uncertain writes or deletions automatically. Check for obsolete parts in **Storage**. |
 | A download, file batch or folder import stopped | Check **Files → Transfers**. [Resume listed items](TRANSFERS.md#resume-after-a-restart) with the original source. One-time **Add files** or **Download** operations outside the queue require a restart for unfinished files. |
 | Offline preparation stopped | Reconnect your sources. Review the same files and devices in [Take files offline](STORAGE-TOOLS.md#prepare-for-a-trip). Completed batches count toward the new plan. Test again. |
@@ -38,14 +38,20 @@ folder, including `vault-id` and the encrypted `.bsw` objects.
 | An app was writing through a mount | Check the file and any partial download in the application that created it. An interrupted save can leave earlier writes intact. A successful verification alone cannot establish that a download finished. |
 | **Storage** lists obsolete parts | Choose **Retry cleanup** after reconnecting. A changed part can remain in place. Preserve unexpected files while you investigate. |
 | The catalog is missing | Use [Recover library](VIRTUAL-DRIVE.md#recover-the-library) in an empty library with a current `.bspool` backup, its password and all original drives. |
-| A part is missing or damaged | Stop editing. Use [Rescue files](#rescue-complete-files) if you have a current kit and other block copies. Recover any remaining gaps from an independent file backup. |
+| A part is missing or damaged | Stop editing. If the file is available, choose **Verify** and **Save a copy** on separate storage. Otherwise try [Rescue files](#rescue-complete-files) with a current kit. Restore any missing files from an independent backup. |
+
+**What does Verify check?** It reads one valid copy of every part. A file
+can pass even when a second copy is damaged or offline. To check specific
+drives, use **Files → Check access → Local only → Test offline**. To check
+each original part and a second copy, use **Tools → Protect files**, select
+the destinations and choose **Review → Test copies**.
 
 ### Rescue complete files
 
 Use **Rescue files** when some devices are unavailable or you only need
 certain files. This exports readable copies and leaves the active library
-unchanged. **Recover library** requires an empty catalog and every original
-location.
+unchanged. **Recover library** requires an empty catalog, every location
+listed in the kit and all recorded parts, including extra copies.
 
 1. Open **Virtual drive → Recovery → Rescue files**. Select a trusted
    `.bspool` kit and supply its password. A `.bspool.pending` file is
@@ -73,7 +79,7 @@ before retiring anything. A kit cannot recreate missing file bytes.
 
 ### If the library includes computers
 
-1. Use [0.6.0](INSTALL.md#upgrade) on each computer. Wireless locations
+1. Use [0.6.1](INSTALL.md#upgrade) on each computer. Wireless locations
    require at least format 2. Resumable jobs, folder imports and extra
    copies require format 3, which 0.4.0 cannot open. Mounted folders require format 4. Keep working catalogs intact.
 2. If your file list still appears, select the original computer in

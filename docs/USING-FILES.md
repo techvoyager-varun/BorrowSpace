@@ -8,7 +8,7 @@
 | Where is your file? | Quickest route |
 | --- | --- |
 | Virtual drive on local disks | [Virtual drive → Files](VIRTUAL-DRIVE.md#open-a-file) opens one file, even when several drives hold its parts. |
-| Virtual drive with a wireless computer | [Reconnect the computer](WIRELESS-DRIVE.md#reconnect-a-computer), then [open or export the file](WIRELESS-DRIVE.md#open-a-file). |
+| Virtual drive with a wireless computer | If every part is available, [open or export the file](WIRELESS-DRIVE.md#open-a-file). [Reconnect the computer](WIRELESS-DRIVE.md#reconnect-a-computer) if it holds a missing part. |
 | Virtual drive before leaving home | [Check access](STORAGE-TOOLS.md#check-which-files-will-open) with only the drives you will carry selected. |
 | Folder stored as a snapshot | [Tools → Folders](FOLDERS.md#browse-and-save) can export a single path or the complete tree. |
 | A local spare drive | [Restore → Save a copy](#find-the-file-in-restore) makes one verified working copy. |
@@ -17,14 +17,16 @@
 
 ## Use a virtual file
 
-Connect the drives that hold the file and open **Virtual drive → Files**.
-Find the file by name. **Drives** counts the original block locations.
-Use **Check access** to see which combination will work with extra copies.
-For **Offline**, reconnect each local drive at its original path. For
-a wireless location, ask the host to share its original folder and use
-**Storage → Reconnect** with the matching **Storage ID**. Choose
-**Refresh**, then select the file and choose **Verify**. Leave the
-encrypted `.bsc` and `.bsw` parts in their storage folders.
+Open **Virtual drive → Files** and find the file by name. **Drives** counts
+the original locations. **Check access** also includes extra copies. If your
+laptop and USB drive hold every part of a PDF or video, you can open it
+with the desktop switched off.
+
+If the file shows **Offline**, use **Check access** to identify the missing
+parts. Reattach a drive that holds them at its original path or choose
+**Storage → Reconnect** for the computer with the matching **Storage ID**.
+Choose **Refresh**, then **Files → Verify**. Leave encrypted `.bsc` and
+`.bsw` parts in their storage folders.
 
 | Task | What to do |
 | --- | --- |
@@ -240,8 +242,9 @@ and each computer awake. Close the player, then choose **Close link**.
 
 **Stored as a whole file in Wireless?** Try **Read → Open in browser** on the borrower.
 A compatible player can request parts of the video as you seek. For a
-desktop player, try **Open as folder**. If playback stalls or you need
-offline access, choose **Close file → Save a copy**.
+desktop player, try **Open as folder**. For offline playback, choose
+**Close file → Save a copy** while connected. If the connection dropped,
+reconnect to the original host folder before saving.
 
 **Moved with Make space?** Follow these steps.
 

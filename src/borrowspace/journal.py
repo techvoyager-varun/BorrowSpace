@@ -233,7 +233,8 @@ class Journal:
                 m.state not in {"home", "untouched"} or m.issue for m in session.moves
             ):
                 raise ValueError("Finish restoring all moved files before closing this session.")
-            sizes = [m.size for m in session.moves if m.state == "home"]
+            # Resumed legacy undos can include unstarted files marked as home.
+            sizes = [m.size for m in session.moves if m.state == "home" and m.digest]
             self._archive(db, session.id, session.created, sizes)
         return replace(session, phase="done")
 

@@ -17,6 +17,8 @@ class ReturnPlan:
     destinations: tuple
     shortfall: int
     blocked: int
+    generation: int
+    steps: tuple
 
 
 def _plan(db, drives, source, destinations, requested):
@@ -60,14 +62,21 @@ def _plan(db, drives, source, destinations, requested):
             raise ValueError(
                 "No eligible parts. Check paused transfers and files with extra copies."
             )
+    generation = db.execute("SELECT generation FROM layout").fetchone()[0]
     return ReturnPlan(
-        released, len(ids), tuple(usage.items()), max(0, goal - released), blocked
-    ), steps
+        released,
+        len(ids),
+        tuple(usage.items()),
+        max(0, goal - released),
+        blocked,
+        generation,
+        tuple(steps),
+    )
 
 
 def preview_return(pool, source, destinations, requested=0):
     with pool._db() as db:
-        return _plan(db, _members(db, pool.peers), source, destinations, requested)[0]
+        return _plan(db, _members(db, pool.peers), source, destinations, requested)
 
 
 def _commit(pool, db, drives, steps, tick, done, total, *, balance_reserve=None):
@@ -81,16 +90,19 @@ def _commit(pool, db, drives, steps, tick, done, total, *, balance_reserve=None)
         data = read_block(keys[ident], ident, part, drives[part.disk])
         new = stage_block(db, ident, keys[ident], drives[destination], part.number, data)
         staged.append((ident, part, new))
-        done += part.length + OVERHEAD
+        # Balance reports two passes. Give-back and swap report bytes moved,
+        # so only advance halfway until the destination has been rechecked.
+        size = part.length + OVERHEAD
+        done += size if balance_reserve is not None else size // 2
         tick(done, total)
-    # A balance rule may run unattended. Re-read earlier writes before
-    # retiring anything, even when the destination stayed connected.
+    # A staged block can disappear while another part is being copied.
+    # Validate the complete batch before retiring anything on any source.
     targets = {p.disk for _, _, p in staged}
-    if balance_reserve is not None:
-        for ident, _, new in staged:
-            read_block(keys[ident], ident, new, drives[new.disk])
-            done += new.length + OVERHEAD
-            tick(done, total)
+    for ident, _, new in staged:
+        read_block(keys[ident], ident, new, drives[new.disk])
+        size = new.length + OVERHEAD
+        done += size if balance_reserve is not None else size - size // 2
+        tick(done, total)
     for disk in targets:
         confirm_online(drives[disk])
     if balance_reserve is not None:
@@ -134,7 +146,7 @@ def _commit(pool, db, drives, steps, tick, done, total, *, balance_reserve=None)
 def give_back(pool, source, destinations, requested=0, *, expected=None, tick=_ignore):
     with pool._writer() as db:
         drives = _members(db, pool.peers)
-        plan, steps = _plan(db, drives, source, destinations, requested)
+        plan = _plan(db, drives, source, destinations, requested)
         if expected is not None and expected != plan:
             raise OSError("Storage changed. Review the updated plan.")
         if plan.shortfall:
@@ -142,7 +154,7 @@ def give_back(pool, source, destinations, requested=0, *, expected=None, tick=_i
                 "Not enough eligible space. Check limits, paused transfers and offline copies."
             )
         tick(0, plan.released)
-        _commit(pool, db, drives, steps, tick, 0, plan.released)
+        _commit(pool, db, drives, plan.steps, tick, 0, plan.released)
         return plan
 
 

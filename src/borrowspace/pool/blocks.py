@@ -179,6 +179,25 @@ def read_block(cipher: AESGCM, file_id: str, part: Part, drive: Drive) -> bytes:
         raise OSError("Missing or damaged file data. Check all drives and your backup.") from exc
 
 
+def _discard_interrupted_write(drive, target, created, raw):
+    """Only the writer can recognize its own partial prefix after a disk error."""
+    try:
+        drive.check()
+        with transfer._read(target, retire=True) as (stream, info):
+            if not created or info.st_ino != created or info.st_size > len(raw):
+                return
+            if stream.read(info.st_size + 1) != raw[: info.st_size]:
+                return
+            transfer._unchanged(target, stream, info)
+            drive.check()
+            transfer._retire(target, stream)
+        transfer._sync_dir(drive.root)
+    except (OSError, ValueError):
+        # Keep the original exception. Uncertain files stay protected by
+        # the normal digest checks on resume or cleanup.
+        pass
+
+
 def write_block(drive, part, raw):
     drive.check()
     if drive.wireless:
@@ -193,13 +212,18 @@ def write_block(drive, part, raw):
     if volume.key != drive.volume or volume.free < len(raw) + RESERVE:
         raise space_error()
     # Only the catalog publishes an object. Never replace a block in place.
-    with os.fdopen(
-        os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600),
-        "wb",
-    ) as out:
-        if out.write(raw) != len(raw):
-            raise OSError("Incomplete block write.")
-        transfer.sync_file(out)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    created = None
+    try:
+        with os.fdopen(os.open(target, flags, 0o600), "wb") as out:
+            created = os.fstat(out.fileno()).st_ino
+            if out.write(raw) != len(raw):
+                raise OSError("Incomplete block write.")
+            transfer.sync_file(out)
+    except OSError:
+        if created:
+            _discard_interrupted_write(drive, target, created, raw)
+        raise
     transfer._sync_dir(drive.root)
     transfer.inspect_copy(target, part.digest)
     drive.check()

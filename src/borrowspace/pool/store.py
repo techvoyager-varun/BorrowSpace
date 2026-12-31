@@ -192,7 +192,12 @@ def _require(db, drives, item, availability=None):
         raise OSError("File changed. Refresh and try again.")
     if not current.online:
         raise OSError("Reconnect all drives used by this file.")
-    return db.execute("SELECT secret FROM files WHERE id=?", (item.id,)).fetchone()[0]
+    row = db.execute(
+        "SELECT secret FROM files WHERE id=? AND version=?", (item.id, item.revision)
+    ).fetchone()
+    if row is None:
+        raise OSError("File changed. Refresh and try again.")
+    return row[0]
 
 
 def _parts(db, item, start=0, end=None):
@@ -258,7 +263,9 @@ class _Placement:
         self.policy = policy
         if policy == "local":
             self.options.sort(key=lambda d: d.wireless)
-        elif policy == "spare":
+        elif policy == "spare" and self.options[0].id == next(iter(drives)):
+            # The preference names the first registered location. If it is
+            # offline, the remaining drives keep their original priority.
             self.options = self.options[1:] + self.options[:1]
         self.next = start % len(self.options)
 
@@ -311,8 +318,47 @@ def _stage(db, drives, ident, key, start, size, retired, chunks, tick):
     return parts
 
 
-def _publish(db, drives, ident, name, size, secret, parts, old=None, start=0, end=None):
-    for disk in {p.disk for p in parts}:
+def _check_wireless_object(drive, blob, length):
+    # A zero-length read at the expected end checks presence and minimum
+    # length through both the live connection and the mount relay.
+    drive.check()
+    try:
+        drive.peer.read(blob, length + OVERHEAD, 0)
+    except OSError as exc:
+        raise OSError(
+            "Wireless file data is unavailable or incomplete. "
+            "Reconnect the original storage and check the file before retrying."
+        ) from exc
+
+
+def _publish(
+    db, drives, ident, name, size, secret, parts, old=None, start=0, end=None, *, tick=_ignore
+):
+    used = set()
+    for part in parts:
+        used.add(part.disk)
+        drive = drives[part.disk]
+        if drive.wireless:
+            # A later upload to this host cannot confirm an earlier object.
+            _check_wireless_object(drive, part.blob, part.length)
+            # This final pass can take time on a slow link. Keep Pause
+            # responsive before committing even when all bytes are stored.
+            tick(size, size)
+    if old and old.drives and any(d.wireless and d.id not in used for d in drives.values()):
+        # An edit may only change the local tail of a file whose earlier
+        # blocks still depend on another computer.
+        for (disk,) in db.execute("SELECT disk FROM coverage WHERE file_id=?", (ident,)):
+            if drives[disk].wireless and disk not in used:
+                row = db.execute(
+                    """SELECT blob,length FROM parts
+                       WHERE file_id=? AND disk=? ORDER BY number LIMIT 1""",
+                    (ident, disk),
+                ).fetchone()
+                if row is None:
+                    raise OSError("Incomplete block map. Check your recovery backup.")
+                _check_wireless_object(drives[disk], *row)
+                used.add(disk)
+    for disk in used:
         drives[disk].check()
     with db:
         if old is None:
@@ -334,8 +380,8 @@ def _publish(db, drives, ident, name, size, secret, parts, old=None, start=0, en
 
 def _read_any(db, cipher, ident, part, drives, cache=None):
     def fetch(p):
-        drive = drives[p.disk]
-        if not drive.online:
+        drive = drives.get(p.disk)
+        if not drive or not drive.online:
             raise OSError("Reconnect the drive containing this file.")
         key = (p, drive.peer)
         if cache is not None and key in cache:
@@ -348,20 +394,37 @@ def _read_any(db, cipher, ident, part, drives, cache=None):
                 cache.popitem(last=False)
         return data
 
-    try:
-        return fetch(part)
-    except OSError:
+    def candidates():
+        # A sleeping computer can look connected until a request times out.
+        # Read a prepared local block first, still verifying it normally.
+        primary = drives.get(part.disk)
+        if primary and not primary.wireless:
+            yield part
+        wireless = []
         for row in db.execute(
             "SELECT number,disk,blob,length,digest FROM copies WHERE file_id=? AND number=?",
             (ident, part.number),
         ):
-            if row[3] != part.length:
+            drive = drives.get(row[1])
+            if row[3] != part.length or not drive or not drive.online:
                 continue
-            try:
-                return fetch(Part(*row))
-            except OSError:
-                continue
-        raise
+            if drive.wireless:
+                wireless.append(Part(*row))
+            else:
+                yield Part(*row)
+        if primary and primary.wireless:
+            yield part
+        yield from wireless
+
+    error = None
+    for candidate in candidates():
+        try:
+            return fetch(candidate)
+        except OSError as exc:
+            error = error or exc
+    if error:
+        raise error
+    raise OSError("Storage changed. Refresh and try again.")
 
 
 def _retire(db, ident, start, end):
@@ -660,18 +723,38 @@ class Pool:
                 or db.execute("SELECT 1 FROM garbage WHERE disk=?", (drive_id,)).fetchone()
             ):
                 raise ValueError("Remove all data on this drive first.")
-            with db:
-                db.execute("DELETE FROM members WHERE id=?", (drive_id,))
+            last = not db.execute("SELECT 1 FROM members WHERE id!=?", (drive_id,)).fetchone()
+            if (
+                last
+                and db.execute(
+                    "SELECT 1 FROM files UNION ALL SELECT 1 FROM directories LIMIT 1"
+                ).fetchone()
+            ):
+                raise ValueError(
+                    "Add another location before removing the last drive. "
+                    "This library still contains empty files or folders."
+                )
+            # A kit needs every member marker, including empty ones. Publish
+            # the new map before retiring the marker for the previous map.
+            # A completely empty library has no recovery kit to write.
+            try:
+                with db if last else self._verified_change(db):
+                    db.execute("DELETE FROM members WHERE id=?", (drive_id,))
+                    if (
+                        drive.wireless
+                        and db.execute("PRAGMA user_version").fetchone()[0] < 3
+                        and not db.execute(
+                            "SELECT 1 FROM members WHERE volume LIKE 'wireless:%'"
+                        ).fetchone()
+                    ):
+                        db.execute("PRAGMA user_version=1")
+            finally:
                 if (
                     drive.wireless
-                    and db.execute("PRAGMA user_version").fetchone()[0] < 3
-                    and not db.execute(
-                        "SELECT 1 FROM members WHERE volume LIKE 'wireless:%'"
-                    ).fetchone()
+                    and not db.execute("SELECT 1 FROM members WHERE id=?", (drive_id,)).fetchone()
                 ):
-                    db.execute("PRAGMA user_version=1")
+                    self._drop_peer(drive.vault_id)
             if drive.wireless:
-                self._drop_peer(drive.vault_id)
                 return
             # Never recursively delete a member folder.
             if drive.online:
@@ -717,7 +800,7 @@ class Pool:
 
         tick(0, size)
         parts = _stage(db, drives, ident, key, 0, size, Counter(), chunks(), tick)
-        return _publish(db, drives, ident, name, size, key, parts)
+        return _publish(db, drives, ident, name, size, key, parts, tick=tick)
 
     def store(self, path, tick=_ignore):
         path = Path(path)
@@ -752,6 +835,16 @@ class Pool:
             data = _read_any(db, cipher, item.id, part, drives)
             tick(part.number * BLOCK + part.length, item.size)
             yield data
+        self._check_revision(db, item)
+
+    @staticmethod
+    def _check_revision(db, item):
+        # Another catalog handle can commit an edit between _require and the
+        # first block query. Recheck once per operation without probing drives.
+        if not db.execute(
+            "SELECT 1 FROM files WHERE id=? AND version=?", (item.id, item.revision)
+        ).fetchone():
+            raise OSError("File changed. Refresh and try again.")
 
     def verify(self, item, tick=_ignore):
         with self._db() as db:
@@ -760,8 +853,7 @@ class Pool:
 
     def save(self, item, directory, tick=_ignore, *, checking=None):
         # Save a copy exports only this file, never an arbitrary parent path.
-        tree.key(item.name)
-        target = Path(directory) / _safe_name(item.name.rsplit("/", 1)[-1])
+        target = Path(directory) / tree.export_name(item.name)
         digest = hashlib.sha256()
         with self._db() as db:
 
@@ -783,6 +875,10 @@ class Pool:
 
                 report(0)
                 transfer.inspect_copy(path, digest.hexdigest(), report)
+                if not published:
+                    # The staged copy can take time to check. Confirm the
+                    # selection again before publishing its original name.
+                    self._check_revision(db, item)
 
             _write_file(target, chunks(), verify)
         return target
@@ -798,6 +894,7 @@ class Pool:
             cipher = AESGCM(_require(db, drives, item, self._availability))
             end = min(item.size, offset + length)
             if offset >= end:
+                self._check_revision(db, item)
                 return b""
             result = bytearray()
             for part in _parts(db, item, offset // BLOCK, _count(end)):
@@ -806,6 +903,7 @@ class Pool:
                 data = _read_any(db, cipher, item.id, part, drives, cache)
                 base = part.number * BLOCK
                 result.extend(data[max(offset - base, 0) : end - base])
+            self._check_revision(db, item)
             return bytes(result)
 
     def delete(self, item):
@@ -829,17 +927,25 @@ class Pool:
             )
 
     def rename(self, item, new_name, *, nested=False):
+        from . import folders
+
         with self._writer() as db:
             drives = _members(db, self.peers)
             _require(db, drives, item)
             if nested:
                 new_name = tree.destination(db, new_name)
-            if item.name.lower().endswith(".bsfolder") and not new_name.lower().endswith(
-                ".bsfolder"
-            ):
-                raise ValueError("Keep the .bsfolder extension on folder snapshots.")
             folded = _new_name(db, new_name, item.id, nested=nested)
+            if item.name.casefold().endswith(folders.EXTENSION):
+                if not folded.endswith(folders.EXTENSION):
+                    raise ValueError("Keep the .bsfolder extension on folder snapshots.")
+            elif folded.endswith(folders.EXTENSION):
+                # A browser may finalize a valid .bsfolder.part. Check its
+                # index and total size before making the contents read-only.
+                # Read synchronously while the writer lock is held. A
+                # wireless read-ahead worker would wait for that same lock.
+                folders._index(lambda offset, count: self.read(item, offset, count), item.size)
             with db:
+                tree.keep_access_checks(db, item.id)
                 db.execute(
                     "UPDATE files SET name=?,folded=?,version=version+1 WHERE id=?",
                     (new_name, folded, item.id),
@@ -860,7 +966,7 @@ class Pool:
             key = _require(db, drives, item)
             if db.execute("SELECT 1 FROM copies WHERE file_id=? LIMIT 1", (item.id,)).fetchone():
                 raise OSError(errno.EROFS, "Release offline copies before editing this file.")
-            if item.name.lower().endswith(".bsfolder") and item.size:
+            if item.name.casefold().endswith(".bsfolder"):
                 raise OSError(errno.EROFS, "Folder snapshots are read-only.")
             if not data and size == item.size:
                 return item

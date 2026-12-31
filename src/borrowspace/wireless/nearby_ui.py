@@ -2,7 +2,7 @@
 
 import time
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtNetwork import QNetworkInterface
 from PySide6.QtWidgets import (
     QComboBox,
@@ -186,8 +186,6 @@ class Picker(QDialog):
         self.network = QComboBox()
         self.network.setAccessibleName("Listen on a private adapter")
         self.network.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        for adapter, label in adapters():
-            self.network.addItem(f"{label[:32]} · {adapter.address}", adapter)
         form.addWidget(self.network)
         self.network.currentIndexChanged.connect(self.listen)
         self.devices = QListWidget()
@@ -203,12 +201,24 @@ class Picker(QDialog):
         self.next = button(
             "Use address" if trusted else "Request access", self.request_access, "dark"
         )
-        self.refresh = button("Listen again", self.listen)
+        self.refresh = button("Listen again", self.refresh_networks)
         self.refresh.hide()
         self.cancel = button("Cancel", self.reject)
         form.addWidget(row(self.refresh, None, self.cancel, self.next))
         for action in (self.next, self.refresh, self.cancel):
             action.setAutoDefault(False)
+        self.refresh_networks()
+
+    def refresh_networks(self):
+        # A laptop can leave Wi-Fi or receive a different address while the
+        # picker is open. Do not reuse an adapter snapshot from the last try.
+        previous = self.network.currentData()
+        with QSignalBlocker(self.network):
+            self.network.clear()
+            for adapter, label in adapters():
+                self.network.addItem(f"{label[:32]} · {adapter.address}", adapter)
+                if adapter == previous:
+                    self.network.setCurrentIndex(self.network.count() - 1)
         self.listen()
 
     def listen(self):
@@ -216,9 +226,12 @@ class Picker(QDialog):
         self.refresh.hide()
         self.devices.clear()
         self.next.setEnabled(False)
+        self.next.setText("Use address" if self.trusted else "Request access")
+        self.next.show()
         adapter = self.network.currentData()
         if not adapter:
             self.note.setText("No private IPv4 adapter found. Check Wi-Fi and try again.")
+            self.refresh.show()
             return
         try:
             self.roster = nearby.Roster(adapter, self.trusted).start()
@@ -245,11 +258,16 @@ class Picker(QDialog):
                     self.result_value = request.invite
                     self.accept()
                 else:
-                    self.timer.stop()
+                    self.stop()
+                    self.devices.clear()
+                    self.devices.setEnabled(True)
+                    self.network.setEnabled(True)
+                    self.code.clear()
                     self.code.hide()
                     self.next.hide()
+                    self.refresh.show()
                     self.note.setText(
-                        "Request ended. Start again or use a fresh private invitation."
+                        "Request ended. Choose Listen again or use a fresh private invitation."
                     )
                 return
             code = request.approval.code
@@ -303,6 +321,9 @@ class Picker(QDialog):
                     request.approval.confirm(code)
                     self.next.setEnabled(False)
             return
+        # Expire stale announcements even if the user clicks immediately after
+        # waking the computer, before the next scheduled poll.
+        self.poll()
         selected = self.devices.currentItem()
         if not selected or not self.roster:
             return

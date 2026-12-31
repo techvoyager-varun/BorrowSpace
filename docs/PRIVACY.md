@@ -5,7 +5,7 @@
 
 # Privacy in Borrow Space
 
-**Borrow Space 0.6.0 works offline by default.** Local moves and imports
+**Borrow Space 0.6.1 works offline by default.** Local moves and imports
 to local drives work without a network connection. The app has no sign-in,
 analytics or automatic crash reporting. **Download** contacts the website
 you choose. [Wireless](WIRELESS.md) and [Virtual drive → Add computer](WIRELESS-DRIVE.md)

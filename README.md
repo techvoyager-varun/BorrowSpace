@@ -25,12 +25,12 @@ Simulate restore** to explore the app before connecting a drive.
 
 | Platform | Processor | Download | First launch |
 | :--- | :--- | :--- | :--- |
-| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.0/BorrowSpace-0.6.0-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
-| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.0/BorrowSpace-0.6.0-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
-| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.0/BorrowSpace-0.6.0-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
-| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.0/BorrowSpace-0.6.0-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
+| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
+| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
+| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
+| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
 
-[Release 0.6.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.0) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.0/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
+[Release 0.6.1](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.1) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
 
 [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify) · [Find Borrow Space on my computer](docs/INSTALL.md#open-the-app) · [Signed updates](docs/APP-UPDATES.md)
 
@@ -39,11 +39,14 @@ The Mac build is ad hoc signed without Apple notarization. The app's
 update check verifies a separately signed list of package checksums.
 
 > [!IMPORTANT]
-> **Upgrading from 0.5.0?** [Install 0.6.0 manually](docs/INSTALL.md#upgrade)
+> **Already on 0.6.0?** Open **Guide → App updates → Check now**.
+> The [0.6.1 fixes](CHANGELOG.md) cover PDF and media access, storage moves and recovery.
+>
+> **On 0.5.0 or earlier?** [Install 0.6.1 manually](docs/INSTALL.md#upgrade)
 > on each computer. Back up your files and save a separate
 > [recovery kit](docs/VIRTUAL-DRIVE.md#recover-the-library). Creating the first
-> folder through a writable mount upgrades the library to format 4. Older
-> versions cannot reopen it, even if you later remove that folder.
+> folder through a writable mount upgrades the library to format 4.
+> Versions 0.5.0 and earlier cannot reopen it, even if you later remove that folder.
 
 ## Explore your library
 
@@ -61,7 +64,7 @@ one if you've made an extra copy there.
   <a href="https://techvoyager-varun.github.io/BorrowSpace/#overview-demo"><strong>Watch the 0.6.0 walkthrough</strong></a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/overview.mp4">Open MP4</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Release notes</a>
 </p>
 
-### What's new in 0.6.0
+### Virtual drive features
 
 | What you want to do | Where to start |
 | :--- | :--- |
@@ -115,6 +118,14 @@ extra space for encryption and the filesystem. Your plan depends on your drives.
 
 [What the status labels mean](docs/STORAGE-TOOLS.md#check-which-files-will-open) · [Release the extra copies after your trip](docs/STORAGE-TOOLS.md#keep-an-extra-copy)
 
+### What if Wi-Fi drops while a PDF is open?
+
+Borrow Space reads a verified local copy of a part first when one is
+available. If the only copy is on a computer that goes offline, the
+viewer may stop loading. Close the link, [reconnect the computer](docs/WIRELESS-DRIVE.md#reconnect-a-computer)
+and reopen the PDF. For travel, use **Take files offline** and **Test
+offline** before you disconnect.
+
 ### More storage tools
 
 | Task | How it works |
@@ -148,7 +159,7 @@ to a scene without copying the whole video back.
 
 ### Try it over Wi-Fi
 
-Install **0.6.0 on both computers** and use a trusted private network.
+Install **0.6.1 on both computers** and use a trusted private network.
 Keep both computers awake. Start with a small, backed-up file.
 
 | Step | Where | What to do |

@@ -5,7 +5,7 @@
 
 # One file across several drives
 
-[Download Borrow Space 0.6.0](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
+[Download Borrow Space 0.6.1](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
 
 **Watch** · [Local drives](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Wireless storage](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Prepare for offline use](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo)
 
@@ -43,7 +43,7 @@ The laptop’s normal Downloads folder still uses the laptop’s own disk.
 2. Choose where the other parts should go.
    - **External drive** — Connect the drive, set its limit and choose
      **Add folder** again. Select a folder on that drive.
-   - **Second computer** — [Install 0.6.0 on both computers](INSTALL.md#upgrade).
+   - **Second computer** — [Install 0.6.1 on both computers](INSTALL.md#upgrade).
      On the host, open **Wireless → Share space**. On the laptop, set a
      second limit and choose **Add computer**. Enter the invitation and
      choose **Connect**. [Check the Storage ID](WIRELESS-DRIVE.md#set-up-both-computers).
@@ -118,11 +118,15 @@ A correct transfer cannot tell you whether a download is safe.
 | **Save a copy** | Edit a document normally or keep it available offline | A private folder with room for the whole file and no file of that name. The virtual copy remains in place. |
 | **[Check access → Local only](STORAGE-TOOLS.md#prepare-for-a-trip)** | Take a file across several local drives | Select the devices you will carry. Prepare any missing parts, test the set and keep the laptop and those drives together. |
 
-Playback speed depends on the player, connection and slower drive. A viewer
-can read ahead or cache the entire file. Close the player and end access
-before ejecting a drive or stopping sharing. If a computer is offline,
+**One readable copy of each part is enough to open a file.** If a computer
+goes offline, check **Files → Check access**. You can reopen a PDF or video
+from the remaining drives if they cover every part. If a part is missing,
 [reconnect the original folder](WIRELESS-DRIVE.md#reconnect-a-computer)
-before reopening the file.
+or attach a drive holding another copy.
+
+Playback speed depends on the player, connection and drives. A viewer
+can cache the entire file. Close the player and end access before ejecting
+a drive or stopping sharing.
 
 ### Writable mounts
 

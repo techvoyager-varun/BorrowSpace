@@ -1,6 +1,8 @@
 """Exercise storage choices and recovery using throwaway disk and TLS locations."""
 
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
+from http.client import HTTPConnection
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -8,6 +10,7 @@ from borrowspace.pool import mobility as m
 from borrowspace.pool.blocks import BLOCK, OVERHEAD
 from borrowspace.pool.rescue import Rescue
 from borrowspace.pool.store import Pool
+from borrowspace.wireless.access import Access
 from borrowspace.wireless.peer import Host, PoolPeer
 
 PASSWORD = "mixed offline test backup"
@@ -36,6 +39,51 @@ def library(tmp_path):
         sample = root / "sample.bin"
         sample.write_bytes(b"abc" * BLOCK + b"tail")
         yield pool, local, remote, sample, pair
+
+
+def test_pdf_ranges_use_ready_local_blocks_without_waiting_for_wifi(library, monkeypatch):
+    pool, local, remote, sample, _ = library
+    data = sample.read_bytes()
+    item = pool.store(sample.rename(sample.with_suffix(".pdf")))
+    m.prepare(pool, item, {local.id})
+    peer = pool.peers[remote.vault_id]
+    requests = []
+
+    def sleeping(*args):
+        requests.append(args)
+        raise OSError("Host stopped after the document was opened")
+
+    with closing(pool.reader(item)) as reader:
+        with closing(Access(item.name, item.size, reader.read).start()) as bridge:
+            url = urlsplit(bridge.url)
+            for pos in (0, BLOCK - 10, 3 * BLOCK, BLOCK + 31):
+                if pos:
+                    monkeypatch.setattr(peer, "read", sleeping)
+                with closing(HTTPConnection(url.hostname, url.port, timeout=5)) as client:
+                    client.request("GET", url.path, headers={"Range": f"bytes={pos}-{pos + 39}"})
+                    with client.getresponse() as response:
+                        assert response.status == 206
+                        assert response.read() == data[pos : pos + 40]
+    assert not requests
+
+
+def test_damaged_local_copy_uses_healthy_remote_and_never_serves_bad_bytes(library):
+    pool, local, remote, sample, _ = library
+    item = pool.store(sample)
+    m.prepare(pool, item, {local.id})
+    with pool._db() as db:
+        number, blob = db.execute(
+            "SELECT number,blob FROM copies WHERE file_id=? AND disk=? ORDER BY number LIMIT 1",
+            (item.id, local.id),
+        ).fetchone()
+    path = local.block_path(blob)
+    raw = path.read_bytes()
+    path.write_bytes(raw[:-1] + bytes([raw[-1] ^ 1]))
+    pos = number * BLOCK
+    assert pool.read(item, pos, 40) == sample.read_bytes()[pos : pos + 40]
+    pool.disconnect(remote.id)
+    with pytest.raises(OSError):
+        pool.read(item, pos, 40)
 
 
 def test_offline_seeks_reuse_coverage_until_layout_changes(library, monkeypatch):

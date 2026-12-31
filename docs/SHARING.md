@@ -6,7 +6,7 @@
 # Connect nearby and keep sharing
 
 Want to leave the desktop in the other room while you work on your laptop?
-[Install Borrow Space 0.6.0](INSTALL.md) on both computers. Use a private
+[Install Borrow Space 0.6.1](INSTALL.md) on both computers. Use a private
 Wi-Fi or Ethernet network you trust. Keep both computers awake.
 
 **Make visible** and **Keep sharing** are independent choices. Both are off by default.
@@ -75,7 +75,9 @@ to lending storage. Keep the borrowing app and its active library open.
   again** if needed, and check the desktop's countdown. Guest Wi-Fi, VPNs
   and network isolation can prevent discovery. Use the private invitation
   instead of weakening firewall settings.
-- **The request expired.** Cancel it and start again. **Stop discovery**
+- **The request expired or was declined.** Choose
+  **Listen again** to refresh the available networks and start a new
+  request. Compare the new code on both computers. **Stop discovery**
   ends visibility. **Stop sharing** also invalidates the invitation and
   ends current access. Use it if someone else may have obtained the code.
 - **What can others see?** During discovery, local devices can observe

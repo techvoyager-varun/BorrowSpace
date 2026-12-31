@@ -5,7 +5,7 @@
 
 # Choose where your files live
 
-[Install 0.6.0](INSTALL.md) · [Set up a virtual drive](VIRTUAL-DRIVE.md#set-up-the-drive) · [Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) · [Download MP4](https://techvoyager-varun.github.io/BorrowSpace/offline.mp4)
+[Install 0.6.1](INSTALL.md) · [Set up a virtual drive](VIRTUAL-DRIVE.md#set-up-the-drive) · [Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) · [Download MP4](https://techvoyager-varun.github.io/BorrowSpace/offline.mp4)
 
 **Which files will open when you leave home?** On the computer that owns
 the library, open **Virtual drive → Storage** and connect your drives and
@@ -54,9 +54,14 @@ disconnecting anything or writing data.
 | **All parts present** | The map accounts for each part on the selected devices. Test the file before relying on it. |
 | **Two or more copies** | Every part has at least two distinct locations in the selection. Two shares on the same computer may still fail together. |
 | **Available** | You can try opening the file. Run a test before disconnecting anything. |
-| **Offline tested**, **Protection tested** or **Both tested** | The indicated tests passed on this revision with the tested locations connected. Check the time on the selected file. A later disk error can still make a part unreadable. |
-| **Test again** | A previous test stopped or the file or its extra copies changed. Reconnect the intended locations and repeat the test. |
+| **Offline tested**, **Protection tested** or **Both tested** | The indicated tests passed for the stored bytes on the selected locations. Check the time on the selected file. A later disk error can still make a part unreadable. |
+| **Test again** | A previous test failed or stopped, or file contents or storage locations changed. Reconnect the intended locations and repeat the test. |
 | **Set disconnected** | The file is available, but a device from a previous test is missing. Check the current combination. |
+
+Renaming a file or folder or changing its modification time preserves
+current test results. [Automatic balancing](BALANCE.md) continues to skip
+files that have passed their offline test. If you add or change the
+contents, test again before leaving.
 
 ### A 20 GB video on a laptop and desktop
 
@@ -190,6 +195,15 @@ every block is available and passes verification. Exported files are
 readable outside Borrow Space. Use [Folders](FOLDERS.md) to extract a
 rescued folder snapshot. Preserve all remaining devices and kits if
 anything is still missing.
+
+**Unfinished browser downloads.** A file left on a writable mount with a
+`.part`, `.partial`, `.crdownload` or `.download` suffix may contain only part
+of the original download. Use the original browser to resume it if
+possible. **Save a copy** and **Rescue files** verify the
+bytes already stored and export them as, for example,
+`Movie.mp4.part.incomplete`. For long names, the app shortens the prefix
+and adds a 12-character identifier. The original stays in place. If a
+copy already exists, pick a different folder.
 
 The results show counts for **Verified**, **Needs storage** and
 **Unreadable**. Select a row to see the missing locations or a read error.

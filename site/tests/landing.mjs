@@ -191,7 +191,9 @@ for (const mobile of [false, true]) {
     const overview = page.getByRole('region', { name: 'Where’s that file?' })
     const playOverview = overview.getByRole('button', { name: /Play walkthrough/ })
     assert.ok(await playOverview.locator('img').evaluate(image => image.complete && image.naturalWidth === 1600))
-    assert.ok(await overview.getByText('New in ' + pkg.version).isVisible())
+    assert.ok(await overview.getByText('Improved in ' + pkg.version).isVisible())
+    assert.ok(await overview.getByText(/shows when a file needs another access test/).isVisible())
+    assert.equal(await page.getByText('What if Wi-Fi drops while I’m reading a PDF?').count(), 1)
     assert.ok(await overview.getByText('Virtual drive → Overview', { exact: true }).isVisible())
     const topics = await overview.locator('.tools a').evaluateAll(links => links.map(link => link.href))
     assert.deepEqual(topics, [

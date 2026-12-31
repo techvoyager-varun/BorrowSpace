@@ -8,6 +8,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath
 from PySide6.QtWidgets import QLineEdit, QSizePolicy, QWidget
 
 from ..widgets import amount, box, button, row, text
+from . import availability
 from .store import file_capacity
 
 
@@ -89,7 +90,11 @@ class Overview:
         self.files = _Table(
             "Overview files",
             ["File", "Size", "Access"],
-            lambda f: (f.name, amount(f.size), "Available" if f.online else "Offline"),
+            lambda f: (
+                f.name,
+                amount(f.size),
+                availability.status(f, panel.history.get(f.id, ()), panel.connected),
+            ),
         )
         for table in (self.files, self.drives):
             table.setMinimumSize(100, 76)
@@ -111,7 +116,7 @@ class Overview:
         self.drives.doubleClicked.connect(self.manage)
         self.files.doubleClicked.connect(self.manage_file)
 
-    def update(self, mapping, pending, stale, paused):
+    def update(self, mapping, pending, stale, paused, *, select_id=None):
         self.by_device = mapping
         panel = self.panel
         panel.balancing.sync()
@@ -139,19 +144,28 @@ class Overview:
         self.kit.setText("Update recovery kit" if stale else "Recovery")
         self.replace.setEnabled(len(panel.drives) > 1)
         selected = self.drives.selected()
+        # An explicit destination after an import or verification should be
+        # visible in both tabs. A background refresh must keep existing filters.
+        target = next((f for f in panel.items if f.id == select_id), None) if select_id else None
+        if target:
+            if selected and select_id not in mapping.get(selected.id, ()):
+                selected = None
+            if self.find.text().casefold().strip() not in target.name.casefold():
+                with QSignalBlocker(self.find):
+                    self.find.clear()
         with QSignalBlocker(self.drives.selectionModel()):
             self.drives.model().replace(panel.drives)
             if selected:
                 for i, drive in enumerate(panel.drives):
                     if drive.id == selected.id:
                         self.drives.selectRow(i)
-        self.filter()
+        self.filter(target=target)
 
     def clear(self):
         self.drives.clearSelection()
         self.find.clear()
 
-    def filter(self):
+    def filter(self, *, target=None):
         drive = self.drives.selected()
         self.all.setEnabled(bool(drive or self.find.text()))
         query = self.find.text().casefold().strip()
@@ -162,7 +176,7 @@ class Overview:
             if (subset is None or item.id in subset) and query in item.name.casefold()
         ]
         self.count.setText(f"Files · {len(rows):,}")
-        current = self.files.selected()
+        current = target or self.files.selected()
         with QSignalBlocker(self.files.selectionModel()):
             self.files.model().replace(rows)
             if rows:

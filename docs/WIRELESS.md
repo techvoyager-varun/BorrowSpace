@@ -7,7 +7,7 @@
 
 Use a second computer as temporary storage. Keep a video on the desktop
 in the next room and read it from your laptop, or open one document from
-a large collection. Install [Borrow Space 0.6.0](INSTALL.md) on both
+a large collection. Install [Borrow Space 0.6.1](INSTALL.md) on both
 computers and use the same trusted private network. Ethernet works too.
 
 The computer with spare space starts in **Wireless → Share space** for
@@ -146,7 +146,7 @@ reader and browser option work without these components.
 | Ubuntu | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` from the `fuse3` package |
 
 The folder uses rclone’s [read-only HTTP backend](https://rclone.org/http/)
-on this computer with disk caching disabled. Borrow Space 0.6.0 supports
+on this computer with disk caching disabled. Borrow Space 0.6.1 supports
 the rclone package supplied with Ubuntu 24.04. On Ubuntu under WSL,
 use a current official rclone build. Earlier builds can fail while reading
 [WSL mount names containing spaces](https://forum.rclone.org/t/fatal-error-failed-to-mount-fuse-fs-cannot-read-proc-mounts-expected-integer/40034/).

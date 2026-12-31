@@ -5,7 +5,7 @@
 
 # Pause and resume a transfer
 
-[Install 0.6.0](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [Check offline access](STORAGE-TOOLS.md#check-which-files-will-open)
+[Install 0.6.1](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [Check offline access](STORAGE-TOOLS.md#check-which-files-will-open)
 
 Open **Virtual drive → Files → Transfers** or **Tools → Transfers**.
 The number beside **Transfers** counts unfinished jobs across sessions.
@@ -87,8 +87,8 @@ an unsupported range response leaves the original transfer paused.
 3. Choose **Resume**. Select the same file, folder or direct link.
    Borrow Space checks the source and reads the saved blocks before
    continuing. Large transfers may spend some time checking.
-4. After completion, open **Files**, choose **Verify**, then update your
-   library backup in **Recovery**.
+4. Wait for the transfer to appear in **Files**. Choose **Verify**,
+   then update your library backup in **Recovery**.
 
 **Checked** shows confirmed file bytes, excluding encryption overhead.
 **Remaining** shows the bytes still to confirm. **Reserved** includes
@@ -96,6 +96,13 @@ encryption overhead and any saved blocks awaiting verification.
 After a sudden shutdown, storage may include a batch awaiting verification.
 Resume checks those blocks and reuses the valid prefix. A failed final
 save can leave a fully transferred file in the queue until it is published.
+
+**Why is Borrow Space still checking at 100%?** The counter
+tracks bytes stored. Before publishing a file, the app asks the host
+whether each remote block is present and reaches its expected end.
+This adds one network request per block without downloading the file.
+You can still choose **Pause**. If a check fails, keep the original,
+reconnect the host and resume. Use **Verify** to check the contents.
 
 ## Finish on another drive
 

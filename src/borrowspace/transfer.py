@@ -202,7 +202,8 @@ def _stage(reader, info, target, expected, checkpoint, tick, restore_mtime, veri
             sync_file(out)
         # A new file can inherit unsupported attributes such as NTFS compression.
         # Reject it while it is still disposable and before recording its digest.
-        validate_file(tmp)
+        if validate_file(tmp).st_size != info.st_size:
+            raise Conflict("Incomplete copy. Check the source file and retry.")
         mtime = info.st_mtime_ns if restore_mtime is None else restore_mtime
         os.utime(tmp, ns=(info.st_atime_ns, mtime), follow_symlinks=os.name == "nt")
         if verify_tmp:
@@ -269,6 +270,9 @@ def relocate(
                 raise Conflict(f"Name already taken: {target}")
             if _stream(src, lambda n: tick("Comparing", n)) != expected:
                 raise Conflict(f"The contents of {source.name} have changed.")
+            # A previous publish may have renamed the file but failed to flush
+            # its directory. Require the same durability on retry before removal.
+            _sync_dir(target.parent)
             digest = expected
         else:
             digest = _stage(src, info, target, expected, checkpoint, tick, restore_mtime)

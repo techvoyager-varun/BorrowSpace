@@ -2,6 +2,7 @@
 
 import sys
 import time
+from contextlib import suppress
 from pathlib import Path
 
 from PySide6.QtCore import QIODevice, QObject, QSaveFile, QTimer, QUrl, Signal
@@ -131,14 +132,18 @@ class Updates(QObject):
         installing, self.installing = self.installing, False
         if job.stop.is_set():
             if self.release and job.result:
-                job.result.cleanup()
+                with suppress(OSError):
+                    job.result.cleanup()
             self.message = "Update cancelled."
         elif job.error:
             if installing:
+                self.discard_download()
                 self.message = (
-                    "Couldn’t install here. Close the app and use the manual download guide."
+                    "Couldn’t install this update. Check again to download a fresh copy "
+                    "or follow the manual installation guide."
                 )
             elif isinstance(job.error, ValueError):
+                self.release = None
                 self.message = "Couldn’t verify this release. The update was stopped."
             else:
                 self.message = (
@@ -167,11 +172,19 @@ class Updates(QObject):
         if self.closing:
             self.window.close()
 
+    def discard_download(self):
+        work, self.work = self.work, None
+        self.release = None
+        self.window.guide_button.setText("Guide")
+        self.window.guide_button.setToolTip("")
+        if work:
+            # The OS may have removed or temporarily locked the staged package.
+            with suppress(OSError):
+                work.cleanup()
+
     def request_close(self):
         if not self.job:
-            if self.work:
-                self.work.cleanup()
-                self.work = None
+            self.discard_download()
             return True
         if not self.installing:
             self.closing = True
