@@ -28,8 +28,10 @@ from .blocks import (
     MAX_SIZE,
     OVERHEAD,
     RESERVE,
+    WIRELESS,
     Drive,
     Part,
+    check_id,
     discover,
     initialize,
     read_block,
@@ -117,14 +119,25 @@ class Item:
     revision: int
 
 
-def _members(db):
+def _members(db, peers):
     rows = db.execute(
         """SELECT m.id,m.folder,m.quota,m.volume,
         COALESCE((SELECT SUM(bytes + blocks * ?) FROM coverage WHERE disk=m.id),0)
         FROM members m ORDER BY m.rowid""",
         (OVERHEAD,),
     )
-    return {d.id: d for d in (discover(*row) for row in rows)}
+    return {d.id: d for d in (discover(*row, peers=peers) for row in rows)}
+
+
+def _read_members(db, peers, item_id):
+    # Seeks still validate every required marker and connection. Avoid querying
+    # unrelated disks, volume labels, quotas and filesystem free space on each read.
+    rows = db.execute(
+        """SELECT id, folder, quota, volume FROM members
+           WHERE id IN (SELECT disk FROM coverage WHERE file_id=?)""",
+        (item_id,),
+    )
+    return {row[0]: discover(*row, 0, peers=peers, measure=False) for row in rows}
 
 
 def _items(db, drives, ident=None):
@@ -200,6 +213,16 @@ def _read_exact(stream, count):
     return bytes(buf)
 
 
+def file_capacity(capacities):
+    """Largest new file that fits. Only the final block may be shorter than 1 MiB."""
+    full = tail = 0
+    for free in capacities:
+        blocks, remainder = divmod(max(0, free), BLOCK + OVERHEAD)
+        full += blocks * BLOCK
+        tail = max(tail, remainder - OVERHEAD)
+    return min(MAX_SIZE, full + tail)
+
+
 class _Placement:
     """Round-robin across online volumes. Spill to a member with remaining capacity."""
 
@@ -212,7 +235,7 @@ class _Placement:
             if d.limit and retired[d.id]:
                 # Replaced blocks count against disk free space until commit, but
                 # their quota can immediately be reused by their replacement.
-                physical = storage.volume(d.root).free - RESERVE
+                physical = d.peer.free if d.wireless else storage.volume(d.root).free - RESERVE
                 self.left[d.id] = max(0, min(physical, d.limit - d.used + retired[d.id]))
         self.next = start % len(self.options)
 
@@ -229,7 +252,7 @@ class _Placement:
 
 def _stage(db, drives, ident, key, start, size, retired, chunks, tick):
     placement = _Placement(drives, retired, start)
-    if size - start * BLOCK + (_count(size) - start) * OVERHEAD > sum(placement.left.values()):
+    if size - start * BLOCK > file_capacity(placement.left.values()):
         raise space_error()
     cipher = AESGCM(key)
     parts = []
@@ -290,10 +313,10 @@ def _retire(db, ident, start, end):
     db.execute("DELETE FROM parts" + where, (ident, start, end))
 
 
-def _clean(db):
+def _clean(db, peers):
     if not db.execute("SELECT 1 FROM garbage LIMIT 1").fetchone():
         return
-    drives = _members(db)
+    drives = _members(db, peers)
     cleaned = []
     for disk, blob, digest in db.execute("""SELECT disk,blob,digest FROM garbage g
         WHERE NOT EXISTS(SELECT 1 FROM parts WHERE blob=g.blob)"""):
@@ -309,7 +332,8 @@ def _clean(db):
 
 
 class Pool:
-    def __init__(self, path):
+    def __init__(self, path, *, peers=None):
+        self.peers = dict(peers or {})
         self.path = Path(path)
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._guard = threading.RLock()
@@ -321,7 +345,7 @@ class Pool:
                 os.close(fd)
         with self._db() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 1:
+            if version > 2:
                 raise ValueError("Update Borrow Space before opening this virtual drive.")
             if not version:
                 db.executescript(
@@ -351,7 +375,7 @@ class Pool:
                 yield db
             finally:
                 db.rollback()
-                _clean(db)
+                _clean(db, self.peers)
 
     def pending_cleanup(self):
         with self._db() as db:
@@ -364,7 +388,68 @@ class Pool:
 
     def drives(self):
         with self._db() as db:
-            return list(_members(db).values())
+            return list(_members(db, self.peers).values())
+
+    def affected(self, drive_id):
+        """List only files that actually require this drive, without fetching any data."""
+        with self._db() as db:
+            keys = {
+                row[0]
+                for row in db.execute("SELECT file_id FROM coverage WHERE disk=?", (drive_id,))
+            }
+            return [f for f in _items(db, _members(db, self.peers)) if f.id in keys]
+
+    def add_wireless(self, peer, limit=0):
+        """An invitation authorizes a session. Only the vault ID survives closing the app."""
+        _size(limit)
+        vault = check_id(peer.vault_id)
+        volume = WIRELESS + vault
+        with self._writer() as db:
+            if db.execute("SELECT 1 FROM members WHERE volume=?", (volume,)).fetchone():
+                raise ValueError("This computer is already registered. Choose Reconnect.")
+            ident = secrets.token_hex(16)
+            drive = discover(ident, "", limit, volume, 0, peers={vault: peer})
+            drive.check()
+            with db:
+                db.execute("INSERT INTO members VALUES(?,?,?,?)", (ident, "", limit, volume))
+                # Older clients must not treat a wireless member as a local path.
+                db.execute("PRAGMA user_version=2")
+            self.peers[vault] = peer
+            return drive
+
+    def reconnect(self, drive_id, peer):
+        with self._db() as db:
+            drive = _members(db, self.peers).get(drive_id)
+            if not drive or not drive.wireless or peer.vault_id != drive.vault_id:
+                raise ValueError("This invitation belongs to a different storage folder.")
+            if drive.online:
+                raise ValueError("Disconnect this computer first.")
+            if peer.closed:
+                raise OSError("The connection has already closed.")
+            self.peers[drive.vault_id] = peer
+            return _members(db, self.peers)[drive_id]
+
+    def _drop_peer(self, vault_id):
+        peer = self.peers.pop(vault_id, None)
+        if peer is not None:
+            peer.close()
+
+    def disconnect(self, drive_id):
+        with self._db() as db:
+            drive = _members(db, self.peers).get(drive_id)
+            if not drive or not drive.wireless:
+                raise ValueError("Choose a wireless computer.")
+            self._drop_peer(drive.vault_id)
+
+    def close(self):
+        with self._guard:
+            for vault_id in tuple(self.peers):
+                self._drop_peer(vault_id)
+
+    def reader(self, item):
+        from .reader import Reader
+
+        return Reader(self, item)
 
     def add_drive(self, folder: Path, limit=0):
         folder = Path(folder)
@@ -383,21 +468,21 @@ class Pool:
                     "INSERT INTO members VALUES(?,?,?,?)",
                     (drive.id, str(folder), limit, volume.key),
                 )
-            return _members(db)[drive.id]
+            return _members(db, self.peers)[drive.id]
 
     def set_limit(self, drive_id, limit):
         _size(limit)
         with self._writer() as db:
-            drive = _members(db).get(drive_id)
+            drive = _members(db, self.peers).get(drive_id)
             if not drive or limit and limit < drive.used:
                 raise ValueError("Choose a limit large enough for the existing data.")
             with db:
                 db.execute("UPDATE members SET quota=? WHERE id=?", (limit, drive_id))
-            return _members(db)[drive_id]
+            return _members(db, self.peers)[drive_id]
 
     def remove_drive(self, drive_id):
         with self._writer() as db:
-            drive = _members(db).get(drive_id)
+            drive = _members(db, self.peers).get(drive_id)
             if (
                 not drive
                 or drive.used
@@ -406,6 +491,16 @@ class Pool:
                 raise ValueError("Remove all data on this drive first.")
             with db:
                 db.execute("DELETE FROM members WHERE id=?", (drive_id,))
+                if (
+                    drive.wireless
+                    and not db.execute(
+                        "SELECT 1 FROM members WHERE volume LIKE 'wireless:%'"
+                    ).fetchone()
+                ):
+                    db.execute("PRAGMA user_version=1")
+            if drive.wireless:
+                self._drop_peer(drive.vault_id)
+                return
             # Never recursively delete a member folder.
             if drive.online:
                 try:
@@ -422,22 +517,22 @@ class Pool:
 
     def items(self):
         with self._db() as db:
-            return list(_items(db, _members(db)))
+            return list(_items(db, _members(db, self.peers)))
 
     def get(self, item_id):
         with self._db() as db:
-            return _get(db, _members(db), item_id)
+            return _get(db, _read_members(db, self.peers, item_id), item_id)
 
     def lookup(self, name):
         with self._db() as db:
             row = db.execute("SELECT id FROM files WHERE folded=?", (fold_name(name),)).fetchone()
             if not row:
                 raise FileNotFoundError(errno.ENOENT, "File not found.")
-            return _get(db, _members(db), row[0])
+            return _get(db, _members(db, self.peers), row[0])
 
     def _ingest(self, db, name, source, size, tick, finalize=None):
         _size(size)
-        drives = _members(db)
+        drives = _members(db, self.peers)
         ident, key = secrets.token_hex(16), AESGCM.generate_key(bit_length=256)
 
         def chunks():
@@ -472,13 +567,13 @@ class Pool:
         _safe_name(name)
         with self._writer() as db:
             _new_name(db, name)
-            if not any(d.online for d in _members(db).values()):
+            if not any(d.online for d in _members(db, self.peers).values()):
                 raise OSError("Add or reconnect a storage drive first.")
             with download(url) as source:
                 return self._ingest(db, name, source, source.size, tick)
 
     def _chunks(self, db, item, tick):
-        drives = _members(db)
+        drives = _members(db, self.peers)
         cipher = AESGCM(_require(db, drives, item))
         tick(0, item.size)
         for part in _parts(db, item):
@@ -520,17 +615,32 @@ class Pool:
         return target
 
     def read(self, item, offset, length):
+        return self._read_range(item, offset, length, None)
+
+    def _read_range(self, item, offset, length, cache):
         _size(offset)
         _size(length)
         with self._db() as db:
-            drives = _members(db)
+            drives = _read_members(db, self.peers, item.id)
             cipher = AESGCM(_require(db, drives, item))
             end = min(item.size, offset + length)
             if offset >= end:
                 return b""
             result = bytearray()
             for part in _parts(db, item, offset // BLOCK, _count(end)):
-                data = read_block(cipher, item.id, part, drives[part.disk])
+                # Only an explicitly opened reader can cache verified blocks.
+                # Export, verification and edits always read the storage again.
+                drive = drives[part.disk]
+                cache_key = (part, drive.peer)
+                data = cache.get(cache_key) if cache is not None else None
+                if data is None:
+                    data = read_block(cipher, item.id, part, drive)
+                    if cache is not None:
+                        cache[cache_key] = data
+                        if len(cache) > 8:
+                            cache.popitem(last=False)
+                elif cache is not None:
+                    cache.move_to_end(cache_key)
                 base = part.number * BLOCK
                 result.extend(data[max(offset - base, 0) : end - base])
             return bytes(result)
@@ -546,7 +656,7 @@ class Pool:
     def create(self, name):
         with self._writer() as db:
             _new_name(db, name)
-            drives = _members(db)
+            drives = _members(db, self.peers)
             if not any(d.online for d in drives.values()):
                 raise OSError("Add or reconnect a storage drive first.")
             return _publish(
@@ -555,7 +665,7 @@ class Pool:
 
     def rename(self, item, new_name):
         with self._writer() as db:
-            drives = _members(db)
+            drives = _members(db, self.peers)
             _require(db, drives, item)
             folded = _new_name(db, new_name, item.id)
             with db:
@@ -575,7 +685,7 @@ class Pool:
 
     def _edit(self, item, size, offset, data):
         with self._writer() as db:
-            drives = _members(db)
+            drives = _members(db, self.peers)
             key = _require(db, drives, item)
             if not data and size == item.size:
                 return item
@@ -618,8 +728,18 @@ class Pool:
         with self._writer() as db:
             backup(db, Path(target), password)
 
-    def recover(self, path, password, tick=_ignore):
+    @staticmethod
+    def recovery_vaults(path, password):
+        from .recovery import required_vaults
+
+        return required_vaults(Path(path), password)
+
+    def recover(self, path, password, tick=_ignore, *, peers=None):
         from .recovery import recover
 
-        with self._writer() as db, db:
-            return recover(db, Path(path), password, tick=tick)
+        connections = dict(peers or {})
+        with self._writer() as db:
+            with db:
+                result = recover(db, Path(path), password, tick=tick, peers=connections)
+            self.peers.update(connections)
+            return result
