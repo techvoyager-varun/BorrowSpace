@@ -46,7 +46,10 @@ test('Download checker accepts only matching packages and sends no file data', a
       const body = (await response.text()).replace('BORROWSPACE_RELEASE_HASHES', hashes)
       return route.fulfill({ response, body })
     }
-    requested.push(request.url())
+    // Chrome may revalidate the static favicon after the file picker closes.
+    if (request.url() !== base + 'icon.svg' || request.method() !== 'GET') {
+      requested.push(request.url())
+    }
     if (!request.url().startsWith(base) || request.method() !== 'GET') return route.abort()
     return route.continue()
   })
