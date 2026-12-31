@@ -120,8 +120,21 @@ def confirm_online(drive):
         drive.check()
 
 
-def _check(db, drives, item, targets, cipher, protect, tick):
+def _begin(db, drives, item, chosen, protect):
+    # A drive may have disconnected since the preview. Invalidate the previous
+    # badge before checking connectivity, but never touch a newer revision.
+    if not db.execute(
+        "SELECT 1 FROM files WHERE id=? AND version=?", (item.id, item.revision)
+    ).fetchone():
+        raise OSError("File changed. Refresh the selection.")
+    targets = {d.id: d for d in drives.values() if d.id in chosen}
+    if not targets or set(chosen) != set(targets):
+        raise OSError("Choose connected storage locations.")
     purpose = availability.begin_test(db, item, targets, protect)
+    return _online(drives, chosen), AESGCM(_require(db, drives, item)), purpose
+
+
+def _check(db, drives, item, targets, cipher, protect, tick, purpose):
     required = set(targets)
     done = 0
     tick(0, item.size)
@@ -150,8 +163,8 @@ def _check(db, drives, item, targets, cipher, protect, tick):
 def verify_set(pool, item, chosen, *, protect=False, tick=_ignore):
     with pool._db() as db, _exclusive(pool.path):
         drives = _members(db, pool.peers)
-        cipher = AESGCM(_require(db, drives, item))
-        _check(db, drives, item, _online(drives, chosen), cipher, protect, tick)
+        targets, cipher, purpose = _begin(db, drives, item, chosen, protect)
+        _check(db, drives, item, targets, cipher, protect, tick, purpose)
 
 
 def stage_block(db, ident, cipher, destination, number, data):
@@ -169,8 +182,7 @@ def prepare(pool, item, chosen, *, protect=False, tick=_ignore):
     """Each completed batch is reusable after cancellation or a lost connection."""
     with pool._writer() as db:
         drives = _members(db, pool.peers)
-        targets = _online(drives, chosen)
-        cipher = AESGCM(_require(db, drives, item))
+        targets, cipher, purpose = _begin(db, drives, item, chosen, protect)
         plan, steps = _plan(db, drives, item, chosen, protect)
         if plan.shortfall:
             raise space_error()
@@ -191,7 +203,7 @@ def prepare(pool, item, chosen, *, protect=False, tick=_ignore):
                 db.executemany("DELETE FROM garbage WHERE blob=?", [(p.blob,) for p in staged])
                 _upgrade(db)
                 layout.dirty(db)
-        _check(db, drives, item, targets, cipher, protect, tick)
+        _check(db, drives, item, targets, cipher, protect, tick, purpose)
         return plan
 
 

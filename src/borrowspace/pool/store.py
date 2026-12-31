@@ -662,18 +662,38 @@ class Pool:
                 or db.execute("SELECT 1 FROM garbage WHERE disk=?", (drive_id,)).fetchone()
             ):
                 raise ValueError("Remove all data on this drive first.")
-            with db:
-                db.execute("DELETE FROM members WHERE id=?", (drive_id,))
+            last = not db.execute("SELECT 1 FROM members WHERE id!=?", (drive_id,)).fetchone()
+            if (
+                last
+                and db.execute(
+                    "SELECT 1 FROM files UNION ALL SELECT 1 FROM directories LIMIT 1"
+                ).fetchone()
+            ):
+                raise ValueError(
+                    "Add another location before removing the last drive. "
+                    "This library still contains empty files or folders."
+                )
+            # A kit needs every member marker, including empty ones. Publish
+            # the new map before retiring the marker for the previous map.
+            # A completely empty library has no recovery kit to write.
+            try:
+                with db if last else self._verified_change(db):
+                    db.execute("DELETE FROM members WHERE id=?", (drive_id,))
+                    if (
+                        drive.wireless
+                        and db.execute("PRAGMA user_version").fetchone()[0] < 3
+                        and not db.execute(
+                            "SELECT 1 FROM members WHERE volume LIKE 'wireless:%'"
+                        ).fetchone()
+                    ):
+                        db.execute("PRAGMA user_version=1")
+            finally:
                 if (
                     drive.wireless
-                    and db.execute("PRAGMA user_version").fetchone()[0] < 3
-                    and not db.execute(
-                        "SELECT 1 FROM members WHERE volume LIKE 'wireless:%'"
-                    ).fetchone()
+                    and not db.execute("SELECT 1 FROM members WHERE id=?", (drive_id,)).fetchone()
                 ):
-                    db.execute("PRAGMA user_version=1")
+                    self._drop_peer(drive.vault_id)
             if drive.wireless:
-                self._drop_peer(drive.vault_id)
                 return
             # Never recursively delete a member folder.
             if drive.online:
