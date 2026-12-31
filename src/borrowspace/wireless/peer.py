@@ -235,7 +235,8 @@ class _Vault:
             raise ValueError("Choose a private wireless storage folder.")
         self.vault_id = self._id()
         self.limit = limit
-        self.used = sum(p.lstat().st_size for p in self.root.glob("*.bsw"))
+        self.used = 0
+        self._usage_dirty = True
         self.target = None
         self.pending = None
         self.free()
@@ -266,6 +267,16 @@ class _Vault:
         if self.stopped.is_set():
             raise OSError("Wireless storage stopped.")
         disk = self._disk()
+        if self._usage_dirty:
+            # Count only at startup and after an uncertain publication. Unlike
+            # glob, iterdir propagates enumeration failures. Never offer a
+            # partial count or a count taken across a storage replacement.
+            used = sum(
+                p.lstat().st_size for p in self.root.iterdir() if p.name.lower().endswith(".bsw")
+            )
+            disk = self._disk()
+            self.used = used
+            self._usage_dirty = False
         available = max(0, disk.free - _RESERVE)
         if self.limit is not None:
             available = min(available, max(0, self.limit - self.used))
@@ -295,7 +306,11 @@ class _Vault:
         digest = hashlib.sha256()
         created = None
         try:
+            # Upload admission preceded the network acknowledgement. Check
+            # again on both sides of open before writing any payload.
+            self._disk()
             with _exclusive(tmp) as out:
+                self._disk()
                 created = os.fstat(out.fileno()).st_ino
                 remaining = size
                 while remaining:
@@ -315,10 +330,14 @@ class _Vault:
             self.free()
             if storage.validate_file(tmp).st_ino != created:
                 raise OSError("Wireless storage changed.")
+            # A failed parent-directory sync can leave a published object.
+            # Recount on reconnect unless both publication and readback finish.
+            self._usage_dirty = True
             transfer.publish(tmp, path)
-            self.used += size
             created = None
             verified = transfer.inspect_copy(path, digest.hexdigest(), self._pulse(sock))
+            self.used += size
+            self._usage_dirty = False
             sock.sendall(b"+" + _U64.pack(self.free()) + bytes.fromhex(verified))
         finally:
             if created is not None:
