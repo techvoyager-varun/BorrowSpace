@@ -688,3 +688,67 @@ def test_manual_refresh_detects_idle_host_loss_without_blocking_local_access(ui,
     assert f"{dialog.file_capacity([10_000_000]):,} bytes" in d.capacity.toolTip()
     d.close()
     ui.finish()
+
+
+def test_tools_offline_review_and_protection(ui, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QDialog, QListWidget
+
+    from borrowspace.pool import organize
+
+    d = ui.panel
+    ui.add()
+    ui.add(1)
+    source = ui.root / "take.txt"
+    source.write_bytes(b"p" * (BLOCK + 5))
+    ui.store(source)
+    item = d.files.selected()
+    d.tabs.button(3).click()
+    assert d.offline_action.isVisible()
+    assert d.kit_action.isEnabled()
+    panels = []
+
+    def take(form):
+        panels.append(form.windowTitle())
+        boxes = form.findChildren(QListWidget)
+        if len(boxes) == 2:
+            assert boxes[0].item(0).checkState() == Qt.Checked
+            boxes[1].item(1).setCheckState(Qt.Unchecked)
+        return QDialog.Accepted
+
+    monkeypatch.setattr(organize.Form, "exec", take)
+    d.offline_action.click()
+    ui.finish()
+    assert len(panels) == 2
+    assert "Verified offline" in d.note.text()
+    assert item == d.pool.get(item.id)
+    assert d.pool.affected(d.drives[1].id) == []
+    d.placement.activated.emit(1)
+    ui.finish()
+    assert d.pool.policy == "local"
+    assert d.placement.currentData() == "local"
+    d.tabs.button(2).click()
+    assert "updating" in d.kit_status.text()
+
+
+def test_review_return_before_any_move(ui, monkeypatch):
+    from PySide6.QtWidgets import QDialog
+
+    from borrowspace.pool import organize
+
+    d = ui.panel
+    ui.add()
+    ui.add(1)
+    file = ui.root / "return.txt"
+    file.write_bytes(b"sample")
+    ui.store(file)
+    d.tabs.button(3).click()
+    monkeypatch.setattr(organize.Form, "exec", lambda *_: QDialog.Accepted)
+    monkeypatch.setattr(organize, "confirm", lambda *args: False)
+    d.return_action.click()
+    ui.finish()
+    assert d.drives[0].used and not d.drives[1].used
+    monkeypatch.setattr(organize, "confirm", lambda *args: True)
+    d.return_action.click()
+    ui.finish()
+    assert d.drives[1].used and not d.drives[0].used

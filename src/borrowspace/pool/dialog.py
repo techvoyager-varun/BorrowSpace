@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractSpinBox,
     QButtonGroup,
+    QComboBox,
     QDialog,
     QFileDialog,
     QHeaderView,
@@ -33,6 +34,7 @@ from ..wireless.access import _INLINE, Access
 from ..wireless.dialog import confirm
 from ..wireless.library import _safe_name
 from ..wireless.mount import Mount
+from . import jobs, organize
 from .store import Pool, file_capacity
 
 
@@ -191,7 +193,7 @@ class Invitation(QDialog):
                 "Recovery checks every file before saving the library."
                 if recovering
                 else "The other computer stores encrypted parts. Closing Virtual drive ends "
-                "the connection. Reconnecting needs a new invitation.",
+                "the connection. Reconnect with a fresh invitation or Trusted computers.",
                 "muted",
                 True,
             )
@@ -235,6 +237,15 @@ class VirtualDrive(QDialog):
         self.setStyleSheet("""
             QDialog#virtualDrive, QDialog#virtualDrive QDialog {background:#f6f6f2;}
             QDoubleSpinBox {font-size:15px;}
+            QComboBox, QListWidget, QTreeWidget {background:#fff;color:#1c201b;
+                border:1px solid #ccd1c9;border-radius:7px;padding:5px;}
+            QComboBox QAbstractItemView {background:#fff;color:#1c201b;
+                selection-background-color:#ffe5d8;selection-color:#222;}
+            QListWidget::item {padding:6px;}
+            QListWidget::item:selected, QListWidget::item:hover {color:#20251e;background:#eeeFE9;}
+            QListWidget::indicator {width:15px;height:15px;border:1px solid #7f887a;border-radius:4px;background:white;}
+            QListWidget::indicator:checked {background:#f25528;border:2px solid #f25528;}
+            QListWidget::indicator:disabled {background:#e8e7e2;border-color:#d8d8d1;}
             QPushButton#dark:disabled {background:#e3e6df;color:#767b74;}
             QPushButton#delete {color:#9d310f;}
             QPushButton#delete:disabled {color:#858882;}
@@ -262,7 +273,7 @@ class VirtualDrive(QDialog):
         self.pages = QStackedWidget()
         self.tabs = QButtonGroup(self)
         actions = []
-        for index, label in enumerate(("Files", "Storage", "Recovery")):
+        for index, label in enumerate(("Files", "Storage", "Recovery", "Tools")):
             tab = button(label, lambda i=index: self.pages.setCurrentIndex(i), "tab")
             tab.setCheckable(True)
             self.tabs.addButton(tab, index)
@@ -285,6 +296,7 @@ class VirtualDrive(QDialog):
         self.files_page()
         self.storage_page()
         self.recovery_page()
+        self.tools_page()
         root.addWidget(line())
         self.note = text("", "muted", True)
         self.note.setAccessibleName("Virtual drive status")
@@ -312,6 +324,8 @@ class VirtualDrive(QDialog):
         self.query.textChanged.connect(self.display_files)
         self.download_button = button("Download", self.download, "outline")
         self.import_button = button("Add files", self.add_files, "main", "plus")
+        for control in (self.import_button, self.download_button):
+            control.setToolTip("Use Tools → Transfers to pause a file or resume after a restart.")
         layout.addWidget(
             row((self.summary, 1), self.query, self.download_button, self.import_button)
         )
@@ -426,33 +440,110 @@ class VirtualDrive(QDialog):
         self.cleanup_row.hide()
         layout.addWidget(self.cleanup_row)
 
-    def recovery_page(self):
-        page, layout = box(gap=15)
+    def tools_page(self):
+        from ..wireless.trust_ui import manage_computer
+        from .folders_ui import open_folders
+        from .jobs_dialog import open_transfers
+
+        page, layout = box(gap=10)
         self.pages.addWidget(page)
-        panel, content = box(role="panel", gap=12, pad=20)
+        options, top = box(role="panel", gap=7, pad=14)
+        self.placement = QComboBox()
+        self.placement.setAccessibleName("New file placement")
+        for label, value in (
+            ("Spread across locations", "spread"),
+            ("Local drives first", "local"),
+            ("Use first location last", "spare"),
+        ):
+            self.placement.addItem(label, value)
+        self.placement.setCurrentIndex(self.placement.findData(self.pool.policy))
+        self.placement.activated.connect(self.change_policy)
+        top.addWidget(row(text("New file placement", "strong"), None, self.placement))
+        self.priority_hint = text("", "muted", True)
+        top.addWidget(self.priority_hint)
+        layout.addWidget(options)
+
+        def group(title, subtitle, actions):
+            card, body = box(role="panel", pad=14, gap=6)
+            body.addWidget(text(title, "section"))
+            body.addWidget(text(subtitle, "muted", True))
+            body.addStretch()
+            for key, label, fn in actions:
+                action = button(label, fn, "outline")
+                setattr(self, key, action)
+                body.addWidget(action)
+            return card
+
+        carry = group(
+            "Offline access",
+            "Choose what will work away from home.",
+            (
+                ("offline_action", "Take files offline", lambda: organize.offline(self)),
+                ("protect_action", "Protect files", lambda: organize.offline(self, True)),
+                ("trust_action", "Trusted computers", lambda: manage_computer(self)),
+            ),
+        )
+        files = group(
+            "Import and recover",
+            "Resume a transfer or open a folder snapshot.",
+            (
+                ("jobs_action", "Transfers", lambda: open_transfers(self)),
+                ("folder_action", "Folders", lambda: open_folders(self)),
+                ("rescue_action", "Rescue files", lambda: organize.rescue(self)),
+            ),
+        )
+        room = group(
+            "Reclaim space",
+            "Move verified parts between locations.",
+            (
+                ("return_action", "Give space back", lambda: organize.give_back(self)),
+                ("swap_action", "Swap files", lambda: organize.exchange(self)),
+                ("kit_action", "Versioned kits", lambda: organize.auto_backup(self)),
+            ),
+        )
+        layout.addWidget(row((carry, 1), (files, 1), (room, 1)), 1)
+
+    def change_policy(self, index):
+        policy = self.placement.itemData(index)
+        self.work(
+            "Saving placement",
+            lambda tick: self.pool.set_policy(policy),
+            lambda _: self.refresh(
+                "Updated placement for future writes. Existing files stayed in place."
+            ),
+        )
+
+    def recovery_page(self):
+        page, layout = box(gap=10)
+        self.pages.addWidget(page)
+        panel, content = box(role="panel", gap=7, pad=14)
         content.addWidget(text("Keep a recovery kit", "section"))
         content.addWidget(
             text(
-                "Save the library and encryption keys with a password on separate storage. "
-                "Make a fresh backup after changing files or drives. Keep the password safe.",
+                "Save your library map and keys on separate storage. Keep the password safe.",
                 "body",
                 True,
             )
         )
         self.back_up = button("Back up library", self.backup, "dark", "shield")
-        content.addWidget(row(self.back_up, None))
+        self.kit_status = text("", "muted", True)
+        content.addWidget(self.kit_status)
+        content.addWidget(
+            row(self.back_up, None, button("Versioned kits", lambda: organize.auto_backup(self)))
+        )
         content.addWidget(line())
         content.addWidget(text("Recover an empty library", "section"))
         content.addWidget(
             text(
-                "Connect the original drives and select a trusted .bspool backup. "
-                "For wireless storage, get a fresh invitation from each original folder.",
+                "Reconnect the original drives and get a new invitation per host. Rescue files can skip missing devices.",
                 "muted",
                 True,
             )
         )
         self.restore = button("Recover library", self.recover, "outline", "restore")
-        content.addWidget(row(self.restore, None))
+        content.addWidget(
+            row(self.restore, None, button("Rescue files", lambda: organize.rescue(self)))
+        )
         layout.addWidget(row((panel, 1), picture(185), gap=20), 1)
         layout.addWidget(
             text(
@@ -493,7 +584,30 @@ class VirtualDrive(QDialog):
             drive_id = previous.id
 
         def loaded(snapshot):
-            self.drives, self.items, pending = snapshot
+            self.drives, self.items, pending, stale, policy = snapshot
+            self.placement.setCurrentIndex(self.placement.findData(policy))
+            first = short(self.drives[0].label, 40) if self.drives else "the first location added"
+            self.priority_hint.setText(
+                {
+                    "spread": "Alternate parts across available locations. Each may be needed to open the file.",
+                    "local": "Fill local locations in order up to their limits, then use wireless space.",
+                    "spare": f"Use other available locations before {first}.",
+                }[policy]
+            )
+            self.kit_action.setEnabled(bool(self.drives) or bool(self.pool.automatic))
+            self.kit_action.setText(
+                "Stop versioned kits" if self.pool.automatic else "Versioned kits"
+            )
+            self.kit_status.setText(
+                "Kit needs updating. Save a new backup."
+                if stale
+                else (
+                    "Library unchanged since backup."
+                    if self.drives
+                    else "Add storage to back up this library."
+                )
+            )
+            self.tabs.button(2).setText("Recovery •" if stale else "Recovery")
             self.pages.setEnabled(True)
             available = sum(d.free for d in self.drives if d.online)
             offline = sum(not d.online for d in self.drives)
@@ -553,6 +667,8 @@ class VirtualDrive(QDialog):
                     else "Storage offline"
                 )
                 note = f"{status}. Reconnect in Storage or attach the original drive and refresh."
+            if self.pool.kit_error:
+                note = "The latest automatic backup failed. Save a new kit in Recovery."
             self.note.setText(
                 note
                 or "Imports leave originals in place. Back up your files and library separately."
@@ -560,7 +676,13 @@ class VirtualDrive(QDialog):
 
         self.work(
             "Checking drives",
-            lambda tick: (self.pool.drives(), self.pool.items(), self.pool.pending_cleanup()),
+            lambda tick: (
+                self.pool.drives(),
+                self.pool.items(),
+                self.pool.pending_cleanup(),
+                self.pool.needs_backup(),
+                self.pool.policy,
+            ),
             loaded,
             refresh_on_error=False,
         )
@@ -605,7 +727,9 @@ class VirtualDrive(QDialog):
         self.connection.setVisible(wireless)
         if wireless:
             self.connection.setText("Disconnect" if drive.online else "Reconnect")
-            self.drive_hint.setText(f"Storage ID {drive.vault_id[:8]}")
+            from ..wireless.trust_ui import request_hint
+
+            self.drive_hint.setText(f"Storage ID {drive.vault_id[:8]}" + request_hint(drive))
         elif drive:
             self.drive_hint.setText(
                 "You can remove an empty drive."
@@ -712,13 +836,14 @@ class VirtualDrive(QDialog):
             self.add_computer(drive)
             return
 
-        def review(files):
+        def review(result):
+            files, unfinished = result
             count = f"{len(files):,} file" + ("" if len(files) == 1 else "s")
             if not confirm(
                 self,
                 "Disconnect this computer?",
                 f"{count} will need this computer to open. Encrypted parts stay on the host. "
-                f"Ask for a new invitation from Storage ID {drive.vault_id[:8]} to reconnect.",
+                f"Paused transfers using it · {unfinished}. Use a fresh invitation from Storage ID {drive.vault_id[:8]} or Tools → Trusted computers to reconnect.",
             ):
                 self.note.setText("Still connected.")
                 return
@@ -730,7 +855,11 @@ class VirtualDrive(QDialog):
                 ),
             )
 
-        self.work("Checking affected files", lambda tick: self.pool.affected(drive.id), review)
+        self.work(
+            "Checking affected files",
+            lambda tick: (self.pool.affected(drive.id), jobs.affected(self.pool, drive.id)),
+            review,
+        )
 
     def remove_drive(self):
         drive = self.locations.selected()
@@ -873,7 +1002,7 @@ class VirtualDrive(QDialog):
             self.work(
                 "Backing up library",
                 lambda tick: self.pool.backup(Path(path), key),
-                lambda _: self.note.setText("Library saved. Keep this file and password safe."),
+                lambda _: self.refresh("Library saved. Keep this file and password safe."),
             )
 
     def recover(self):
