@@ -194,6 +194,22 @@ backup elsewhere. Borrow Space leaves a 64 MiB reserve on each spare drive.
 Avoid network drives and synced folders. Files with extra metadata, such
 as macOS resource forks or Windows alternate data streams, may be skipped.
 
+### Which devices can I use?
+
+The operating system must expose a writable local volume in a supported
+format. The connector alone cannot tell you whether a device will work.
+
+| Device | How to use it |
+| --- | --- |
+| USB stick, external SSD, hard disk or SD card | Connect it, wait for it to appear as a local drive, then choose a private folder. The same checks apply through USB-A, USB-C, Thunderbolt or a dock. Use a stable cable and adequate power. |
+| Disk attached to another computer | On that computer, choose a folder on the disk in **Share space**. [Connect over Wi-Fi](WIRELESS-DRIVE.md). Keep the host awake and the disk attached. |
+| Phone or camera in file transfer mode | A portable-device listing such as Android MTP or a photo library cannot serve as a drive. Borrow Space has no mobile host. A removable card in a reader can work if it mounts as a supported local volume. |
+
+**Before unplugging**, finish or pause transfers, close viewers, unmount
+the virtual drive and stop sharing. Eject the physical disk through the
+operating system. If it disconnects unexpectedly, follow the
+[recovery steps](RECOVERY.md#after-a-crash-or-power-loss).
+
 ## Try the sample
 
 Choose **Try a sample**, inspect the six proposed moves, then select

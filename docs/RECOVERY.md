@@ -136,6 +136,16 @@ when the process exits.
 
 ## After a crash or power loss
 
+| What stopped | How to resume safely |
+| --- | --- |
+| A cable came loose or an external disk lost power | Stop any app writing to the drive. Reconnect the original disk. A different disk at the same path or drive letter cannot replace it. If the operating system asks to format it, cancel. |
+| A Wi-Fi computer disappeared while reading a file | Close the file or browser link. [Reconnect the same shared folder](WIRELESS-DRIVE.md#reconnect-a-computer), verify the file and reopen it. A part with no available copy cannot be read until its storage returns. |
+| A mounted folder stopped responding | Close apps using the folder. Choose **Unmount** or **Close file**. Wait for the folder to close before reconnecting. Check the saved content in the original app after verifying the file. |
+| A recovery kit could not be saved | Keep the last completed kit and all storage locations. Reconnect the recovery destination or choose another private folder. Save a new kit before retrying cleanup. |
+
+Keep an independent backup. A checksum can detect a damaged copy, but it
+cannot reconstruct missing bytes or a save that an editor never finished.
+
 **Make space** can transfer eight small files together, or two large files
 using different spare drives. Several files can have two copies, a stale
 status or a `.bs-<id>.partial` file at once.

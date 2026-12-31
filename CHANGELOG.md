@@ -7,6 +7,17 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
+## Unreleased
+
+These fixes are in the source tree. The published 0.6.1 installers remain unchanged.
+
+| Area | Fix |
+| --- | --- |
+| [Move and restore](docs/RECOVERY.md#after-a-crash-or-power-loss) | Check the recovery map again and flush a matching destination before removing the source. On Linux, detect an unplugged disk even when cached files still appear readable. |
+| [Virtual drive](docs/VIRTUAL-DRIVE.md#recover-the-library) | Persist catalog commits and block removals across volumes. If a versioned kit fails during a direct edit or deletion, keep the blocks needed by the previous kit. |
+| [Wireless access](docs/WIRELESS-DRIVE.md#reconnect-a-computer) | Give a stalled read time to switch to a verified copy, avoid unnecessary reads after short seeks and confirm the host is still available before freeing a local file. |
+| [Mounted folders](docs/MOUNT.md#when-something-gets-in-the-way) | Protect open files during renames. On Linux, retry unmounting a failed worker after closing any open files. |
+
 ## [0.6.1](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.1) · 31 December 2026
 
 **Keep reading when a computer goes offline.** If a local drive has a
