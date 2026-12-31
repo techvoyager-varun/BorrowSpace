@@ -10,7 +10,9 @@
 <a id="install-borrow-space-061"></a>
 <a id="install-borrow-space-062"></a>
 
-# Install Borrow Space 0.7.0
+<a id="install-borrow-space-070"></a>
+
+# Install Borrow Space 0.8.0
 
 [Windows](#windows) · [Windows portable](#windows-portable) · [macOS](#macos) · [Ubuntu](#ubuntu) · [Verify](#verify-the-download) · [Upgrade](#upgrade) · [Uninstall](#remove-borrow-space)
 
@@ -19,23 +21,23 @@ try the sample without a terminal, Python or a Borrow Space account.
 
 | Computer | Download | How it opens |
 | :--- | :--- | :--- |
-| **Windows x64** | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-windows-x64-setup.exe) | Adds Borrow Space to Start for your account |
-| Windows x64 · portable | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-windows-x64.zip) | Run from an extracted folder |
-| **macOS** · Apple silicon or Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-macos-universal2.zip) | Drag the app into Applications |
-| **Ubuntu 24.04 x64** | [Linux TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-linux-x64.tar.gz) | Extract the folder in Home |
+| **Windows x64** | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/BorrowSpace-0.8.0-windows-x64-setup.exe) | Adds Borrow Space to Start for your account |
+| Windows x64 · portable | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/BorrowSpace-0.8.0-windows-x64.zip) | Run from an extracted folder |
+| **macOS** · Apple silicon or Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/BorrowSpace-0.8.0-macos-universal2.zip) | Drag the app into Applications |
+| **Ubuntu 24.04 x64** | [Linux TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/BorrowSpace-0.8.0-linux-x64.tar.gz) | Extract the folder in Home |
 
 Download from the [project website](https://techvoyager-varun.github.io/BorrowSpace/#downloads) or the
-[GitHub release](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.7.0). GitHub’s **Source code**
+[GitHub release](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.8.0). GitHub’s **Source code**
 links are for developers. [Check the download](#verify-the-download)
 before opening or extracting it.
 
 > [!IMPORTANT]
-> **Using 0.6.2?** Choose **Update now** in the [startup notice](APP-UPDATES.md#update-from-the-notice).
-> On any **0.6.x** version, you can open **Guide → App updates → Check now**.
+> **Using 0.6.2 or later?** Choose **Update now** in the [startup notice](APP-UPDATES.md#update-from-the-notice).
+> From **0.6.0** onward, you can open **Guide → App updates → Check now**.
 >
 > **On 0.5.0 or earlier?** [Upgrade manually](#upgrade) on each computer.
 > Save a current recovery kit and a separate copy of the files first.
-> Installing 0.7.0 keeps the existing library format. Creating your first
+> Installing 0.8.0 keeps the existing library format. Creating your first
 > folder through a writable mount upgrades the library to format 4.
 > **Versions before 0.6.0 cannot open that library.**
 
@@ -49,7 +51,7 @@ before opening or extracting it.
 | Explore without connecting a drive | **[Try a sample](#try-the-sample)** shows a move and restore with six fictional files. |
 | Keep free space available on my laptop | [Balance storage](BALANCE.md#balance-once) moves eligible parts once or follows an [automatic rule](BALANCE.md#automatic-balance) during this session. |
 | Retire a drive or computer | [Replace device](BALANCE.md#replace-a-device) copies and verifies parts before switching the map. |
-| Open a project at a familiar folder path | [Mount settings](MOUNT.md) lets you reuse a mount location and create nested folders. This requires a compatible driver. |
+| Open a project at a familiar folder path | [Mount settings](MOUNT.md) lets you reuse a mount location and create nested folders. Check [platform support](VIRTUAL-DRIVE.md#writable-mounts). |
 | Leave a computer at home | **[Files → Check access](STORAGE-TOOLS.md#check-which-files-will-open)** in Virtual drive shows which parts you still need. [Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo). |
 | Pause a large transfer and continue later | Start in **[Virtual drive → Files → Transfers](TRANSFERS.md)** for files or supported HTTPS downloads. Use **[Tools → Folders](FOLDERS.md)** for a folder snapshot. |
 | Save a single file across my laptop and an external drive | **[Virtual drive](VIRTUAL-DRIVE.md#set-up-the-drive)** stores encrypted parts on several drives. [Watch the 21-second example](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo). |
@@ -57,26 +59,32 @@ before opening or extracting it.
 | Make room for an update | **[Update calculator](UPDATES.md)** estimates how much to [move](#make-room-for-an-update) and whether the files will fit afterward. |
 | Keep whole files on a second computer | **[Wireless](WIRELESS.md)** stores each complete encrypted file on the host. |
 
-**Open one file on Windows.** Choose **Open with…** and select an installed
-viewer. You can skip **Mount drive**. If the viewer needs a file path,
-Windows 10 and 11 can use built-in Cloud Files support. This requires a
-temporary folder on a local, fixed NTFS drive outside synced folders.
-Windows may cache the entire file there.
+**Borrow Space is the only download needed for mounting on supported
+desktops.** Choose [Mount drive](MOUNT.md) for a writable library, or
+[Open as folder](WIRELESS.md#open-as-folder) for one read-only file.
+Borrow Space prefers a compatible filesystem driver if one is already installed.
 
-On macOS and Linux, read-only paths require
-[macFUSE or FUSE 3](USING-FILES.md#desktop-app-requirements).
+| Desktop | Built-in support |
+| --- | --- |
+| Windows 10 and 11 | The WebClient service maps the drive. Cloud Files can open one file using a temporary folder on a fixed local NTFS drive outside synced folders. |
+| macOS | The built-in WebDAV client handles both options. |
+| Ubuntu Desktop | System FUSE 3 needs `fusermount3` and access to `/dev/fuse`. Minimal installations may lack these. |
 
-**Direct stream** in a supported browser, VLC or mpv, **Open in browser**,
-downloads and imports work without a filesystem driver. On all platforms,
-[Save and open…](USING-FILES.md#save-and-open) can open a verified working
-copy in the folder you choose. The copy stays there after use.
+A disabled service or restricted computer can prevent mounting. Windows
+WebDAV often limits files to 50,000,000 bytes. For larger files, use
+[Transfers](TRANSFERS.md), [Open with…](USING-FILES.md#open-with) with
+**Direct stream**, or **Open as folder** with Cloud Files.
+
+Use a trusted computer. WebDAV can expose the local address to other
+users on the computer. WebDAV and Cloud Files may cache complete readable
+files. [Review local mount privacy](PRIVACY.md#local-mounts) first.
 
 The [storage tools guide](STORAGE-TOOLS.md) covers extra copies, returning
 space, swapping files and recovery.
 
 ## Two computers on Wi-Fi
 
-Install **0.7.0 on each computer**. Keep them awake on the same trusted
+Install **0.8.0 on each computer**. Keep them awake on the same trusted
 private Wi-Fi or Ethernet network. On the computer with spare space,
 open **Wireless → Share space**. Choose a private local folder and a limit.
 
@@ -100,9 +108,8 @@ separate connection. On a connected host, choose
 [Keep sharing](SHARING.md#keep-sharing) if you need to close the main window.
 The host must stay awake. **Stop sharing** ends access.
 
-To browse a [read-only folder](WIRELESS.md#open-as-folder) in your file
-manager, install rclone as well as a driver. For direct saves, review the
-[writable drive requirements](VIRTUAL-DRIVE.md#writable-mounts).
+To see one file in your file manager, select **Read → [Open as folder](WIRELESS.md#open-as-folder)**
+on the borrowing computer. Close the viewer and choose **Close file** when done.
 
 ## Open the app
 
@@ -119,7 +126,7 @@ system protection blocks the app, stop and leave the protection on.
 
 ### Windows
 
-1. Save [BorrowSpace-0.7.0-windows-x64-setup.exe](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-windows-x64-setup.exe)
+1. Save [BorrowSpace-0.8.0-windows-x64-setup.exe](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/BorrowSpace-0.8.0-windows-x64-setup.exe)
    in **Downloads**. Windows 10 or 11 on an Intel or AMD x64 PC is required.
 2. In **File Explorer → Downloads**, double-click the setup file. Choose
    **Install**. Setup installs for your account without administrator rights.
@@ -132,7 +139,7 @@ Your session records live in a [separate folder](#where-recovery-data-lives).
 
 ### Windows portable
 
-1. Save the [portable ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-windows-x64.zip).
+1. Save the [portable ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/BorrowSpace-0.8.0-windows-x64.zip).
    Right-click it in File Explorer and choose **Extract All → Extract**.
 2. Open the extracted **Borrow Space** folder and double-click `Borrow Space.exe`.
    If Windows hides extensions, look for the file with type **Application**.
@@ -146,7 +153,7 @@ original computer under your Windows account.
 
 ### macOS
 
-1. Save the [Mac Universal ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-macos-universal2.zip).
+1. Save the [Mac Universal ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/BorrowSpace-0.8.0-macos-universal2.zip).
    The same download contains code for Apple silicon and Intel.
 2. In **Finder → Downloads**, double-click the ZIP if your browser hasn’t
    already extracted it. Drag `Borrow Space.app` into **Applications**.
@@ -157,7 +164,7 @@ same archive on Intel and Apple silicon. Choose local APFS storage for transfers
 
 ### Ubuntu
 
-1. Save the [Linux archive](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-linux-x64.tar.gz).
+1. Save the [Linux archive](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/BorrowSpace-0.8.0-linux-x64.tar.gz).
    Use a desktop session with X11 or XWayland.
 2. In **Files → Downloads**, right-click the archive and choose **Extract** or
    **Extract Here**. Move the extracted folder to a location in **Home**
@@ -194,8 +201,8 @@ version’s release.
 
 | Release file | Purpose |
 | --- | --- |
-| [SHA256SUMS.txt](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/SHA256SUMS.txt) | Lists the SHA-256 value for each of the four 0.7.0 packages. [Check a download manually](BUILD.md#check-a-download-manually). |
-| [SHA256SUMS.txt.sig](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/SHA256SUMS.txt.sig) | Detached Ed25519 signature of that exact checksum file. [App updates](APP-UPDATES.md) verifies the signed list and checks the chosen package against it. |
+| [SHA256SUMS.txt](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/SHA256SUMS.txt) | Lists the SHA-256 value for each of the four 0.8.0 packages. [Check a download manually](BUILD.md#check-a-download-manually). |
+| [SHA256SUMS.txt.sig](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/SHA256SUMS.txt.sig) | Detached Ed25519 signature of that exact checksum file. [App updates](APP-UPDATES.md) verifies the signed list and checks the chosen package against it. |
 
 The app's release signature is separate from publisher signing on Windows
 and notarization on macOS. Keep your operating system's protections on.
@@ -272,13 +279,13 @@ See [recovery after a pause](RECOVERY.md).
 
 ## Upgrade
 
-**Already on 0.6.x?** Use [Guide → App updates](#get-future-updates-from-the-app).
-Finish active transfers and back up your data first. Installing 0.7.0 keeps
+**Already on 0.6.0 or later?** Use [Guide → App updates](#get-future-updates-from-the-app).
+Finish active transfers and back up your data first. Installing 0.8.0 keeps
 the same library format. If a prior download is missing or cannot be verified,
 restart Borrow Space and choose **Check now** to get a fresh download.
 
 **Coming from 0.5.0 or earlier?** Download the new package at the
-[top of this page](#install-borrow-space-070) and follow the manual steps
+[top of this page](#install-borrow-space-080) and follow the manual steps
 below. In-app updates start with 0.6.0.
 
 1. **Finish active work.** Wait for downloads and writes to finish. For a
@@ -330,12 +337,13 @@ Open the existing library on the original computer. Check one familiar file
 with **Files → Verify** before making changes. Simply installing the app
 leaves the library format unchanged.
 
-| What you use | What to expect after installing 0.7.0 |
+| What you use | What to expect after installing 0.8.0 |
 | --- | --- |
 | [Open with…](USING-FILES.md#open-with) | Remembered viewers stay in this account’s local journal. The operating system’s default apps stay the same. |
 | Existing local or wireless **Virtual drive** | The app reads catalog formats 1 through 4. Adding a computer to a format 1 library switches it to format 2, which requires 0.4.0 or later. Reconnect the original storage folders. |
 | **[Transfers](TRANSFERS.md)** and **[Folders](FOLDERS.md)** | Saving a resumable job or folder checkpoint upgrades the catalog to format 3. Finishing or discarding the job leaves the catalog in format 3. |
 | **[Take files offline](STORAGE-TOOLS.md#prepare-for-a-trip)** and **[Protect files](STORAGE-TOOLS.md#keep-an-extra-copy)** | Storing extra blocks also upgrades the catalog to format 3. Releasing copies later does not reverse the upgrade. |
+| [Automatic mounting](MOUNT.md#choose-how-to-connect) | When switching from a driver to WebDAV, review the notice and opt in again in **Mount settings**. The built-in Windows mount uses `Z:` for its fixed location. |
 | **[Writable folders](MOUNT.md)** | Creating the first directory through a mount upgrades the catalog to format 4. Removing the directory keeps format 4. A read-only folder snapshot is a different feature. |
 | **[Recovery](STORAGE-TOOLS.md#recover-intact-files)** | Save a fresh `.bspool` kit after each change. It holds the map and keys. A kit for a library with nested folders also records empty directories. Keep the actual files, the original catalog and unfinished transfer sources separately. |
 | Whole-file **Wireless** | Share the same parent folder and use a new invitation in **Wireless → Connect**. Your local `wireless.sqlite` and `.bskeys` backups belong to this mode only. |
@@ -343,7 +351,7 @@ leaves the library format unchanged.
 
 **Format 3 requires 0.5.0 or later. Format 4 requires 0.6.0 or later.**
 If an older version refuses to open your library, check the shortcut and
-launch 0.7.0 from the same account.
+launch 0.8.0 from the same account.
 Leave the storage folders and current catalog intact. Older kits can point
 to blocks that have since moved. Never replace a current library with an
 older snapshot to downgrade.

@@ -1,6 +1,6 @@
 # Mount a virtual drive
 
-[Set up storage](VIRTUAL-DRIVE.md) · [Driver requirements](VIRTUAL-DRIVE.md#writable-mounts) · [Restore a library](VIRTUAL-DRIVE.md#recover-the-library)
+[Set up storage](VIRTUAL-DRIVE.md) · [Platform requirements](VIRTUAL-DRIVE.md#writable-mounts) · [Restore a library](VIRTUAL-DRIVE.md#recover-the-library)
 
 Open **Virtual drive → Mount drive** to work with a library in Explorer,
 Finder or a Linux file manager. The mount shows regular files and folders.
@@ -13,12 +13,29 @@ A save can write to several locations according to your placement setting.
 > Creating the first folder upgrades the library to format 4. Borrow Space
 > 0.5.0 and earlier cannot open that library, even after deleting the folder.
 
+## Before mounting
+
+On supported desktops, Borrow Space is the only download. It prefers a
+compatible filesystem driver if installed. Windows can map a drive with
+WebClient, macOS uses built-in WebDAV and Ubuntu Desktop uses system
+FUSE 3. Check [platform requirements](VIRTUAL-DRIVE.md#writable-mounts)
+if WebClient is disabled or a minimal Linux system lacks `fusermount3` or
+access to `/dev/fuse`.
+
+Use WebDAV on a trusted machine. Other local users may see the mount URL,
+and the system may cache entire readable files. The mount creates no LAN share.
+See [Local mounts](PRIVACY.md#local-mounts).
+
+Windows WebDAV often limits files to **50,000,000 bytes**. For larger
+files use [Transfers](TRANSFERS.md), [Open with…](USING-FILES.md#open-with)
+with **Direct stream** or **Open as folder** with Cloud Files.
+
 ## Choose how to connect
 
 | Goal | Setting in **Virtual drive → Tools → Mount settings** | What happens next |
 | --- | --- | --- |
-| Mount occasionally | Leave both options off | Each manual mount opens in a fresh temporary location. |
-| Reuse a folder path | Select **Use the same folder every time I mount this drive** | The dialog shows the path to bookmark. Use **Mount drive** to connect. |
+| Mount occasionally | Leave both options off | Each mount uses an available drive letter or temporary folder. |
+| Reuse a location | Select **Use the same location every time I mount this drive** | The dialog shows the path to bookmark. Use **Mount drive** to connect. |
 | Mount at app launch | Select both options | Opening Borrow Space or Virtual drive starts one mount attempt when all storage is online. |
 
 Choose **Save settings**. The change takes effect on the next mount. To stop
@@ -26,15 +43,23 @@ automatic mounting, choose **Unmount**, return to **Mount settings**, clear
 the second checkbox and save. Unmounting leaves the drive closed until you
 choose to mount it again or reopen Virtual drive.
 
-The fixed path belongs to the current library on this computer. These
-preferences stay out of recovery kits. Launch Borrow Space after a restart
+If a previous automatic mount used a driver and the drive now uses
+WebDAV, the saved location stays enabled. To resume automatic mounting,
+review the WebDAV notice in **Mount settings**, select **Mount when I open
+Borrow Space or Virtual drive** and save.
+
+The built-in Windows mount uses `Z:` for a fixed location. If `Z:` is
+occupied, leave it in place and clear the fixed location option to use
+a free letter.
+
+These preferences apply to this library on this computer and stay out of
+recovery kits. Launch Borrow Space after a restart
 and keep the app running while using the folder. It does not install a
 system service or save a wireless password.
 
 ## Try a nested folder
 
-1. Install your [platform’s mount driver](VIRTUAL-DRIVE.md#writable-mounts)
-   and connect the original drives and computers. Save a current recovery kit.
+1. Connect the original drives and computers. Save a current recovery kit.
 2. Select **Mount drive**. In the folder that opens, create `Trips` and
    then `Trips/Paris`. Copy a spare PDF to `Trips/Paris/Tickets.pdf`.
 3. Open the PDF from the mount and check it. Close the viewer. Rename
@@ -65,8 +90,8 @@ system service or save a wireless password.
 
 Each catalog path can contain at most 64 components, 255 UTF-8 bytes per
 component and 4,095 bytes in total. Your operating system or application
-may impose a shorter limit. Access stays private to the mount owner on
-POSIX systems. The mount uses fixed file and directory permissions.
+may impose a shorter limit. The mount uses fixed file and directory
+permissions.
 It cannot reproduce arbitrary permissions, ownership or extended metadata.
 
 Changes made while mounted can make an older backup obsolete. If you use

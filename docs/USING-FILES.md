@@ -32,7 +32,7 @@ Choose **Refresh**, then **Files → Verify**. Leave encrypted `.bsc` and
 | --- | --- |
 | Watch a video or view a PDF | Choose **Open in browser**. After viewing, close the browser tab and choose **Close link**. |
 | Read in a desktop app | Choose [Open with…](#open-with) and select an installed viewer. |
-| Browse a temporary folder in your file manager | Choose **Open as folder** to expose a single read-only file. This option requires [rclone and a driver](WIRELESS.md#open-as-folder). |
+| Browse a temporary folder in your file manager | Choose **Open as folder** to expose a single read-only file. See [platform support](#desktop-app-requirements). |
 | Use a large file offline across smaller drives | Choose **Check access → Local only**, select your devices and [prepare and test the file](STORAGE-TOOLS.md#prepare-for-a-trip). Carry your laptop and the selected drives. |
 | Keep an ordinary copy or edit a document | Choose **Save a copy** in a folder with room for the whole file. Changes to the saved copy stay separate. |
 | Save directly from a compatible app | Choose **Mount drive**. Check [writable mount requirements](VIRTUAL-DRIVE.md#writable-mounts) first. Close all files and choose **Unmount** when finished. |
@@ -41,10 +41,10 @@ Choose **Refresh**, then **Files → Verify**. Leave encrypted `.bsc` and
 
 ## Open with
 
-[Watch the 0.7.0 walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo) · [Download the MP4](https://techvoyager-varun.github.io/BorrowSpace/open-with.mp4) · [Still downloading?](TRANSFERS.md#already-downloading-in-another-app)
+[Watch the Open with walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo) · [Download the MP4](https://techvoyager-varun.github.io/BorrowSpace/open-with.mp4) · [Still downloading?](TRANSFERS.md#already-downloading-in-another-app)
 
-Use an installed app to read one stored file. **Windows can open a file
-without a separate driver.** Check [temporary disk use](#desktop-app-requirements)
+Use an installed app to read one stored file. On supported desktops,
+Borrow Space is the only download. Check [temporary disk use](#desktop-app-requirements)
 before opening large files. For files moved with **Make space**, use
 [Restore → Save a copy](#find-the-file-in-restore).
 
@@ -101,8 +101,8 @@ file. A host only needs to keep sharing.
 | Platform | What to select manually | What provides a read-only path |
 | --- | --- | --- |
 | Windows x64 | The viewer’s `.exe`, such as `7zFM.exe` | Built-in Windows Cloud Files support. The temporary folder must be on a fixed local NTFS drive outside synced folders. |
-| macOS | The `.app` bundle in Applications | [macFUSE](https://macfuse.github.io/) |
-| Ubuntu | The executable, often in `/usr/bin` | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` and access to `/dev/fuse` |
+| macOS | The `.app` bundle in Applications | Built-in WebDAV |
+| Ubuntu | The executable, often in `/usr/bin` | System FUSE 3 with `fusermount3` and access to `/dev/fuse` |
 
 **Windows temporary files.** Windows requests data as the viewer reads
 the file. No cloud account or upload is involved. Allow room for **the
@@ -110,13 +110,18 @@ entire file** in your temporary folder because Windows may cache it there
 in readable form. Close the viewer and end access to remove the temporary
 file. A crash or a busy file can [leave cached data behind](PRIVACY.md#open-with).
 
-If you already have a compatible Windows filesystem driver, Borrow Space
-uses it for a read-only mount instead. If local space is tight, look for
-**Direct stream**. Viewers can still cache data.
+[Open as folder](WIRELESS.md#open-as-folder) uses the same read-only
+path as **Open with…**. Borrow Space prefers a compatible filesystem
+driver if installed. On Windows, if Cloud Files is unavailable, the app
+can use WebDAV through the WebClient service. A disabled service or a
+minimal Ubuntu installation can prevent mounting.
 
-**Open with…** works without rclone. [Open as folder](WIRELESS.md#open-as-folder)
-needs rclone and a driver. [Mount drive](VIRTUAL-DRIVE.md#writable-mounts)
-also requires a driver.
+**WebDAV privacy and limits.** Use a trusted computer. Windows and macOS
+can cache entire readable files and other local users may see the
+[temporary mount address](PRIVACY.md#local-mounts). Windows WebDAV often
+limits file access to 50,000,000 bytes. For larger files, use **Direct
+stream**, **Open as folder** with Cloud Files, or [Transfers](TRANSFERS.md)
+for imports and downloads. Viewers can keep their own copies.
 
 ### Save and open
 
@@ -159,7 +164,7 @@ both computers awake and both apps open.
 | Inspect text or bytes | **Show text** or **Show bytes**. Use **Previous** and **Next** for 4 KiB pages, or enter a decimal byte offset and choose **Go**. |
 | Choose an installed app | [Open with…](#open-with) gives the selected viewer read-only access. You can also choose it directly from the wireless file list. |
 | View a PDF, image or compatible video | **Open in browser**. Accept the temporary link on this computer. Examples include PDF, JPEG, PNG, MP4 and WebM. Playback depends on the browser. |
-| Browse in your file manager | [Open as folder](WIRELESS.md#open-as-folder) displays a single read-only file. This optional feature requires rclone and a filesystem driver. |
+| Browse in your file manager | [Open as folder](WIRELESS.md#open-as-folder) displays a single read-only file. Check [desktop support](#desktop-app-requirements). |
 
 Borrow Space fetches and verifies blocks as needed. A viewer may still request
 or cache the entire file. Keep the local link private. Close the viewer or

@@ -6,7 +6,7 @@
 # Connect nearby and keep sharing
 
 Want to leave the desktop in the other room while you work on your laptop?
-[Install Borrow Space 0.7.0](INSTALL.md) on both computers. Use a private
+[Install Borrow Space 0.8.0](INSTALL.md) on both computers. Use a private
 Wi-Fi or Ethernet network you trust. Keep both computers awake.
 
 **Make visible** and **Keep sharing** are independent choices. Both are off by default.

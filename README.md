@@ -19,10 +19,11 @@
   <a href="docs/RECOVERY.md">Recover files</a>
 </p>
 
-**New in 0.7.0** · [Open a stored file in your own app](#open-with).
-Play a movie split across USB drives and Wi-Fi, read a PDF or open a photo
-inside a folder snapshot. On Windows 10 and 11, **Open with…** can use
-the apps you already have. You don’t need to mount a drive first.
+**New in 0.8.0** · On supported desktops, **Borrow Space is the only
+download** you need to [mount a drive](docs/MOUNT.md) or
+[open one file as a folder](docs/WIRELESS.md#open-as-folder).
+Work with your whole library in Explorer, Finder or Files, or give a
+viewer read-only access to just the file you select.
 
 ## Downloads
 
@@ -32,12 +33,12 @@ Simulate restore** to explore the app before connecting a drive.
 
 | Platform | Processor | Download | First launch |
 | :--- | :--- | :--- | :--- |
-| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
-| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
-| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
-| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
+| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/BorrowSpace-0.8.0-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
+| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/BorrowSpace-0.8.0-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
+| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/BorrowSpace-0.8.0-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
+| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/BorrowSpace-0.8.0-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
 
-[Release 0.7.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.7.0) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
+[Release 0.8.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.8.0) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
 
 [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify) · [Find Borrow Space on my computer](docs/INSTALL.md#open-the-app) · [Signed updates](docs/APP-UPDATES.md)
 
@@ -46,11 +47,11 @@ The Mac build is ad hoc signed without Apple notarization. The app's
 update check verifies a separately signed list of package checksums.
 
 > [!IMPORTANT]
-> **On 0.6.2?** Choose **Update now** in the [startup notice](docs/APP-UPDATES.md#update-from-the-notice).
-> On any **0.6.x** version, you can use **Guide → App updates → Check now**.
+> **On 0.6.2 or later?** Choose **Update now** in the [startup notice](docs/APP-UPDATES.md#update-from-the-notice).
+> From **0.6.0** onward, you can use **Guide → App updates → Check now**.
 > Update each computer separately. To stay portable on Windows, use the ZIP.
 >
-> **On 0.5.0 or earlier?** [Install 0.7.0 manually](docs/INSTALL.md#upgrade)
+> **On 0.5.0 or earlier?** [Install 0.8.0 manually](docs/INSTALL.md#upgrade)
 > on each computer. Back up your files and save a separate
 > [recovery kit](docs/VIRTUAL-DRIVE.md#recover-the-library). Creating the first
 > folder through a writable mount upgrades the library to format 4.
@@ -68,10 +69,21 @@ Borrow Space leaves your usual Downloads folder on the same disk.
 | My browser is already downloading | Keep the partial file in place. Borrow Space can’t take over that download. If space is low, pause it and [free room using other closed files](docs/TRANSFERS.md#already-downloading-in-another-app). |
 | I already have the complete file | Close it, choose **Files → Add files**, then **Verify**. The import leaves the original in place. |
 
+**Before mounting** · Windows uses WebClient for the drive and can use
+Cloud Files for a single file. macOS has built-in WebDAV. Ubuntu Desktop
+uses system FUSE 3. Check the [platform requirements](docs/VIRTUAL-DRIVE.md#writable-mounts)
+if a service is disabled or you use a minimal system.
+
+Windows WebDAV often limits files to 50,000,000 bytes. For larger files,
+use [Transfers](docs/TRANSFERS.md), **Open with… → Direct stream** or
+**Open as folder** with Cloud Files. Mount only on a trusted computer.
+WebDAV can cache entire readable files and expose the temporary local
+address to [other users on the computer](docs/PRIVACY.md#local-mounts).
+
 ## Open with
 
 <p align="center">
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo"><img src="site/public/open-with.webp" width="840" alt="Watch how to choose an app and end read-only access in Borrow Space 0.7.0."></a>
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo"><img src="site/public/open-with.webp" width="840" alt="Watch how to choose an app and end read-only access in Borrow Space."></a>
 </p>
 
 <p align="center">
@@ -95,8 +107,8 @@ Borrow Space leaves your usual Downloads folder on the same disk.
 | A file inside a [folder snapshot](docs/FOLDERS.md#browse-and-save) | Choose **Open with…** on the `.bsfolder`, expand the tree, select the file and choose **Open with…** again. |
 
 **Short on disk space?** Choose **Direct stream** when available. For apps
-that need a file path, Windows can cache the entire file in a temporary
-folder on a local NTFS drive. Viewers can also keep their own copies.
+that need a file path, Windows and macOS may cache the entire file.
+Viewers can also keep their own copies.
 
 **Need to edit the file?** Choose [Save and open…](docs/USING-FILES.md#save-and-open).
 The verified, unencrypted copy stays in the private folder you choose.
@@ -215,7 +227,7 @@ to a scene without copying the whole video back.
 
 ### Try it over Wi-Fi
 
-Install **0.7.0 on both computers** and use a trusted private network.
+Install **0.8.0 on both computers** and use a trusted private network.
 Keep both computers awake. Start with a small, backed-up file.
 
 | Step | Where | What to do |
@@ -261,7 +273,7 @@ or [prepare offline copies](#take-files-with-you) first.
 | :--- | :--- |
 | Download a single file across computers or drives | [Virtual drive](docs/WIRELESS-DRIVE.md#add-or-download-a-file) |
 | Read a file in a desktop app | [Open with…](#open-with) for read-only access |
-| Save directly from a compatible app | [Mount drive](docs/VIRTUAL-DRIVE.md#writable-mounts) with an optional driver, currently experimental |
+| Save directly from a compatible app | [Mount drive](docs/VIRTUAL-DRIVE.md#writable-mounts) on a supported desktop, currently experimental |
 | Carry one file across smaller drives | [Take files offline](#take-files-with-you) with the original laptop and its library |
 | Store whole files on a second computer and free laptop space | [Wireless](#borrow-space-from-another-computer) |
 | Make space for an update and restore the original paths later | [Make space](#make-room-for-an-update) |

@@ -7,6 +7,33 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
+## [0.8.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.8.0) · 1 January 2027
+
+**Mount a drive or open one file with a single download.** On supported
+desktops, install Borrow Space and choose [Mount drive](docs/MOUNT.md)
+for a writable library or [Open as folder](docs/WIRELESS.md#open-as-folder)
+for one read-only file.
+
+[Download 0.8.0](README.md#downloads) · [Upgrade](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.7.0...v0.8.0)
+
+- **Windows** uses WebClient for a drive and can use Cloud Files for a
+  single file. A fixed WebClient mount uses `Z:`.
+- **macOS** can mount either option with its built-in WebDAV client.
+- **Ubuntu Desktop** uses system FUSE 3. Minimal installations may lack
+  `fusermount3` or access to `/dev/fuse`.
+
+Borrow Space prefers an existing compatible driver. Disabled system
+services can prevent mounting. If you switch to WebDAV, review
+[automatic mounting](docs/MOUNT.md#choose-how-to-connect) before enabling it again.
+
+Windows WebDAV often limits file access to **50,000,000 bytes**. For larger
+files use [Transfers](docs/TRANSFERS.md), **Open with… → Direct stream**
+or **Open as folder** with Cloud Files.
+
+Use WebDAV on a trusted computer. Other local users may see the mount
+address and the system can cache complete readable files. The mount
+creates no LAN share. [Review mount privacy](docs/PRIVACY.md#local-mounts).
+
 ## [0.7.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.7.0) · 1 January 2027
 
 **Open a file in your preferred app.** Select

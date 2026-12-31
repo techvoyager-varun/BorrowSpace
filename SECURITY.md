@@ -88,6 +88,10 @@ See [what each computer can see](docs/PRIVACY.md#wireless-locations).
   Verification checks stored bytes and cannot certify the contents.
 - Prefer a read-only link or folder for viewing. A writable mount lets
   other apps change and delete files. Close them before unmounting.
+- Use [built-in WebDAV mounts](docs/PRIVACY.md#local-mounts) only on a
+  trusted computer. The address works locally and can be visible to other
+  users or apps. Keep it out of bug reports and screenshots. The operating
+  system may retain readable copies of entire files after unmounting.
 
 ### Before changing where data lives
 

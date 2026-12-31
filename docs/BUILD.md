@@ -10,18 +10,18 @@ To build it yourself, install [CPython 3.12](https://www.python.org/downloads/)
 and [uv](https://docs.astral.sh/uv/getting-started/installation/) on the
 target operating system. Windows can produce both an installer and a portable ZIP.
 
-**[Download 0.7.0](../README.md#downloads)** for the published app.
+**[Download 0.8.0](../README.md#downloads)** for the published app.
 Record the commit with `git rev-parse HEAD` when sharing test results.
 Keep local builds separate from downloaded packages.
 
 | Build target | CI runner | Files written to `dist/` |
 | --- | --- | --- |
-| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.7.0-windows-x64-setup.exe` |
-| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.7.0-windows-x64.zip` |
-| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.7.0-linux-x64.tar.gz` |
-| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.7.0-macos-universal2.zip` |
+| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.8.0-windows-x64-setup.exe` |
+| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.8.0-windows-x64.zip` |
+| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.8.0-linux-x64.tar.gz` |
+| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.8.0-macos-universal2.zip` |
 
-Use the [0.7.0 tag](https://github.com/techvoyager-varun/BorrowSpace/tree/v0.7.0)
+Use the [0.8.0 tag](https://github.com/techvoyager-varun/BorrowSpace/tree/v0.8.0)
 for the matching source. Independently built binaries may differ from the
 published downloads. The release checksums apply to GitHub's four packages.
 
@@ -131,11 +131,10 @@ uv run --frozen python -m borrowspace --wireless-smoke-test
 
 The wireless check starts a loopback-only host in a temporary directory,
 stores synthetic bytes through TLS, reads across a block boundary and
-returns the host space. It requires neither Wi-Fi nor a mount driver.
-The [read-only folder tests](../tests/test_wireless_mount.py) use a locally
-installed rclone and driver when `BORROWSPACE_TEST_MOUNT=1`. Ubuntu CI
-enables them for both a whole wireless file and a split virtual file.
-Use a [current build on WSL](WIRELESS.md#open-as-folder).
+returns the host space. It requires neither Wi-Fi nor a mount. To test
+**Open as folder** with a whole wireless file and a split virtual file,
+set `BORROWSPACE_TEST_MOUNT=1` for the test process and run
+`uv run --frozen pytest -q -rs tests/test_wireless_mount.py`.
 
 The offline smoke test renders the sample screen and moves a generated
 file out and back in a temporary folder. It also imports the file into a
@@ -150,30 +149,35 @@ Run the [interruption and availability checks](../CONTRIBUTING.md#test-the-virtu
 before packaging. Include a catalog upgrade and a recovery from a fresh
 kit when testing with physical devices.
 
-The Windows and Ubuntu CI jobs also exercise native mounts. To include a real
-writable mount, install the [driver for your platform](VIRTUAL-DRIVE.md#writable-mounts)
-and set the following environment variable for the test process.
+The [system client tests](../tests/test_native_mount.py) simulate
+platform calls. Run them alongside the [local WebDAV server](../tests/test_local_dav.py)
+and [writable library](../tests/test_dav_store.py) tests.
+
+```sh
+uv run --frozen pytest -q -rs tests/test_native_mount.py tests/test_local_dav.py tests/test_dav_store.py tests/test_native_access.py
+```
+
+For live WebDAV mounts, use a trusted Windows or macOS computer and set
+the variable below before running the same command. The [integration
+tests](../tests/test_native_access.py) use disposable files, check a
+read-only path and exercise writes, renames, deletion and remounting.
 
 | Platform | Command |
 | --- | --- |
-| Windows PowerShell | `$env:BORROWSPACE_TEST_POOL_MOUNT = "1"` |
-| Ubuntu or macOS | `export BORROWSPACE_TEST_POOL_MOUNT=1` |
+| Windows PowerShell | `$env:BORROWSPACE_TEST_NATIVE_MOUNT = "1"` |
+| macOS | `export BORROWSPACE_TEST_NATIVE_MOUNT=1` |
 
-Run `uv run --frozen pytest -q tests/test_pool_mount.py`. The native
-test mounts a temporary drive, writes a file, checks a busy unmount,
-edits the file and reopens it after remounting. With the variable set,
-the packaged smoke test also exercises the filesystem worker. Ubuntu
-runners use the `fuse3` package with access to `/dev/fuse`. The
-[Windows job](../.github/workflows/ci.yml) installs a pinned filesystem
-driver for mount tests. The Mac checks cover the callbacks and app launch
-without a live macFUSE mount.
+The Windows WebClient service or built-in macOS WebDAV client must be
+available. [WebDAV](PRIVACY.md#local-mounts) can cache readable files
+and expose the mount URL to other local users. Omit it from test reports.
+Windows may limit file access to 50,000,000 bytes.
 
-For [Open with](../CONTRIBUTING.md#test-open-with), the same variable enables
-the [one-file mount tests](../tests/test_file_mount.py). They read a ZIP
-entry from whole-file Wireless and a split virtual file using a loopback
-host. Windows checks the Shell path handed to a viewer. Ubuntu launches
-a temporary desktop handler from Qt. macOS CI checks Launch Services
-with a temporary viewer and an ordinary local file.
+For a [compatible filesystem driver](VIRTUAL-DRIVE.md#writable-mounts)
+already on the computer, set `BORROWSPACE_TEST_POOL_MOUNT=1` and run
+`uv run --frozen pytest -q -rs tests/test_pool_mount.py tests/test_file_mount.py`.
+These tests cover writable drives and read-only access to ZIP entries.
+On Ubuntu Desktop, the system FUSE 3 route needs `fusermount3` and
+access to `/dev/fuse`. Minimal installations can lack these.
 
 Run the [Windows temporary file tests](../tests/test_windows_file.py)
 separately with `uv run --frozen pytest -q -rs tests/test_windows_file.py`.
@@ -268,7 +272,7 @@ Use a fresh output directory to avoid mixing builds.
 
 Prefer a graphical check? Use [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
 for the current release. To verify independently, save the package and its
-matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/SHA256SUMS.txt)
+matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.8.0/SHA256SUMS.txt)
 in one folder. Run the matching command from that folder. On a mismatch
 or error, stop. A hash match alone cannot identify the publisher.
 
@@ -276,11 +280,11 @@ or error, stop. A hash match alone cannot identify the publisher.
 <summary><strong>Windows · PowerShell</strong></summary>
 
 Choose the setup filename below, or set `$file` to
-`"BorrowSpace-0.7.0-windows-x64.zip"` for the portable build.
+`"BorrowSpace-0.8.0-windows-x64.zip"` for the portable build.
 
 ```powershell
 & {
-    $file = "BorrowSpace-0.7.0-windows-x64-setup.exe"
+    $file = "BorrowSpace-0.8.0-windows-x64-setup.exe"
     $lines = @(Get-Content -LiteralPath ".\SHA256SUMS.txt" -ErrorAction Stop |
         Where-Object { $_.EndsWith("  $file", [StringComparison]::Ordinal) })
     if ($lines.Count -ne 1) { throw "Expected exactly one checksum for $file." }
@@ -298,7 +302,7 @@ Choose the setup filename below, or set `$file` to
 **Ubuntu**
 
 ```sh
-archive=BorrowSpace-0.7.0-linux-x64.tar.gz
+archive=BorrowSpace-0.8.0-linux-x64.tar.gz
 awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
     END { if (n == 1) print line }' SHA256SUMS.txt | sha256sum -c -
 ```
@@ -306,7 +310,7 @@ awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
 **macOS**
 
 ```sh
-archive=BorrowSpace-0.7.0-macos-universal2.zip
+archive=BorrowSpace-0.8.0-macos-universal2.zip
 awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
     END { if (n == 1) print line }' SHA256SUMS.txt | shasum -a 256 -c -
 ```
