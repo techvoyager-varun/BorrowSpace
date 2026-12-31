@@ -21,6 +21,14 @@ downloaded packages with the manifest from the same release.
 | Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.4.0-linux-x64.tar.gz` |
 | macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.4.0-macos-universal2.zip` |
 
+### Development build
+
+The current branch builds 0.5.0. Its output filenames are
+`BorrowSpace-0.5.0-windows-x64-setup.exe`, `BorrowSpace-0.5.0-windows-x64.zip`,
+`BorrowSpace-0.5.0-linux-x64.tar.gz` and `BorrowSpace-0.5.0-macos-universal2.zip`.
+Use the [0.4.0 tag](https://github.com/techvoyager-varun/BorrowSpace/tree/v0.4.0)
+to reproduce the published version above.
+
 ## App names in current builds
 
 The app appears as **Borrow Space**. Release filenames, the repository
