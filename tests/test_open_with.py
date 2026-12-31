@@ -7,7 +7,7 @@ from http.client import HTTPConnection
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import pytest
 from PySide6.QtCore import Qt, QTimer
@@ -100,8 +100,7 @@ class Mount:
 
 def test_dialog_cancel_and_open_from_file_list(library, monkeypatch, window):
     panel = library.panel
-    monkeypatch.setattr(drive, "FileMount", Mount)
-    monkeypatch.setattr(wireless, "FileMount", Mount)
+    monkeypatch.setattr(open_with, "FileMount", Mount)
     launch = Mock()
     monkeypatch.setattr(viewers.desktop, "launch", launch)
     monkeypatch.setattr(open_with.AppPicker, "exec", lambda picker: picker.reject())
@@ -138,8 +137,7 @@ def test_dialog_cancel_and_open_from_file_list(library, monkeypatch, window):
 
 def test_failed_app_does_not_leave_mount_or_preference(library, window, monkeypatch):
     panel = library.panel
-    monkeypatch.setattr(drive, "FileMount", Mount)
-    monkeypatch.setattr(wireless, "FileMount", Mount)
+    monkeypatch.setattr(open_with, "FileMount", Mount)
     monkeypatch.setattr(open_with, "choose", lambda *a, **kw: open_with.Choice(VIEWER, True))
     monkeypatch.setattr(viewers.desktop, "launch", Mock(side_effect=OSError("private name")))
     panel.open_with_button.click()
@@ -153,7 +151,7 @@ def test_failed_app_does_not_leave_mount_or_preference(library, window, monkeypa
 def test_driver_error_releases_reader_and_allows_retry(library, window, monkeypatch):
     panel = library.panel
     monkeypatch.setattr(open_with, "choose", lambda *a, **kw: open_with.Choice(VIEWER))
-    monkeypatch.setattr(drive.FileMount, "start", Mock(side_effect=OSError("Check driver")))
+    monkeypatch.setattr(open_with.FileMount, "start", Mock(side_effect=OSError("Check driver")))
     panel.open_with_button.click()
     library.finish()
     assert window.errors == ["Check driver"]
@@ -184,7 +182,7 @@ def test_windows_chooser_discloses_cache_before_remembering(library, monkeypatch
     launch.assert_called_once_with(VIEWER.key, panel.mount.path / library.source.name)
     monkeypatch.setattr(open_with.AppPicker, "exec", lambda self: pytest.fail("Unexpected picker"))
     assert open_with.choose(panel, "new.zip", automatic=True) == open_with.Choice(
-        VIEWER, windows=True
+        VIEWER, method=open_with.FileMethod.WINDOWS
     )
     panel.close_file() if library.wireless else panel.stop.click()
     library.finish()
@@ -196,8 +194,8 @@ def test_explicit_copy_is_verified_and_stays_separate(library, window, monkeypat
     folder = library.source.parent / "My copies"
     folder.mkdir()
     target = folder / library.source.name
-    monkeypatch.setattr(open_with, "_driver_detected", lambda: False)
-    monkeypatch.setattr(open_with, "_windows_available", lambda: native)
+    method = open_with.FileMethod.WINDOWS if native else None
+    monkeypatch.setattr(open_with, "file_method", lambda: method)
     launch = Mock()
     monkeypatch.setattr(viewers.desktop, "launch", launch)
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", Mock(side_effect=["", str(folder)]))
@@ -280,20 +278,42 @@ def test_stop_after_publish_keeps_verified_copy_and_skips_launch(library, monkey
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows built-in file service")
-def test_native_windows_process_with_real_reader(library, window, monkeypatch):
+@pytest.mark.parametrize("folder", [False, True], ids=["viewer", "folder"])
+def test_native_windows_process_with_real_reader(library, window, monkeypatch, folder):
     if not open_with._windows_available():
         pytest.skip("Cloud Files or a private local NTFS temp directory unavailable")
     panel = library.panel
-    monkeypatch.setattr(
-        open_with, "choose", lambda *a, **kw: open_with.Choice(VIEWER, windows=True)
-    )
+    monkeypatch.setattr(open_with, "_driver_detected", lambda: False)
     launch = Mock()
     monkeypatch.setattr(viewers.desktop, "launch", launch)
-    panel.open_with_button.click()
+    opened = Mock(return_value=True)
+    confirm = Mock(return_value=True)
+    monkeypatch.setattr(drive.QDesktopServices, "openUrl", opened)
+    monkeypatch.setattr(wireless if library.wireless else drive, "confirm", confirm)
+    if folder:
+        if library.wireless:
+            panel.open_reader()
+            library.finish()
+            panel.folder_button.click()
+        else:
+            panel.folder.click()
+    else:
+        monkeypatch.setattr(
+            open_with,
+            "choose",
+            lambda *a, **kw: open_with.Choice(VIEWER, method=open_with.FileMethod.WINDOWS),
+        )
+        panel.open_with_button.click()
     library.finish()
     assert not window.errors
     path = panel.mount.path / library.source.name
-    launch.assert_called_once_with(VIEWER.key, path)
+    assert not panel.bridge or panel.bridge._server is None
+    if folder:
+        assert "cache part or all" in confirm.call_args.args[-1]
+        assert Path(opened.call_args.args[0].toLocalFile()) == path.parent
+        launch.assert_not_called()
+    else:
+        launch.assert_called_once_with(VIEWER.key, path)
     try:
         assert path.read_bytes() == library.data
         assert not library.source.exists()
@@ -301,6 +321,70 @@ def test_native_windows_process_with_real_reader(library, window, monkeypatch):
         panel.close_file() if library.wireless else panel.stop.click()
         library.finish()
     assert not window.errors and not path.parent.exists() and not panel.reader
+
+
+def test_webdav_picker_explains_local_access_before_opening(window, qtbot):
+    options = Options([VIEWER], VIEWER, None)
+    picker = open_with.AppPicker(window, "travel.pdf", options, open_with.FileMethod.WEBDAV)
+    qtbot.addWidget(picker)
+    assert "local WebDAV link" in picker.hint.text()
+    assert "system mount information" in picker.hint.text()
+    assert "cache the entire file" in picker.hint.text()
+    assert "fill the disk" in picker.hint.text()
+    assert not picker.copy.isChecked() and picker.copy.isEnabled()
+    picker.open.click()
+    assert picker.choice.method is open_with.FileMethod.WEBDAV
+
+
+def test_folder_and_viewer_use_the_same_private_webdav_file(library, monkeypatch, window):
+    from borrowspace import native_access
+
+    panel = library.panel
+    client = Mock(path=library.source.parent / "Mounted", running=True)
+    client.start.return_value = client
+    native = Mock(return_value=client)
+    monkeypatch.setattr(native_access, "NativeMount", native)
+    monkeypatch.setattr(open_with, "file_method", lambda: open_with.FileMethod.WEBDAV)
+    monkeypatch.setattr(Access, "start", lambda *_: pytest.fail("Unexpected browser link"))
+    opened = Mock(return_value=True)
+    confirm = Mock(side_effect=[False, True])
+    monkeypatch.setattr(drive.QDesktopServices, "openUrl", opened)
+    monkeypatch.setattr(wireless if library.wireless else drive, "confirm", confirm)
+    if library.wireless:
+        panel.open_reader()
+        library.finish()
+    panel.open_folder()
+    assert not panel.job and not panel.mount
+    native.assert_not_called()
+    panel.open_folder()
+    library.finish()
+    assert not window.errors and panel.mount.running
+    assert "WebDAV" in confirm.call_args.args[-1]
+    assert Path(opened.call_args.args[0].toLocalFile()) == client.path
+    assert native.call_args.kwargs["read_only"]
+    url = urlsplit(native.call_args.args[0])
+    assert url.hostname == "127.0.0.1" and url.path not in panel.note.text()
+    with closing(HTTPConnection(url.hostname, url.port, timeout=5)) as conn:
+        conn.request("GET", url.path + quote(library.source.name), headers={"Range": "bytes=-3"})
+        response = conn.getresponse()
+        assert response.status == 206 and response.read() == b"end"
+
+    if not library.wireless:
+        panel.stop.click()
+        library.finish()
+    launch = Mock()
+    monkeypatch.setattr(viewers.desktop, "launch", launch)
+    choice = open_with.Choice(VIEWER, method=open_with.FileMethod.WEBDAV)
+    monkeypatch.setattr(open_with, "choose", lambda *args, **kwargs: choice)
+    panel.choose_app()
+    library.finish()
+    assert not window.errors
+    launch.assert_called_once_with(VIEWER.key, client.path / library.source.name)
+    panel.close_file() if library.wireless else panel.stop.click()
+    library.finish()
+    # Wireless reuses its existing folder. Virtual drive closes one session first.
+    assert client.close.call_count == native.call_count == (1 if library.wireless else 2)
+    assert not panel.mount and not panel.reader and not panel.bridge
 
 
 def test_direct_stream_needs_no_mount_or_export(library, monkeypatch, window):
@@ -380,7 +464,7 @@ def test_preference_is_local_opt_in_and_stale_app_does_not_auto_open(window, mon
 
 
 def test_chooser_keyboard_and_manual_viewer_fallback(window, qtbot, monkeypatch):
-    d = open_with.AppPicker(window, "README", Options([], None, None), True)
+    d = open_with.AppPicker(window, "README", Options([], None, None), open_with.FileMethod.DRIVER)
     qtbot.addWidget(d)
     d.show()
     assert not d.always.isVisible() and not d.open.isEnabled()
@@ -392,7 +476,9 @@ def test_chooser_keyboard_and_manual_viewer_fallback(window, qtbot, monkeypatch)
 
 
 def test_choose_preferred_app_once_and_clear_for_next_use(window, qtbot):
-    d = open_with.AppPicker(window, "docs.zip", Options([VIEWER], VIEWER, None), True)
+    d = open_with.AppPicker(
+        window, "docs.zip", Options([VIEWER], VIEWER, None), open_with.FileMethod.DRIVER
+    )
     qtbot.addWidget(d)
     assert d.always.isChecked()
     d.always.setChecked(False)
@@ -461,7 +547,7 @@ def test_wireless_cancelled_mount_cleanup(window, monkeypatch, qtbot, existing, 
     mount.close.side_effect = [OSError("busy"), None] if busy else None
     launch = Mock()
     monkeypatch.setattr(open_with, "choose", lambda *a, **kw: open_with.Choice(VIEWER))
-    monkeypatch.setattr(wireless.FileMount, "start", lambda self: mount)
+    monkeypatch.setattr(open_with.FileMount, "start", lambda self: mount)
     monkeypatch.setattr(viewers, "launch", launch)
     if existing:
         panel.prepare_reader(item)
@@ -521,7 +607,7 @@ def test_wireless_existing_stream_survives_a_failed_second_open(
             assert panel.pages.currentIndex() == 0
         else:
             monkeypatch.setattr(open_with, "choose", lambda *a, **kw: open_with.Choice(VIEWER))
-            monkeypatch.setattr(wireless.FileMount, "start", Mock(side_effect=OSError("driver")))
+            monkeypatch.setattr(open_with.FileMount, "start", Mock(side_effect=OSError("driver")))
             panel.reader_with_button.click()
             qtbot.waitUntil(lambda: not panel.job)
             assert window.errors == ["driver"]

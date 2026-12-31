@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QDialog
 
 from borrowspace.journal import Journal
 from borrowspace.window import Window
-from borrowspace.wireless import dialog, mount, nearby, nearby_ui, reconnect, trust_ui
+from borrowspace.wireless import dialog, nearby, nearby_ui, reconnect, trust_ui
 from borrowspace.wireless.library import BLOCK, CACHE_BLOCKS, TAG, Library, Reader
 from borrowspace.wireless.peer import Host, Peer
 
@@ -162,9 +162,10 @@ def test_browser_launch_failure_releases_only_the_new_file_link(
     assert damaged_tail.closed and not damaged_tail.cache
 
 
+@pytest.mark.parametrize("existing", [False, True])
 @pytest.mark.parametrize("cancel", [False, True])
-def test_failed_or_cancelled_folder_open_releases_its_link(
-    window, qtbot, damaged_tail, monkeypatch, cancel
+def test_failed_or_cancelled_folder_preserves_the_reader_and_any_active_stream(
+    window, qtbot, damaged_tail, monkeypatch, cancel, existing
 ):
     panel = dialog.Wireless(window)
     qtbot.addWidget(panel)
@@ -174,19 +175,26 @@ def test_failed_or_cancelled_folder_open_releases_its_link(
     panel.pages.setCurrentIndex(3)
     errors = []
     monkeypatch.setattr(window, "warn", errors.append)
+    if existing:
+        panel.start_bridge()
+    previous = panel.bridge
+    monkeypatch.setattr(dialog.Access, "start", lambda *_: pytest.fail("Unexpected link"))
 
     def start(self):
         if cancel:
             return SimpleNamespace(close=lambda: None)
         raise OSError("No mount driver")
 
-    monkeypatch.setattr(mount.Mount, "start", start)
+    monkeypatch.setattr(dialog.open_with, "_driver_detected", lambda: True)
+    monkeypatch.setattr(dialog.open_with.FileMount, "start", start)
     try:
         panel.open_folder()
         if cancel:
             panel.stop_or_close()
         qtbot.waitUntil(lambda: not panel.job, timeout=10000)
-        assert panel.bridge is None and panel.reader is damaged_tail
+        assert panel.bridge is previous and panel.reader is damaged_tail
+        if existing:
+            assert previous._server and previous.read(0, 3) == b"zzz"
         assert bool(errors) != cancel
     finally:
         panel.end_read()

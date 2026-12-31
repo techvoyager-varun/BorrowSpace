@@ -543,7 +543,7 @@ def test_backup_requires_matching_password_and_recovers_in_empty_library(ui, qtb
     assert new.pool.read(new.files.selected(), 0, source.stat().st_size) == source.read_bytes()
 
 
-def test_read_only_folder_unmounts_before_closing_the_link(ui, monkeypatch):
+def test_read_only_folder_unmounts_before_releasing_the_file(ui, monkeypatch):
     ui.add()
     d = ui.panel
     path = ui.root / "inventory.csv"
@@ -554,8 +554,9 @@ def test_read_only_folder_unmounts_before_closing_the_link(ui, monkeypatch):
     class ReadOnly:
         running = True
 
-        def __init__(self, url):
-            assert url.startswith("http://127.0.0.1:")
+        def __init__(self, access):
+            assert access._server is None
+            assert access.read(1, 3) == b"oun"
             self.path = ui.root / "folder"
 
         def start(self):
@@ -569,10 +570,11 @@ def test_read_only_folder_unmounts_before_closing_the_link(ui, monkeypatch):
 
     def finish(access):
         close(access)
-        events.append("close link")
+        events.append("release")
 
     monkeypatch.setattr(dialog.Access, "close", finish)
-    monkeypatch.setattr(dialog, "Mount", ReadOnly)
+    monkeypatch.setattr(dialog.open_with, "_driver_detected", lambda: True)
+    monkeypatch.setattr(dialog.open_with, "FileMount", ReadOnly)
     d.folder.click()
     ui.finish()
     assert d.mount and d.bridge and not d.remove.isEnabled()
@@ -582,7 +584,7 @@ def test_read_only_folder_unmounts_before_closing_the_link(ui, monkeypatch):
     d.stop.click()
     ui.finish()
     assert not d.mount and not d.bridge
-    assert events == ["start", "unmount", "close link"]
+    assert events == ["start", "unmount", "release"]
 
 
 def test_cleanup_and_failed_refresh_disable_mutations(ui, monkeypatch, qtbot):

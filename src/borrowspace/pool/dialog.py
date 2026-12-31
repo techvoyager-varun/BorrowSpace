@@ -26,7 +26,6 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME, open_with
-from ..file_mount import FileMount
 from ..transfer import Halt
 from ..views import GB
 from ..widgets import amount, box, button, line, row, text
@@ -34,7 +33,6 @@ from ..window import Gigabytes, Worker, picture, short
 from ..wireless.access import _INLINE, Access
 from ..wireless.dialog import confirm, find_nearby
 from ..wireless.library import _safe_name
-from ..wireless.mount import Mount
 from . import availability, jobs, organize, overview
 from .availability_ui import open_check
 from .balance_ui import BalanceController
@@ -389,7 +387,7 @@ class VirtualDrive(QDialog):
         )
         self.browser = button("Open in browser", self.open_browser)
         self.folder = button("Open as folder", self.open_folder)
-        self.folder.setToolTip("Read-only folder for one file. Requires rclone and a mount driver.")
+        self.folder.setToolTip("Show one read-only file in your file manager.")
         self.save = button("Save a copy", self.save_copy)
         self.check = button("Verify", self.verify)
         self.remove = button("Delete", self.delete, "delete")
@@ -1177,6 +1175,11 @@ class VirtualDrive(QDialog):
         pool, failed = self.pool, self.read_error
         if not item or not item.online or self.job or self.bridge or self.mount:
             return
+        method = choice.method if choice and not choice.viewer.streams else None
+        if as_folder:
+            method = open_with.folder_method(self, confirm)
+            if not method or self.job or item != self.files.selected():
+                return
         failed.clear()
         copying = bool(choice and choice.copy_to)
 
@@ -1198,11 +1201,11 @@ class VirtualDrive(QDialog):
                 rollback.callback(bridge.close)
                 if copying:
                     return choice.save(bridge, tick, expected=reader.expected if entry else None)
-                if choice and not choice.viewer.streams:
-                    mount = choice.mount(bridge, FileMount)
+                if method:
+                    mount = method.mount(bridge)
                 else:
                     bridge.start()
-                    mount = Mount(bridge.root_url).start() if as_folder else None
+                    mount = None
                 rollback.pop_all()
                 return bridge, mount, reader
 
@@ -1244,6 +1247,8 @@ class VirtualDrive(QDialog):
         )
 
     def mount_drive(self, *, automatic=False):
+        from .mount import client_notice
+
         warning = ""
         if any(not d.online for d in self.drives):
             if automatic:
@@ -1252,6 +1257,8 @@ class VirtualDrive(QDialog):
                 "Only online storage is available. Files marked Offline cannot be opened or "
                 "changed. Unmount before reconnecting.\n\n"
             )
+        if notice := client_notice():
+            warning += notice + "\n\n"
         if not automatic and not confirm(
             self,
             "Mount for reading and writing?",
