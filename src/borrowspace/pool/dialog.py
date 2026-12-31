@@ -1371,4 +1371,7 @@ class VirtualDrive(QDialog):
         else:
             self.reconnect.stop()
             self.clock.stop()
+            # Local-only libraries also own a session-scoped kit writer.
+            # Release it now, even if the dialog is still referenced by Qt.
+            self.pool.close()
             super().done(result)

@@ -78,6 +78,33 @@ def ui(qtbot, monkeypatch, tmp_path):
     )
 
 
+def test_local_library_close_ends_versioned_backup_session(ui):
+    ui.add()
+    panel = ui.panel
+    panel.pool.enable_backups(ui.root, "disposable kit password")
+    assert panel.pool.automatic
+    panel.close()
+    ui.finish()
+    assert not panel.isVisible()
+    assert panel.pool.automatic is None
+
+
+def test_spare_policy_does_not_deprioritize_a_different_device_when_first_offline(ui):
+    ui.add()
+    ui.add(1)
+    panel = ui.panel
+    first, second = panel.drives
+    third = panel.pool.add_drive(ui.root)
+    panel.pool.set_policy("spare")
+    first.root.rename(first.folder / "detached")
+    source = ui.root / "notes.txt"
+    source.write_bytes(b"remember me")
+    ui.store(source)
+    assert not panel.drives[0].online
+    assert panel.pool.affected(second.id) == [panel.files.selected()]
+    assert not panel.pool.affected(third.id)
+
+
 def test_overview_filters_by_device_and_name_and_keeps_file_selection(ui):
     panel = ui.panel
     view = panel.overview

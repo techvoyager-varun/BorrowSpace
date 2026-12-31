@@ -258,7 +258,9 @@ class _Placement:
         self.policy = policy
         if policy == "local":
             self.options.sort(key=lambda d: d.wireless)
-        elif policy == "spare":
+        elif policy == "spare" and self.options[0].id == next(iter(drives)):
+            # The preference names the first registered location. If it is
+            # offline, the remaining drives keep their original priority.
             self.options = self.options[1:] + self.options[:1]
         self.next = start % len(self.options)
 
