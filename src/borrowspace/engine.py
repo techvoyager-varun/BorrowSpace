@@ -11,7 +11,7 @@ from pathlib import Path
 from threading import Event, Lock
 from uuid import uuid4
 
-from . import storage
+from . import storage, transfer
 from .journal import Journal, Move, Session
 from .planner import plan
 from .transfer import Conflict, Halt, copy_for_use, inspect_copy, publish, relocate, sync_file
@@ -178,6 +178,9 @@ def _manifest(job, key):
 def _prepare(job, key, home):
     storage.validate_path(home)
     home.mkdir(mode=0o700, exist_ok=True)
+    # A flush inside a new directory does not persist its name in the parent.
+    # Repeat on retry in case the preceding mkdir succeeded but the flush failed.
+    transfer._sync_dir(home.parent)
     index = home / INDEX
     storage.validate_path(index)
     data = _manifest(job, key)
@@ -193,6 +196,9 @@ def _prepare(job, key, home):
         finally:
             if marker is not None and _stat(tmp) and tmp.lstat().st_ino == marker:
                 tmp.unlink()
+    else:
+        # The recovery map may have been published just before an interruption.
+        transfer._sync_dir(home)
     if index.stat().st_size != len(data) or index.read_bytes() != data:
         raise Conflict(f"The recovery map in {home} differs from this session.")
 
@@ -576,11 +582,17 @@ class _Transfer:
                 if not m.digest or not _stat(b):
                     raise Conflict(f"Missing file. Check both locations for {src.name}.")
                 inspect_copy(b, m.digest, lambda n: tick("Verifying", n))
+                # A failed flush after unlink leaves only the destination. Do
+                # not finalize that deletion until its directory is durable.
+                if _stat(a.parent):
+                    transfer._sync_dir(a.parent)
+                recheck()
             else:
                 if restore and not m.digest:
                     raise Conflict("No verification record. Inspect the parked copy manually.")
                 if not restore:
                     b.parent.mkdir(mode=0o700, exist_ok=True)
+                    transfer._sync_dir(b.parent.parent)
                 if not b.parent.is_dir():
                     raise Conflict(f"Original folder unavailable. Recreate {b.parent} to resume.")
                 if not _stat(b):
