@@ -5,7 +5,7 @@
 
 # Split one file across two computers
 
-[Install 0.6.2](INSTALL.md) · [Watch the overview](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo) · [Watch the earlier Wi-Fi simulation](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Open the simulation (MP4)](https://techvoyager-varun.github.io/BorrowSpace/wireless-drive.mp4)
+[Install 0.7.0](INSTALL.md) · [Watch the overview](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo) · [Watch the earlier Wi-Fi simulation](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Open the simulation (MP4)](https://techvoyager-varun.github.io/BorrowSpace/wireless-drive.mp4)
 
 [Set up both computers](#set-up-both-computers) · [Use multiple hosts](#use-more-than-one-host) · [Open a file](#open-a-file) · [Reconnect](#reconnect-a-computer) · [Recover a library](#recover-a-library) · [Developer checks](#developer-checks)
 
@@ -27,7 +27,7 @@ download and playback speeds depend on both computers and the network.
 
 > [!IMPORTANT]
 > **Before upgrading**, back up your library and the original files.
-> [Install 0.6.2 on both computers](INSTALL.md#upgrade). A wireless
+> [Install 0.7.0 on both computers](INSTALL.md#upgrade). A wireless
 > location needs at least catalog format 2. Resumable jobs, folder imports
 > and extra block copies require format 3, which 0.4.0 cannot open.
 > Creating a folder in the [mounted drive](MOUNT.md) requires format 4.
@@ -149,9 +149,9 @@ the laptop's own space.
 
 | Goal | On the laptop | When finished |
 | --- | --- | --- |
-| Choose a viewer in the development build | Select [Open with…](USING-FILES.md#open-with) and choose an installed app. | Close the viewer, then choose **Unmount** or **Close link**. |
+| Choose an installed viewer | In **Files**, select [Open with…](USING-FILES.md#open-with). Pick VLC or mpv marked **Direct stream** for supported media. Other viewers need a [driver on the laptop](USING-FILES.md#desktop-app-requirements). | Close the viewer. Choose **Close link** for a stream or **Unmount** for a read-only path. |
 | Play supported media or view a PDF | Select the file in **Files** and choose **Open in browser**. Try seeking near the end. | Close the tab and choose **Close link**. |
-| Read one file in a desktop app | Choose **Open as folder** and open the read-only file. This requires [rclone and a driver](WIRELESS.md#open-as-folder). | Close the file and choose **Unmount**. |
+| Browse a temporary folder | Choose **Open as folder** and open the read-only file. This requires [rclone and a driver](WIRELESS.md#open-as-folder). | Close the file and choose **Unmount**. |
 | Save directly from another app | Choose **Mount drive** and save in the displayed folder. Review the [driver requirements and limits](VIRTUAL-DRIVE.md#writable-mounts) first. | Finish downloads, close all files, choose **Unmount** and update the library backup. |
 | Edit a document or take it offline | Choose **Save a copy** and select a private folder with room for the whole file. | Open the verified copy. Changes to that copy stay separate. |
 | Leave the host behind | Choose **Files → Check access → Local only** and select the drives you will carry. | [Prepare and test](STORAGE-TOOLS.md#prepare-for-a-trip) the file before disconnecting. |
@@ -272,7 +272,7 @@ contents.
 
 | Symptom | Next step |
 | --- | --- |
-| **Add computer** is missing or pairing fails | Check for [0.6.2](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
+| **Add computer** is missing or pairing fails | Check for [0.7.0](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
 | **Wrong shared folder** | Match the original **Storage ID**. A newly created folder with the same name has a different identity. |
 | Video pauses or seeking fails | If you need parts from the host, wake it and check the connection. For offline playback, use **Save a copy** or **Check access → Local only** to prepare and test a set of drives. |
 | A write or download stopped | Preserve the original. Reconnect and verify completed files. Check [Files → Transfers](TRANSFERS.md) before restarting a one-time download. |

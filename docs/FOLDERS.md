@@ -5,7 +5,7 @@
 
 # Store and restore a folder
 
-[Install 0.6.2](INSTALL.md) · [Import](#import-a-folder) · [Resume](#resume-an-import) · [Browse and save](#browse-and-save) · [Open an exported snapshot](#open-an-exported-snapshot) · [Limits](#limits)
+[Install 0.7.0](INSTALL.md) · [Import](#import-a-folder) · [Resume](#resume-an-import) · [Browse and save](#browse-and-save) · [Open an exported snapshot](#open-an-exported-snapshot) · [Limits](#limits)
 
 Open **Virtual drive → Tools → Folders** to keep a read-only snapshot of
 a photo album or a finished project. Borrow Space keeps the original folder
@@ -108,7 +108,7 @@ the snapshot. After correcting the problem, retry in a new destination.
 ## Open an exported snapshot
 
 Use **Virtual drive → Files → Save a copy** on the `.bsfolder` item if
-you want a single portable snapshot. In Borrow Space 0.6.2,
+you want a single portable snapshot. In Borrow Space 0.7.0,
 choose **Virtual drive → Tools → Folders → Open local copy**. Select the
 trusted `.bsfolder`, then use **Save selected** or **Save all**. This
 works without the original library or its storage devices.

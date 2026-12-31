@@ -5,7 +5,7 @@
 
 # One file across several drives
 
-[Download Borrow Space 0.6.2](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
+[Download Borrow Space 0.7.0](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
 
 **Watch** · [Local drives](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Wireless storage](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Prepare for offline use](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo)
 
@@ -43,7 +43,7 @@ The laptop’s normal Downloads folder still uses the laptop’s own disk.
 2. Choose where the other parts should go.
    - **External drive** — Connect the drive, set its limit and choose
      **Add folder** again. Select a folder on that drive.
-   - **Second computer** — [Install 0.6.2 on both computers](INSTALL.md#upgrade).
+   - **Second computer** — [Install 0.7.0 on both computers](INSTALL.md#upgrade).
      On the host, open **Wireless → Share space**. On the laptop, set a
      second limit and choose **Add computer**. Enter the invitation and
      choose **Connect**. [Check the Storage ID](WIRELESS-DRIVE.md#set-up-both-computers).
@@ -110,11 +110,17 @@ A correct transfer cannot tell you whether a download is safe.
 
 ## Open a file
 
+Select an online file in **Files**, or right-click its row in **Overview**.
+The same choices in **Open with…** work for a file on one USB drive or
+one split across local and wireless storage. Keep Borrow Space open while
+reading. Close the viewer, then choose **Close link** for a stream or
+**Unmount** for a file path.
+
 | Action | Best for | What you need |
 | --- | --- | --- |
-| [Open with…](USING-FILES.md#open-with) · development build | Choose an app for a single file | VLC or mpv for direct streaming, or a filesystem driver for a read-only file path. |
+| [Open with…](USING-FILES.md#open-with) | Choose an installed app for one read-only file | VLC or mpv marked **Direct stream** for supported media, or a [filesystem driver](USING-FILES.md#desktop-app-requirements) for a file path. |
 | **Open in browser** | Play supported media or view an image, PDF or plain text file | Your browser and its supported codecs. Keep this window open, then choose **Close link**. |
-| **Open as folder** | Open one file read-only in a desktop application | [rclone and a mount driver](WIRELESS.md#open-as-folder). Close the file before choosing **Unmount**. |
+| **Open as folder** | See one read-only file in your file manager | [rclone and a mount driver](WIRELESS.md#open-as-folder). Close the file before choosing **Unmount**. |
 | **Mount drive** | Read and write files directly in the library | A [filesystem driver](#writable-mounts). Any app with access can change or delete files. |
 | **Save a copy** | Edit a document normally or keep it available offline | A private folder with room for the whole file and no file of that name. The virtual copy remains in place. |
 | **[Check access → Local only](STORAGE-TOOLS.md#prepare-for-a-trip)** | Take a file across several local drives | Select the devices you will carry. Prepare any missing parts, test the set and keep the laptop and those drives together. |

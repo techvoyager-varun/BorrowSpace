@@ -11,8 +11,8 @@
 | Virtual drive with a wireless computer | If every part is available, [open or export the file](WIRELESS-DRIVE.md#open-a-file). [Reconnect the computer](WIRELESS-DRIVE.md#reconnect-a-computer) if it holds a missing part. |
 | Virtual drive before leaving home | [Check access](STORAGE-TOOLS.md#check-which-files-will-open) with only the drives you will carry selected. |
 | Folder stored as a snapshot | [Tools → Folders](FOLDERS.md#browse-and-save) can export a single path or the complete tree. |
-| A local spare drive | [Restore → Save a copy](#find-the-file-in-restore) makes one verified working copy. |
-| Another computer paired through Wireless | [Wireless → Read](#read-a-wireless-file) opens one file on demand while connected. |
+| A spare drive used with Make space | [Restore → Save a copy](#find-the-file-in-restore) makes one verified working copy. |
+| Another computer paired through Wireless | [Open with…](#open-with) launches a desktop viewer. [Wireless → Read](#read-a-wireless-file) shows text or bytes in Borrow Space. |
 | A drive used with Make space, without the app | [Read the map](#read-the-map-on-each-drive) to find and copy the file manually. |
 
 ## Use a virtual file
@@ -31,7 +31,8 @@ Choose **Refresh**, then **Files → Verify**. Leave encrypted `.bsc` and
 | Task | What to do |
 | --- | --- |
 | Watch a video or view a PDF | Choose **Open in browser**. After viewing, close the browser tab and choose **Close link**. |
-| Read in a desktop app | Choose **Open as folder** to expose a single read-only file. This option requires [rclone and a driver](WIRELESS.md#open-as-folder). |
+| Read in a desktop app | Choose [Open with…](#open-with) and select an installed viewer. |
+| Browse a temporary folder in your file manager | Choose **Open as folder** to expose a single read-only file. This option requires [rclone and a driver](WIRELESS.md#open-as-folder). |
 | Use a large file offline across smaller drives | Choose **Check access → Local only**, select your devices and [prepare and test the file](STORAGE-TOOLS.md#prepare-for-a-trip). Carry your laptop and the selected drives. |
 | Keep an ordinary copy or edit a document | Choose **Save a copy** in a folder with room for the whole file. Changes to the saved copy stay separate. |
 | Save directly from a compatible app | Choose **Mount drive**. Check [writable mount requirements](VIRTUAL-DRIVE.md#writable-mounts) first. Close all files and choose **Unmount** when finished. |
@@ -40,49 +41,75 @@ Choose **Refresh**, then **Files → Verify**. Leave encrypted `.bsc` and
 
 ## Open with
 
-> [!NOTE]
-> This feature is in the development build after 0.6.2. On 0.6.2 use
-> **Open in browser** or [Open as folder](WIRELESS.md#open-as-folder).
+Starting in **0.7.0**, open one stored file read-only in an installed app
+without restoring a working copy first. For files moved with **Make space**,
+use [Restore → Save a copy](#find-the-file-in-restore). For a file inside
+a folder snapshot, use [Tools → Folders → Save selected](FOLDERS.md#browse-and-save).
 
-1. Connect the storage holding your file. Select one row in **Virtual drive → Files**
-   or in the **Wireless** library. You can also start from **Overview** or the
-   wireless **Read** screen.
-2. Choose **Open with…** or right-click the row and choose **Open with…**.
-   Select a viewer and click **Open**. If your app is missing, use
-   **Choose another app…** and select the installed program.
-3. Keep Borrow Space and the required drives or computers connected. When done,
-   close the file in the viewer. In Virtual drive choose **Unmount** or
-   **Close link**. In Wireless choose **Close file**.
+1. **Choose a file.** In **Virtual drive → Files**, select an online file.
+   It can span internal disks, USB drives and computers on Wi-Fi. For a
+   whole file stored through **Wireless**, select one row on the borrower.
+2. **Choose a viewer.** Click **Open with…**, select an app you trust and
+   click **Open**. You can also right-click a file in either list or in
+   **Virtual drive → Overview** and choose **Open with…**. In Wireless, it’s also
+   available on the **Read** screen.
+3. **Keep the storage connected.** Leave Borrow Space open and the required
+   computers awake. Close the file in the viewer first. In Virtual drive
+   choose **Close link** for a stream or **Unmount** for a file path.
+   In Wireless choose **Close file**.
 
 | What you want to do | Which app to choose | What to expect |
 | --- | --- | --- |
-| Watch a video or play music | VLC or mpv marked **Direct stream** | Seek through a private link on this computer. No filesystem driver is needed. |
+| Watch a video or play music | VLC or mpv marked **Direct stream** | Seek through a temporary local link without a filesystem driver. Examples include MP4, MKV, WebM, MP3 and FLAC. Playback depends on the player and codecs. |
 | Browse a ZIP and extract a single file | 7-Zip File Manager or another archive browser | Open the archive, select an entry and extract to a separate folder. Some utilities automatically expand entire archives. |
 | Read a PDF or open an image | An installed PDF reader or image viewer | The app sees a read-only file. It can request just the ranges it needs. |
 | Inspect a document or unfamiliar file type | A compatible viewer or trusted editor | Use **Save a copy** for edits, offline access or apps that need a writable folder. |
 
-**Double-click** opens common media and documents with your saved app or the
-system default when available. For archives, choose an app first. Tick
-**Always use this app** to remember it for the extension in Borrow Space.
-To forget it, select the saved app, clear the checkbox and open it once.
-For scripts and unfamiliar formats a saved suggestion still requires confirmation.
-File types without an extension have no saved preference.
+### Remember or change a viewer
+
+Double-click a file or right-click and choose **Open** to use a saved
+viewer or a compatible system default for common documents, images and
+media. The chooser appears if Borrow Space cannot find the app or driver.
+
+- Select **Always use this app** before opening to remember that extension
+  in Borrow Space on this computer. For archives such as ZIP, double-click
+  only skips the chooser after you save a viewer.
+- **Suggest this app** still asks you to confirm each time. This applies
+  to scripts, JAR, ISO and unfamiliar extensions. Files without an
+  extension have no saved preference.
+- To switch once, use **Open with…** and leave the new app unchecked. To
+  clear a preference, select the **Saved** app, clear its checkbox and
+  open it once. Your system defaults stay the same.
 
 ### Desktop app requirements
 
-For apps without **Direct stream**, Borrow Space mounts just the selected file
-read-only. This option works without rclone. Install the driver on the computer
-opening the file. The other computer only needs to keep sharing.
+If a viewer is missing from the list, select **Choose another app…** and
+locate the installed program. For choices without **Direct stream**, Borrow
+Space mounts just the selected file read-only. Install the driver on the
+computer opening the file. A host only needs to keep sharing.
 
-| Windows | macOS | Ubuntu |
+| Platform | What to select manually | Driver for a read-only path |
 | --- | --- | --- |
-| [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2) | [macFUSE](https://macfuse.github.io/) | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` and access to `/dev/fuse` |
+| Windows x64 | The viewer’s `.exe`, such as `7zFM.exe` | [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2) |
+| macOS | The `.app` bundle in Applications | [macFUSE](https://macfuse.github.io/) |
+| Ubuntu | The executable, often in `/usr/bin` | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` and access to `/dev/fuse` |
 
-Borrow Space reads and verifies blocks on demand. The viewer can read the entire
-file, keep recent items, cache data or write extracted files. Some sandboxed
-apps cannot access a mounted path. Choose a different viewer if needed.
-If a required device goes offline, reads can pause or fail. Reconnect it,
-choose **Refresh** and verify the file before reopening. Keep a separate backup.
+**Open with…** works without rclone. The separate [Open as folder](WIRELESS.md#open-as-folder)
+option needs rclone as well as a driver. If a sandboxed viewer cannot read
+the mounted path, try another viewer or **Save a copy**.
+
+### What the viewer can read
+
+Borrow Space verifies blocks on demand. Only the selected file is available
+through this link or mount. For external subtitles, linked images or other
+companion files, save those separately. A viewer can read and cache the
+whole file, keep recent items or write extracted files. Other local programs
+may see a temporary link. [Keep it private](PRIVACY.md#open-with).
+
+If reading stops, close the viewer and end access in Borrow Space.
+For a virtual file, [reconnect missing storage](#use-a-virtual-file),
+refresh and verify before reopening. For a whole wireless file,
+[reconnect to the original host folder](WIRELESS.md#reconnect-or-change-computers).
 
 ## Read a wireless file
 
@@ -93,9 +120,9 @@ both computers awake and both apps open.
 | To… | Choose |
 | --- | --- |
 | Inspect text or bytes | **Show text** or **Show bytes**. Use **Previous** and **Next** for 4 KiB pages, or enter a decimal byte offset and choose **Go**. |
-| Choose an installed app | [Open with…](#open-with) gives the selected viewer read-only access in the development build. |
+| Choose an installed app | [Open with…](#open-with) gives the selected viewer read-only access. You can also choose it directly from the wireless file list. |
 | View a PDF, image or compatible video | **Open in browser**. Accept the temporary link on this computer. Examples include PDF, JPEG, PNG, MP4 and WebM. Playback depends on the browser. |
-| Use a desktop viewer | **Open as folder**. Open the single read-only file with your app. This optional feature requires rclone plus WinFsp on Windows, macFUSE on macOS or FUSE3 with `fusermount3` on Linux. |
+| Browse in your file manager | [Open as folder](WIRELESS.md#open-as-folder) displays a single read-only file. This optional feature requires rclone and a filesystem driver. |
 
 Borrow Space fetches and verifies blocks as needed. A viewer may still request
 or cache the entire file. Keep the local link private. Close the viewer or
@@ -281,15 +308,16 @@ end. Keep external subtitles and other companion files with you too.
 [Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) · [Open MP4](https://techvoyager-varun.github.io/BorrowSpace/offline.mp4) · [See the 20 GB example](STORAGE-TOOLS.md#a-20-gb-video-on-a-laptop-and-desktop)
 
 **Split across drives or computers?** Open **Virtual drive → Files** on
-the computer that created the library. Select the movie and choose **Open
-in browser**. The player sees one file, even if [about 5 GB is on the
+the computer that created the library. Select the movie and choose
+[Open with…](#open-with) for VLC or mpv marked **Direct stream**, or
+**Open in browser**. The player sees one file, even if [about 5 GB is on the
 laptop and 15 GB on another computer](WIRELESS-DRIVE.md). Borrow Space
 fetches and decrypts parts as needed. Keep every required drive connected
 and each computer awake. Close the player, then choose **Close link**.
 
-**Stored as a whole file in Wireless?** Try **Read → Open in browser** on the borrower.
-A compatible player can request parts of the video as you seek. For a
-desktop player, try **Open as folder**. For offline playback, choose
+**Stored as a whole file in Wireless?** Select it on the borrower and
+choose **Open with…** or **Read → Open in browser**. A compatible player
+can request parts of the video as you seek. For offline playback, choose
 **Close file → Save a copy** while connected. If the connection dropped,
 reconnect to the original host folder before saving.
 

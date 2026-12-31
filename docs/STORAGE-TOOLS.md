@@ -5,7 +5,7 @@
 
 # Choose where your files live
 
-[Install 0.6.2](INSTALL.md) · [Set up a virtual drive](VIRTUAL-DRIVE.md#set-up-the-drive) · [Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) · [Download MP4](https://techvoyager-varun.github.io/BorrowSpace/offline.mp4)
+[Install 0.7.0](INSTALL.md) · [Set up a virtual drive](VIRTUAL-DRIVE.md#set-up-the-drive) · [Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) · [Download MP4](https://techvoyager-varun.github.io/BorrowSpace/offline.mp4)
 
 **Which files will open when you leave home?** On the computer that owns
 the library, open **Virtual drive → Storage** and connect your drives and

@@ -11,7 +11,7 @@ you choose. [Wireless](WIRELESS.md) and [Virtual drive → Add computer](WIRELES
 connect to a computer you pair on your private network.
 [Nearby discovery](#nearby-discovery) is optional.
 
-**Borrow Space 0.6.2 [checks GitHub at startup](#checking-for-updates)**
+**Borrow Space 0.7.0 [checks GitHub at startup](#checking-for-updates)**
 unless you turn automatic checks off. Automatic package downloads are optional.
 
 [Trusted computers](#trusted-computers) are optional for virtual drives. The host must
@@ -24,7 +24,7 @@ can connect again without a new invitation. Choose **Stop sharing** to end acces
 | [Virtual drive](#virtual-drive) | The local catalog holds names and keys. A storage folder exposes encrypted parts, their sizes and activity. |
 | [Virtual drive with a computer](#wireless-locations) | A paired computer can see the connecting address, encrypted part sizes and access patterns. The borrower holds the file names and keys. |
 | [Whole-file Wireless](#wireless-storage) | The borrower keeps the names and keys. The host stores encrypted files and can see sizes, counts and access patterns. |
-| [Working copy or viewer](#opening-a-wireless-file) | Saved copies are ordinary files. A viewer can keep bytes it reads, even after you disconnect. |
+| [Working copy or viewer](#open-with) | Saved copies are ordinary files. A viewer can keep bytes it reads, even after you disconnect. |
 
 ## Virtual drive
 
@@ -132,7 +132,8 @@ keys, block locations and progress. A job can occupy storage while paused.
 Resume or discard it explicitly. Recovery kits exclude unfinished jobs.
 
 Browser access creates a temporary read-only link on this computer.
-Keep the link private. A writable mount gives local apps access to the
+Keep the link private. [Open with…](#open-with) gives a viewer read-only
+access to the selected file. A writable mount gives local apps access to the
 whole library, including deletion. Close open files and unmount when you
 finish. The operating system and other apps may retain cached data.
 Deleting a file does not guarantee secure erasure of its bytes.
@@ -146,6 +147,7 @@ Deleting a file does not guarantee secure erasure of its bytes.
 | Local journal | Full paths, volume IDs, file metadata, SHA-256 checksums, progress and errors | While a session is active, including while paused or parked |
 | Each spare drive | Readable files and a `RESTORE.json` map with a session ID, file sizes and paths | Until restore and cleanup succeed |
 | **History** | Session start time, total bytes and number of files moved | Up to 20 completed sessions, or until you clear history |
+| [Open with…](#open-with) preferences | File extension and viewer identifier or path | Until you [change or clear the choice](USING-FILES.md#remember-or-change-a-viewer). Clearing history leaves these preferences intact. |
 | **Save a copy** folder | An independent working copy with the same filename | Until you remove it yourself, even after restoring the session |
 
 Find `sessions.sqlite` in your [platform’s local data folder](INSTALL.md#where-recovery-data-lives).
@@ -212,20 +214,24 @@ download it or record its name and link. Close viewers, then choose **Close file
 to end access. Closing the file cannot erase a viewer’s history or copies.
 Clipboard managers and clipboard sync can also retain invitations.
 
-### Open with in the development build
+## Open with
 
-The app list comes from this computer. Borrow Space stores a remembered
-extension and app identifier or program path in the local session database.
+In **Virtual drive** and **Wireless**, the [Open with…](USING-FILES.md#open-with)
+list comes from this computer. Borrow Space stores a remembered extension
+and app identifier or program path in the local `sessions.sqlite` database.
 It leaves your system defaults unchanged. No viewer preferences are sent to
 the computer sharing space.
 
-Most apps receive a read-only path to one file. The mount worker asks for
-byte ranges over private pipes. No web server is needed for that path.
-**Direct stream** passes the selected player a temporary loopback URL as a
-launch argument. Other local processes may see that URL while it is active.
-Close the viewer, then choose **Close link**, **Unmount** or **Close file**
-in Borrow Space. This ends access through Borrow Space. Viewers can retain
-their own history, downloaded data or extracted files.
+- **Read-only path** gives the app a mount containing one file. Other
+  programs with access to that path can also read it. The mount worker
+  requests byte ranges over private pipes. It needs no web server.
+- **Direct stream** passes the selected player a temporary link on
+  `127.0.0.1` as a launch argument. Other local programs may see that
+  link and use it while it is active.
+
+Close the viewer, then choose **Close link** or **Unmount** in Virtual
+drive, or **Close file** in Wireless. This ends access through Borrow
+Space. Viewers can retain history, cached data or extracted files.
 
 ## Other apps and devices
 
@@ -241,9 +247,9 @@ to session history.
 | App | When Borrow Space contacts GitHub |
 | --- | --- |
 | 0.6.0 and 0.6.1 | When you request an update check or enable the combined daily check and download option. |
-| 0.6.2 | At each normal launch and daily while the app stays open, unless you disabled automatic checks. Package downloads require a separate choice. Your previous opt-in or opt-out carries over. |
+| 0.6.2 and later | At each normal launch and daily while the app stays open, unless you disabled automatic checks. Package downloads require a separate choice. Your previous opt-in or opt-out carries over. |
 
-To stop automatic requests in 0.6.2, open **Guide → App updates**
+To stop automatic requests in 0.6.2 or later, open **Guide → App updates**
 and clear **Check for updates automatically** on each computer. **Check now**
 still works. The app stores your choice and the last automatic download
 attempt time in `update-check` in your

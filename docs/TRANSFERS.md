@@ -5,7 +5,7 @@
 
 # Pause and resume a transfer
 
-[Install 0.6.2](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [Check offline access](STORAGE-TOOLS.md#check-which-files-will-open)
+[Install 0.7.0](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [Check offline access](STORAGE-TOOLS.md#check-which-files-will-open)
 
 Open **Virtual drive → Files → Transfers** or **Tools → Transfers**.
 The number beside **Transfers** counts unfinished jobs across sessions.
