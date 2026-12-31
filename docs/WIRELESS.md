@@ -7,7 +7,7 @@
 
 Use a second computer as temporary storage. Keep a video on the desktop
 in the next room and read it from your laptop, or open one document from
-a large collection. Install [Borrow Space 0.6.2](INSTALL.md) on both
+a large collection. Install [Borrow Space 0.7.0](INSTALL.md) on both
 computers and use the same trusted private network. Ethernet works too.
 
 The computer with spare space starts in **Wireless → Share space** for
@@ -97,24 +97,26 @@ It disables **Free space** during an active local drive session.
 
 ## Read without restoring
 
-Select **one file → Read** on the borrowing computer. The host and the
-borrower must stay connected. The app fetches authenticated 256 KiB
+Select one stored file on the borrowing computer. Choose **Open with…**
+for an installed app or **Read** for the built-in reader and more options.
+Keep both computers connected. The app fetches authenticated 256 KiB
 blocks as needed and keeps up to 8 MiB of recently read data in memory.
 See [how much data a seek uses](PERFORMANCE.md#wireless-reads-in-020).
 
 | I want to… | Choose | What to expect |
 | :--- | :--- | :--- |
 | Inspect any eligible file | **Read** | A 4 KiB page of text or bytes. Enter a byte offset and choose **Go** to jump. |
+| Choose an installed viewer | [Open with…](USING-FILES.md#open-with) | VLC or mpv marked **Direct stream** gets a temporary media link. Other viewers get a read-only path using a [driver on the borrower](USING-FILES.md#desktop-app-requirements). |
 | Check a text file | **Show text** | UTF-8 text. A character split across two pages may display as a replacement character. |
 | Play a video or audio file | **Open in browser** | The default browser can seek in supported formats. A player may buffer ahead. |
 | View a PDF or image | **Open in browser** | Browser support and preferences determine whether it opens or downloads. |
-| Use another app | **Open as folder** | One read-only file appears in a temporary folder. See [optional setup](#open-as-folder). |
+| Browse in a file manager | **Open as folder** | One read-only file appears in a temporary folder. See [optional setup](#open-as-folder). |
 | Edit a document | **Save a copy** | A complete, verified local copy for editing. Changes stay separate. |
 
-![Wireless reader showing sample workshop notes and the two viewing options](images/wireless-read.png)
+![Wireless reader showing sample workshop notes](images/wireless-read.png)
 
-The browser and folder options use a temporary, private link on the
-borrowing computer. Close the viewer and choose **Close file** when done.
+**Direct stream**, **Open in browser** and **Open as folder** use a temporary
+link on the borrowing computer. Close the viewer and choose **Close file** when done.
 Apps may cache data, read a whole file, keep recent items or record links
 in browser history. Never share the link. Wi-Fi quality, the host drive,
 the viewer and file format affect playback and seeking.
@@ -126,8 +128,9 @@ their folder layout. See [games and saved progress](USING-FILES.md#games-and-sav
 
 ## Open as folder
 
-This optional feature gives a desktop app a filesystem path. The built-in
-reader and browser option work without these components.
+This optional feature shows one file in your file manager using rclone.
+[Open with…](USING-FILES.md#open-with) works without rclone. The built-in
+reader, browser option and direct streaming also work without a driver.
 
 1. Install a recent official [rclone build](https://rclone.org/install/)
    with [mount support](https://rclone.org/commands/rclone_mount/).
@@ -146,7 +149,7 @@ reader and browser option work without these components.
 | Ubuntu | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` from the `fuse3` package |
 
 The folder uses rclone’s [read-only HTTP backend](https://rclone.org/http/)
-on this computer with disk caching disabled. Borrow Space 0.6.2 supports
+on this computer with disk caching disabled. Borrow Space 0.7.0 supports
 the rclone package supplied with Ubuntu 24.04. On Ubuntu under WSL,
 use a current official rclone build. Earlier builds can fail while reading
 [WSL mount names containing spaces](https://forum.rclone.org/t/fatal-error-failed-to-mount-fuse-fs-cannot-read-proc-mounts-expected-integer/40034/).

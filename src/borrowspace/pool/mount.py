@@ -1,9 +1,10 @@
 """A private FUSE filesystem backed directly by the encrypted pool.
 
 Run the native driver in a separate process. Two anonymous pipes carry the
-startup parameters, readiness, shutdown signals and encrypted wireless
-blocks. The GUI keeps each authenticated connection. No network listener
-or plaintext working directory is necessary.
+startup parameters, readiness, shutdown signals and either encrypted
+wireless blocks or verified ranges from one read-only file. The GUI keeps
+each authenticated connection. No network listener or plaintext working
+directory is necessary.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from functools import wraps
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Condition, Event, Lock, RLock, Thread
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from .. import _mount_cleanup
 from . import relay, tree
@@ -292,7 +293,56 @@ class _Files:
             return True
 
 
-class _WorkerFiles(_Files):
+class _WorkerControl:
+    """Driver handshake and shutdown shared by both filesystems."""
+
+    def __call__(self, operation, *args):
+        # refuse.high dispatches by name. mfusepy calls the methods directly.
+        if _WINDOWS and operation == "getattr" and self._stopping:
+            from refuse.high import fuse_exit
+
+            fuse_exit()
+        return getattr(self, operation)(*args)
+
+    def _signal(self, code):
+        if self._channel:
+            self._channel.send(code)
+        else:
+            os.write(1, code)
+
+    def init(self, path):
+        Thread(target=self._watch, daemon=True).start()
+        self._signal(b"R")
+
+    def _watch(self):
+        while True:
+            try:
+                command = self._channel.wait_close() if self._channel else os.read(0, 1)
+            except OSError:
+                command = b""
+            # EOF means the parent is gone. Finish any in-flight transaction
+            # before stopping the filesystem, even on this path.
+            if self.stop(force=not command):
+                break
+            with suppress(OSError):
+                self._signal(b"B")
+        # No handles or in-flight transactions remain on a normal close. The
+        # parent can now wait for the driver without interrupting a save.
+        with suppress(OSError):
+            self._signal(b"S")
+        self._exit()
+
+    def _exit(self):
+        if _WINDOWS:
+            # WinFsp's fuse_exit needs a callback context. Trigger a fresh lookup.
+            with suppress(OSError):
+                (self.path / ".shutdown").stat()
+        else:
+            # libfuse installs its clean shutdown handler for SIGTERM.
+            os.kill(os.getpid(), signal.SIGTERM)
+
+
+class _WorkerFiles(_Files, _WorkerControl):
     def __init__(self, pool: Pool, path: Path, channel=None):
         super().__init__(pool)
         self.path = path
@@ -333,38 +383,6 @@ class _WorkerFiles(_Files):
                 self._released.wait_for(lambda: not self._handles, timeout=_RELEASE_GRACE)
             return super().stop(force=force)
 
-    def _signal(self, code):
-        if self._channel:
-            self._channel.send(code)
-        else:
-            os.write(1, code)
-
-    def init(self, path):
-        Thread(target=self._watch, daemon=True).start()
-        self._signal(b"R")
-
-    def _watch(self):
-        while True:
-            try:
-                command = self._channel.wait_close() if self._channel else os.read(0, 1)
-            except OSError:
-                command = b""
-            # EOF means the parent is gone. Finish any in-flight transaction
-            # before stopping the filesystem, even on this path.
-            if self.stop(force=not command):
-                break
-            with suppress(OSError):
-                self._signal(b"B")
-        # No handles or in-flight transactions remain on a normal close. The
-        # parent can now wait for the driver without interrupting a save.
-        with suppress(OSError):
-            self._signal(b"S")
-        self._exit()
-
-    def _exit(self):
-        # libfuse installs its clean shutdown handler for SIGTERM.
-        os.kill(os.getpid(), signal.SIGTERM)
-
 
 class _WinFspFiles(_WorkerFiles):
     """WinFsp runs DeleteFile cleanup before releasing its internal handle."""
@@ -375,10 +393,6 @@ class _WinFspFiles(_WorkerFiles):
     def __init__(self, pool: Pool, path: Path, channel=None):
         super().__init__(pool, path, channel)
         self._cleaned: set[int] = set()
-
-    def __call__(self, operation, *args):
-        # refuse.high dispatches by name. mfusepy calls the methods directly.
-        return getattr(self, operation)(*args)
 
     def _handle(self, fh: int, *, writing=False) -> Item:
         # A write or resize after a flush proves the handle is still active.
@@ -403,18 +417,6 @@ class _WinFspFiles(_WorkerFiles):
     def release(self, path, fh):
         self._cleaned.discard(fh)
         return super().release(path, fh)
-
-    def _exit(self):
-        # WinFsp's fuse_exit needs a callback context. Trigger a fresh lookup.
-        with suppress(OSError):
-            (self.path / ".shutdown").stat()
-
-    def getattr(self, path, fh=None):
-        if self._stopping:
-            from refuse.high import fuse_exit
-
-            fuse_exit()
-        return super().getattr(path, fh)
 
 
 def _binding():
@@ -480,17 +482,29 @@ def worker() -> int:
             start = pipe.readline(_MAX_STARTUP)
             if not start.endswith(b"\n"):
                 return 1
-            path, capacities, source = json.loads(start)
+            path, config, source = json.loads(start)
             if not re.fullmatch(r"BorrowSpace(?:-[0-9a-f]{24})?", source):
                 return 1
-            database = Path(path)
         mountpoint = Path.cwd() / "Borrow Space"
-        if not database.is_absolute() or not database.is_file():
-            return 1
-        fuse, options = _binding()
-        channel = relay.stdio_channel() if capacities else None
-        pool = Pool(database, peers=channel.start(capacities)) if channel else Pool(database)
-        fs = (_WinFspFiles if _WINDOWS else _WorkerFiles)(pool, mountpoint, channel)
+        if path is None:
+            from ..file_mount import _OneFile
+
+            # No database path or peer credentials cross to this worker.
+            name, size = config
+            fuse, options = _binding()
+            if not _WINDOWS:
+                options["ro"] = True
+            channel = relay.stdio_channel()
+            fs = _OneFile(mountpoint, channel, name, size)
+            channel.start({})
+        else:
+            database = Path(path)
+            if not database.is_absolute() or not database.is_file():
+                return 1
+            fuse, options = _binding()
+            channel = relay.stdio_channel() if config else None
+            pool = Pool(database, peers=channel.start(config)) if channel else Pool(database)
+            fs = (_WinFspFiles if _WINDOWS else _WorkerFiles)(pool, mountpoint, channel)
         try:
             fuse(
                 fs,
@@ -538,19 +552,13 @@ def _fixed_location(database: Path):
     return path
 
 
-class DriveMount:
-    """Mount once. Keep the worker alive until all file handles have closed."""
+class _MountProcess:
+    """A private worker, an isolated mountpoint and bounded pipe requests."""
 
     path: Path
 
-    def __init__(self, pool: Pool, *, persistent=False):
-        self._db = pool.path.absolute()
+    def __init__(self, *, persistent=False):
         self._persistent = persistent
-        self._peers = {
-            vault: peer
-            for vault, peer in getattr(pool, "peers", {}).items()
-            if not peer.closed and peer.vault_id == vault
-        }
         self._lock = Lock()
         self._send_lock = Lock()
         self._relaying = Event()
@@ -582,10 +590,10 @@ class DriveMount:
                 while code := pipe.read(1):
                     if code in (b"R", b"S", b"B"):
                         self._status.put(code)
-                    elif code == b"Q" and self._peers:
+                    elif code == self._request_code:
                         self._relaying.set()
                         try:
-                            self._send(relay.answer(self._peers, pipe.read))
+                            self._send(self._answer(pipe.read))
                         finally:
                             self._relaying.clear()
                     else:
@@ -597,14 +605,11 @@ class DriveMount:
             self._close_input()
             self._status.put(b"")
 
-    def start(self) -> DriveMount:
+    def start(self) -> Self:
         with self._lock:
             if self._closed or self._process:
                 raise RuntimeError("This mount already started or closed.")
-            capacities = {
-                vault: peer.free for vault, peer in self._peers.items() if not peer.closed
-            }
-            start = json.dumps([str(self._db), capacities, self._source]).encode("ascii") + b"\n"
+            start = json.dumps(self._startup()).encode("ascii") + b"\n"
             if len(start) > _MAX_STARTUP:
                 raise OSError(_HELP)
             env = os.environ.copy()
@@ -694,6 +699,28 @@ class DriveMount:
                 except Empty:
                     raise OSError(errno.EBUSY, _BUSY) from None
             self._cleanup()
+
+
+class DriveMount(_MountProcess):
+    """Mount once. Keep the worker alive until all file handles have closed."""
+
+    def __init__(self, pool: Pool, *, persistent=False):
+        self._db = pool.path.absolute()
+        super().__init__(persistent=persistent)
+        self._peers = {
+            vault: peer
+            for vault, peer in getattr(pool, "peers", {}).items()
+            if not peer.closed and peer.vault_id == vault
+        }
+
+        self._request_code = b"Q" if self._peers else None
+
+    def _startup(self):
+        capacities = {vault: peer.free for vault, peer in self._peers.items() if not peer.closed}
+        return str(self._db), capacities, self._source
+
+    def _answer(self, read):
+        return relay.answer(self._peers, read)
 
 
 if __name__ == "__main__":

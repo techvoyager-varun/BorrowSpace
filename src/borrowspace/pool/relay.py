@@ -1,4 +1,4 @@
-"""Relay sealed blocks over the existing mount worker's two anonymous pipes.
+"""Relay blocks or a single read-only file over the mount worker's anonymous pipes.
 
 The parent retains each authenticated Peer. No invitation, connection handle,
 filename or key is part of the block protocol. One request may be outstanding
@@ -20,6 +20,8 @@ from .blocks import BLOCK, OVERHEAD, check_id
 # Parent -> worker: A, status, free bytes, length, optional body.
 # R/B/S and C are the existing readiness, busy, stop and close control bytes.
 _REQUEST = struct.Struct("!c16s16sII")
+# A one-file mount has no vault or object operations, only an offset and byte count.
+_RANGE = struct.Struct("!QI")
 _REPLY = struct.Struct("!cQI")
 _MAX = BLOCK + OVERHEAD
 _OFFLINE = "Reconnect the wireless computer before accessing this file."
@@ -89,6 +91,20 @@ def answer(peers, read):
     return b"A" + _REPLY.pack(b"+", peer.free, len(data)) + data
 
 
+def answer_range(file, read):
+    """The parent alone selects the reader. Never expose exceptions or partial data."""
+    offset, length = _RANGE.unpack(_exact(read, _RANGE.size))
+    if not 0 < length <= BLOCK or offset + length > file.size:
+        raise _broken()
+    try:
+        data = file.read(offset, length)
+        if not isinstance(data, bytes) or len(data) != length:
+            raise _broken()
+    except Exception:
+        return b"A" + _REPLY.pack(b"-", 0, 0)
+    return b"A" + _REPLY.pack(b"+", 0, length) + data
+
+
 class Channel:
     """Worker side. Exactly one thread consumes stdin after the initial handshake."""
 
@@ -145,6 +161,29 @@ class Channel:
         finally:
             self._finish()
 
+    def _exchange(self, frame):
+        reply = Future()
+        with self._state:
+            if self.closed:
+                raise _broken()
+            self._reply = reply
+        try:
+            self.send(frame)
+            return reply.result()
+        except OSError:
+            self._finish()
+            raise _broken() from None
+        finally:
+            with self._state:
+                self._reply = None
+
+    def read_range(self, offset, length):
+        with self._request_lock:
+            status, _, data = self._exchange(b"F" + _RANGE.pack(offset, length))
+            if status != b"+" or len(data) != length:
+                raise _broken()
+            return data
+
     def request(self, peer, op, oid, offset, length, body=b""):
         _check(op, offset, length)
         frame = (
@@ -155,20 +194,9 @@ class Channel:
             + body
         )
         with self._request_lock:
-            reply = Future()
-            with self._state:
-                if peer.closed:
-                    raise OSError(errno.EIO, _OFFLINE)
-                self._reply = reply
-            try:
-                self.send(frame)
-                status, peer.free, data = reply.result()
-            except OSError:
-                self._finish()
-                raise _broken() from None
-            finally:
-                with self._state:
-                    self._reply = None
+            if peer.closed:
+                raise OSError(errno.EIO, _OFFLINE)
+            status, peer.free, data = self._exchange(frame)
             if status != b"+":
                 if status == b"!":
                     peer.close()

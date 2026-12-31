@@ -25,7 +25,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from .. import APP_NAME
+from .. import APP_NAME, open_with
+from ..file_mount import FileMount
 from ..transfer import Halt
 from ..views import GB
 from ..widgets import amount, box, button, line, row, text
@@ -378,14 +379,31 @@ class VirtualDrive(QDialog):
             "See which files would still open with certain drives disconnected."
         )
         layout.addWidget(row((self.detail, 1), self.access_check))
-        self.browser = button("Open in browser", self.open_browser, "dark", "open")
+        self.open_with_button = button("Open with…", self.choose_app, "dark", "open")
+        self.open_with_button.setToolTip("Choose a desktop app to read this file")
+        open_with.attach(
+            self.files,
+            lambda: self.choose_app(automatic=True),
+            self.choose_app,
+            self.open_with_button.isEnabled,
+        )
+        self.browser = button("Open in browser", self.open_browser)
         self.folder = button("Open as folder", self.open_folder)
         self.folder.setToolTip("Read-only folder for one file. Requires rclone and a mount driver.")
         self.save = button("Save a copy", self.save_copy)
         self.check = button("Verify", self.verify)
         self.remove = button("Delete", self.delete, "delete")
         layout.addWidget(
-            row(self.browser, self.folder, None, self.save, self.check, self.remove, gap=6)
+            row(
+                self.open_with_button,
+                self.browser,
+                self.folder,
+                None,
+                self.save,
+                self.check,
+                self.remove,
+                gap=6,
+            )
         )
 
     def storage_page(self):
@@ -754,7 +772,7 @@ class VirtualDrive(QDialog):
     def select(self):
         item = self.files.selected()
         ready = bool(item and item.online)
-        for b in (self.folder, self.save, self.check, self.remove):
+        for b in (self.open_with_button, self.folder, self.save, self.check, self.remove):
             b.setEnabled(ready)
         self.browser.setEnabled(ready and Path(item.name).suffix[1:].lower() in _INLINE)
         if not self.drives:
@@ -1141,9 +1159,17 @@ class VirtualDrive(QDialog):
     def open_folder(self):
         self.open_file(as_folder=True)
 
-    def open_file(self, *, as_folder):
+    def choose_app(self, *, automatic=False):
+        item = self.files.selected()
+        if not item or not item.online or self.job or self.bridge or self.mount:
+            return
+        choice = open_with.choose(self, item.name, automatic=automatic)
+        if choice and item == self.files.selected():
+            self.open_file(as_folder=False, choice=choice)
+
+    def open_file(self, *, as_folder, choice=None):
         item, pool, failed = self.files.selected(), self.pool, self.read_error
-        if not item or not item.online:
+        if not item or not item.online or self.job or self.bridge or self.mount:
             return
         failed.clear()
 
@@ -1159,16 +1185,24 @@ class VirtualDrive(QDialog):
                         failed.set()
                         raise
 
-                bridge = Access(item.name.rsplit("/", 1)[-1], item.size, read).start()
+                bridge = Access(item.name.rsplit("/", 1)[-1], item.size, read)
                 rollback.callback(bridge.close)
-                mount = Mount(bridge.root_url).start() if as_folder else None
+                if choice and not choice.viewer.streams:
+                    mount = FileMount(bridge).start()
+                else:
+                    bridge.start()
+                    mount = Mount(bridge.root_url).start() if as_folder else None
                 rollback.pop_all()
                 return bridge, mount, reader
 
         self.work(
-            "Opening a read-only folder" if as_folder else "Opening a local link",
+            "Opening in app"
+            if choice
+            else "Opening a read-only folder"
+            if as_folder
+            else "Opening a local link",
             start,
-            self.access_ready,
+            lambda access: self.access_ready(access, choice),
         )
 
     def mount_drive(self, *, automatic=False):
@@ -1201,12 +1235,20 @@ class VirtualDrive(QDialog):
 
         self.work("Mounting drive", start, self.access_ready)
 
-    def access_ready(self, access):
+    def access_ready(self, access, choice=None):
         self.bridge, self.mount, self.reader = access
         self.controls.setEnabled(False)
         self.stop.setText("Unmount" if self.mount else "Close link")
         self.clock.start()
-        if self.mount:
+        if choice:
+            if not choice.open(self, self.bridge, self.mount):
+                self.end_access()
+                return
+            self.note.setText(
+                f"Read only in {choice.viewer.label}. Keep this window open. "
+                f"Close the file in the app before choosing {self.stop.text()}."
+            )
+        elif self.mount:
             mode = "Read-only folder" if self.bridge else "Writable drive"
             self.note.setText(f"{mode} · {self.mount.path}\nClose open files before unmounting.")
             self.note.setTextInteractionFlags(Qt.TextSelectableByMouse)

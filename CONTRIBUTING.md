@@ -94,6 +94,7 @@ no spare drive.
 | Change saved progress or history | [SQLite journal](src/borrowspace/journal.py) | [Migration and retention](tests/test_journal.py) · [Restart](tests/test_process_recovery.py) |
 | Fix a sorted selection or progress display | [Window](src/borrowspace/window.py) · [Tables](src/borrowspace/views.py) · [Widgets](src/borrowspace/widgets.py) | [Working copies](tests/test_access.py) · [Large lists](tests/test_large_ui.py) |
 | Test a wireless connection or a media seek | [Peer connection](src/borrowspace/wireless/peer.py) · [On-demand access](src/borrowspace/wireless/access.py) | [Pairing and storage](tests/test_wireless_peer.py) · [Reading ranges](tests/test_wireless_access.py) |
+| Open one file in a desktop app | [Chooser](src/borrowspace/open_with.py) · [Viewers](src/borrowspace/viewers.py) · [Read-only mount](src/borrowspace/file_mount.py) | [Qt actions](tests/test_open_with.py) · [File access](tests/test_file_mount.py) · [Windows](tests/test_viewers_windows.py) · [macOS and Linux](tests/test_viewers_unix.py) |
 | Dashboard and storage rules | [Overview](src/borrowspace/pool/overview.py) · [Balance](src/borrowspace/pool/balance.py) · [Replacement](src/borrowspace/pool/replacement.py) | [Dashboard](tests/test_pool_dialog.py) · [Data safety](tests/test_balance.py) · [Controls](tests/test_balance_ui.py) |
 | Nested mounted folders | [Directory operations](src/borrowspace/pool/tree.py) · [Startup](src/borrowspace/pool/mount_preferences.py) | [Trees and recovery](tests/test_pool_tree.py) · [Driver](tests/test_pool_mount.py) |
 | Discovery and background sharing | [Discovery](src/borrowspace/wireless/nearby.py) · [Tray](src/borrowspace/wireless/background.py) | [Handoff](tests/test_nearby.py) · [Shutdown](tests/test_sharing_ui.py) |
@@ -159,6 +160,19 @@ uv run --frozen pytest -q -rs -k "pool or mobility or relocate or swap_crash"
 | [Swap or return](docs/STORAGE-TOOLS.md#return-space) | Verify both files across a restart. Test a failed kit save and ensure cleanup keeps the prior blocks until the new kit is available. |
 | Catalog backups | Recover into a fresh empty library. Test a wrong password, missing drive and changed block. Verify that failed recovery leaves the library empty. |
 | A writable mount | Check the [native mount test](docs/BUILD.md#test-the-virtual-drive). Close active files before unmounting. Report the filesystem driver, version and platform. |
+
+### Test Open with
+
+```sh
+uv run --frozen pytest -q -rs tests/test_open_with.py tests/test_file_mount.py tests/test_viewers_windows.py tests/test_viewers_unix.py
+```
+
+Check [driver setup and native test coverage](docs/BUILD.md#test-the-virtual-drive)
+when a platform check skips. For a manual check, use disposable files in
+**Virtual drive** and **Wireless**. Try both [Direct stream and a read-only
+path](docs/USING-FILES.md#open-with). Verify that cancelling keeps the
+selection, a remembered viewer survives restart and closing access stops
+new reads. Include the platform, viewer and driver versions in your report.
 
 ### Test wireless sharing
 

@@ -5,14 +5,14 @@
 
 # Pause and resume a transfer
 
-[Install 0.6.2](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [Check offline access](STORAGE-TOOLS.md#check-which-files-will-open)
+[Install 0.7.0](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [Check offline access](STORAGE-TOOLS.md#check-which-files-will-open)
 
 Open **Virtual drive → Files → Transfers** or **Tools → Transfers**.
 The number beside **Transfers** counts unfinished jobs across sessions.
 The queue keeps unfinished imports and supported HTTPS downloads across
 restarts. Each completed file appears in **Files**. Originals stay in place.
 
-[Start](#start-a-transfer) · [File batches](#resume-part-of-a-batch) · [Restart](#resume-after-a-restart) · [Add storage](#finish-on-another-drive) · [Troubleshoot](#if-a-transfer-stops) · [Privacy](#what-stays-on-disk)
+[Before downloading](#before-downloading-a-file) · [Already downloading](#already-downloading-in-another-app) · [Start](#start-a-transfer) · [File batches](#resume-part-of-a-batch) · [Restart](#resume-after-a-restart) · [Add storage](#finish-on-another-drive) · [Troubleshoot](#if-a-transfer-stops) · [Privacy](#what-stays-on-disk)
 
 > [!IMPORTANT]
 > Starting a resumable transfer upgrades the library catalog to format 3.
@@ -21,6 +21,51 @@ restarts. Each completed file appears in **Files**. Originals stay in place.
 > Finishing or discarding the job leaves the catalog at format 3.
 > A recovery kit uses format 3 only when it includes extra block copies.
 > Keep independent copies of your files.
+
+## Before downloading a file
+
+For a new movie, PDF, ZIP or other file, decide which app will manage the download.
+[Set up storage](VIRTUAL-DRIVE.md#set-up-the-drive) on the laptop first.
+Add a folder on a USB drive or pair a computer on Wi-Fi. Leave space
+for the encrypted parts, filesystem overhead and the drive reserve.
+
+| Where the download starts | Where to save | Who can resume it? |
+| --- | --- | --- |
+| **Files → Transfers → Download** | Enter the [direct public HTTPS link](#which-links-work) and a name such as `Trip.mp4`. | Borrow Space, if the server supports resume. |
+| **Files → Download** | Use a direct public HTTPS link with a known file size. | This is a one-time transfer. Start again if it stops. |
+| Browser or another downloader | Choose [**Mount drive**](MOUNT.md) first. Have the app ask where to save, then choose the mounted folder. | The downloading app, if it supports resuming to that path. |
+
+The first two routes need no filesystem driver. Use the browser for a
+site that requires sign-in. A page address or a streaming player link
+may not point to a downloadable file. Keep Borrow Space running and
+all necessary locations connected. A browser may still need local
+cache space. After a browser download finishes, close the file and
+choose **Unmount** before returning to **Files**.
+
+## Already downloading in another app?
+
+A browser download already saving to your laptop stays on that disk.
+Borrow Space cannot adopt a partial file or redirect the remaining bytes.
+
+1. **If the file fits**, let the download finish. Close the file. Choose
+   **Virtual drive → Files → Add files**, then **Verify**. Importing
+   keeps the original, so allow room for any new parts on that disk.
+2. **If the disk is filling up**, pause in the browser if possible. Use
+   [Make space](INSTALL.md#make-room-for-an-update) on a different folder
+   of closed, backed-up files on that disk. Leave the download folder and
+   all temporary files alone. Resume in the original app.
+3. **If you need the download itself split across drives**, start a new
+   download with one of the methods above. It starts from the beginning.
+   Keep the previous partial download until you know the new route works.
+
+For example, if a browser has saved 2 GB of a 10 GB file to a normal
+Downloads folder, adding a USB drive cannot move the last 8 GB there.
+If you started that same job in **Transfers**, you can instead
+[finish on another drive](#finish-on-another-drive).
+
+Once the completed file is in **Files**, choose **Verify** and then
+[Open with…](USING-FILES.md#open-with). Keep the devices holding its
+parts connected. Back up the library and the data independently.
 
 ## Start a transfer
 

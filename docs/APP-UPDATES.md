@@ -9,12 +9,13 @@ Check your version in **Guide**. Update each computer separately.
 
 | Your version | How to get an update |
 | --- | --- |
-| **0.6.2** | Look for the [update notice](#update-from-the-notice) when you open Borrow Space. You can also choose **Guide → App updates → Check now**. |
+| **0.6.2 or later** | Look for the [update notice](#update-from-the-notice) when you open Borrow Space. You can also choose **Guide → App updates → Check now**. |
 | **0.6.0 or 0.6.1** | Open **Guide → App updates → Check now**. [Follow the steps below](#check-once). Automatic checks are off unless you enabled them. |
 | **0.5.0 or earlier** | [Install a newer version manually](INSTALL.md#upgrade) once to get the in-app updater. |
 
-**Before updating**, finish transfers, close file links, unmount the virtual
-drive and stop sharing. Back up your files and save a fresh recovery kit.
+**Before updating**, finish transfers and close any files in other apps.
+In Borrow Space, choose **Close link**, **Unmount** or **Close file** and
+stop sharing. Back up your files and save a fresh recovery kit.
 Check the [library compatibility notes](INSTALL.md#what-changes-for-an-existing-library).
 
 ## Check once
@@ -49,7 +50,7 @@ To stay portable, [get the ZIP manually](INSTALL.md#windows-portable).
 Open **Guide → App updates** on each computer to choose how it checks
 for releases.
 
-| Setting in 0.6.2 | Default | Effect |
+| Setting in 0.6.2 and later | Default | Effect |
 | --- | --- | --- |
 | **Check for updates automatically** | On | Clear this to stop startup and daily checks. You can still choose **Check now**. |
 | **Download verified updates automatically** | Off | Enable this to fetch a package automatically up to once a day. You still choose when to install. |

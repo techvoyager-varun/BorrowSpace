@@ -9,13 +9,19 @@
 
 <p align="center">
   <a href="#downloads"><strong>Download</strong></a> &nbsp; / &nbsp;
-  <a href="#explore-your-library">Watch the new demo</a> &nbsp; / &nbsp;
+  <a href="#open-with">Open with</a> &nbsp; / &nbsp;
+  <a href="#where-should-i-download-a-file">Save a download</a> &nbsp; / &nbsp;
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo">Watch the demo</a> &nbsp; / &nbsp;
   <a href="docs/INSTALL.md">Install</a> &nbsp; / &nbsp;
   <a href="docs/WIRELESS-DRIVE.md">Split a file</a> &nbsp; / &nbsp;
   <a href="docs/VIRTUAL-DRIVE.md">Virtual drive</a> &nbsp; / &nbsp;
   <a href="docs/USING-FILES.md">Use a file</a> &nbsp; / &nbsp;
   <a href="docs/RECOVERY.md">Recover files</a>
 </p>
+
+**New in 0.7.0** · [Open a stored file in your own app](#open-with).
+Play a movie split across USB drives and Wi-Fi, read a PDF or browse a
+ZIP without restoring the whole file first.
 
 ## Downloads
 
@@ -25,12 +31,12 @@ Simulate restore** to explore the app before connecting a drive.
 
 | Platform | Processor | Download | First launch |
 | :--- | :--- | :--- | :--- |
-| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
-| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
-| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
-| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
+| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
+| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
+| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
+| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
 
-[Release 0.6.2](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.2) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
+[Release 0.7.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.7.0) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
 
 [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify) · [Find Borrow Space on my computer](docs/INSTALL.md#open-the-app) · [Signed updates](docs/APP-UPDATES.md)
 
@@ -39,15 +45,57 @@ The Mac build is ad hoc signed without Apple notarization. The app's
 update check verifies a separately signed list of package checksums.
 
 > [!IMPORTANT]
-> **Already on 0.6.0 or 0.6.1?** Open **Guide → App updates → Check now**.
-> Download and install 0.6.2 on each computer. Future releases appear in
-> the app at startup unless you turned off [automatic checks](docs/APP-UPDATES.md#automatic-downloads).
+> **On 0.6.2?** Choose **Update now** in the [startup notice](docs/APP-UPDATES.md#update-from-the-notice).
+> On any **0.6.x** version, you can use **Guide → App updates → Check now**.
+> Update each computer separately. To stay portable on Windows, use the ZIP.
 >
-> **On 0.5.0 or earlier?** [Install 0.6.2 manually](docs/INSTALL.md#upgrade)
+> **On 0.5.0 or earlier?** [Install 0.7.0 manually](docs/INSTALL.md#upgrade)
 > on each computer. Back up your files and save a separate
 > [recovery kit](docs/VIRTUAL-DRIVE.md#recover-the-library). Creating the first
 > folder through a writable mount upgrades the library to format 4.
 > Versions 0.5.0 and earlier cannot reopen it, even if you later remove that folder.
+
+## Where should I download a file?
+
+[Add storage](docs/VIRTUAL-DRIVE.md#set-up-the-drive) before you start.
+Borrow Space leaves your usual Downloads folder on the same disk.
+
+| Where you are | What to do |
+| :--- | :--- |
+| I have a direct public HTTPS link | Open **Virtual drive → Files → Transfers → Download**. Paste the link and enter the filename with its extension. [Check which links can resume](docs/TRANSFERS.md#which-links-work). |
+| I want to use my browser | Choose [**Mount drive**](docs/MOUNT.md) first. In the browser’s **Save as** window, choose the mounted folder. Keep it mounted until the download finishes. |
+| My browser is already downloading | Keep the partial file in place. Borrow Space can’t take over that download. If space is low, pause it and [free room using other closed files](docs/TRANSFERS.md#already-downloading-in-another-app). |
+| I already have the complete file | Close it, choose **Files → Add files**, then **Verify**. The import leaves the original in place. |
+
+## Open with
+
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo"><img src="site/public/open-with.webp" width="840" alt="Watch how to choose an app and end read-only access in Borrow Space 0.7.0."></a>
+</p>
+
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo"><strong>Watch Open with</strong></a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/open-with.mp4">Download the MP4</a>
+</p>
+
+1. In **Virtual drive → Files**, select a file stored on local drives, USB
+   drives or computers on Wi-Fi. For a whole file stored on another computer,
+   select it in **Wireless** on the borrowing computer.
+2. Choose **Open with…**, pick an installed app and click **Open**.
+   You can remember a viewer for that file type in Borrow Space without
+   changing your system defaults.
+3. Leave Borrow Space open and keep the storage connected. Close the file
+   in the viewer, then choose **Close link** or **Unmount** in Virtual drive,
+   or **Close file** in Wireless.
+
+| What you’re opening | What to choose |
+| :--- | :--- |
+| An MP4, MKV or MP3 | Choose VLC or mpv marked **Direct stream**. The player uses a temporary link on this computer without a filesystem driver. |
+| A PDF, photo or ZIP | Choose a reader, image viewer or archive manager. A [filesystem driver](docs/USING-FILES.md#desktop-app-requirements) gives the app a read-only path to just that file. Extract archive entries to a separate folder. |
+
+Borrow Space verifies the parts it reads. The viewer may cache the whole
+file. Use **Save a copy** for edits.
+
+[Choosing and remembering apps](docs/USING-FILES.md#open-with) · [Privacy](docs/PRIVACY.md#open-with) · [Troubleshooting](SUPPORT.md#open-with)
 
 ## Explore your library
 
@@ -123,7 +171,8 @@ extra space for encryption and the filesystem. Your plan depends on your drives.
 
 Borrow Space reads a verified local copy of a part first when one is
 available. If the only copy is on a computer that goes offline, the
-viewer may stop loading. Close the link, [reconnect the computer](docs/WIRELESS-DRIVE.md#reconnect-a-computer)
+viewer may stop loading. Close the PDF, choose **Unmount** or **Close link**,
+[reconnect the computer](docs/WIRELESS-DRIVE.md#reconnect-a-computer)
 and reopen the PDF. For travel, use **Take files offline** and **Test
 offline** before you disconnect.
 
@@ -160,7 +209,7 @@ to a scene without copying the whole video back.
 
 ### Try it over Wi-Fi
 
-Install **0.6.2 on both computers** and use a trusted private network.
+Install **0.7.0 on both computers** and use a trusted private network.
 Keep both computers awake. Start with a small, backed-up file.
 
 | Step | Where | What to do |
@@ -169,7 +218,7 @@ Keep both computers awake. Start with a small, backed-up file.
 | 2 | Laptop | Open **Virtual drive → Storage**. Set **5 GB**, choose **Add folder** and select a local folder. |
 | 3 | Laptop | Set **16 GB** and choose **Add computer**. Enter the desktop’s single-use invitation privately or [connect nearby](docs/SHARING.md#connect-nearby). Compare the **Storage ID** on both screens. |
 | 4 | Laptop | Open **Files → Transfers**. Choose **Import files** or **Download** for a [supported HTTPS link](docs/TRANSFERS.md#which-links-work). |
-| 5 | Laptop | Select the completed file, choose **Verify**, then **Open in browser** for a supported video or PDF. |
+| 5 | Laptop | Select the completed file, choose **Verify**, then [Open with…](#open-with) for a desktop app or **Open in browser** for a supported video or PDF. |
 
 **Why 16 GB?** A 20 GB file uses about 5 GB locally and 15 GB remotely.
 The extra allowance covers encryption and block rounding. Limits are
@@ -205,7 +254,7 @@ or [prepare offline copies](#take-files-with-you) first.
 | I want to… | Open |
 | :--- | :--- |
 | Download a single file across computers or drives | [Virtual drive](docs/WIRELESS-DRIVE.md#add-or-download-a-file) |
-| Read a file in a desktop app | [Open as folder](docs/WIRELESS-DRIVE.md#open-a-file) for read-only access |
+| Read a file in a desktop app | [Open with…](#open-with) for read-only access |
 | Save directly from a compatible app | [Mount drive](docs/VIRTUAL-DRIVE.md#writable-mounts) with an optional driver, currently experimental |
 | Carry one file across smaller drives | [Take files offline](#take-files-with-you) with the original laptop and its library |
 | Store whole files on a second computer and free laptop space | [Wireless](#borrow-space-from-another-computer) |
@@ -277,9 +326,9 @@ choose [Virtual drive](#one-file-across-computers) on the laptop.
 each remote copy against its original before removing that original.
 
 The host stores encrypted data under random names. The borrowing computer
-holds the keys. Read text and bytes in the app, open supported media in a
-browser or [mount one file read-only](docs/WIRELESS.md#open-as-folder) with
-optional software. Other apps can cache or download the entire file.
+holds the keys. Read text and bytes in the app, select [Open with…](#open-with)
+for a desktop viewer or open supported media in a browser.
+Other apps can cache or download the entire file.
 
 ## Make room for an update
 

@@ -11,11 +11,11 @@
     <meta property="og:title" content="Borrow Space — Make room. Get it back.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://techvoyager-varun.github.io/BorrowSpace/">
-    <meta property="og:description" content="Open one file across several computers. Check which files need each drive before you unplug it. Free and open source for Windows, macOS and Linux.">
+    <meta property="og:description" content="Store a file across drives and computers on Wi-Fi. Browse a ZIP, read a PDF or play a video in VLC. Free and open source for Windows, macOS and Linux.">
     <meta property="og:image" content="https://techvoyager-varun.github.io/BorrowSpace/stack.png">
     <meta property="og:image:alt" content="Three Borrow Space drives stacked in orange, ivory and graphite">
     <link rel="license" href="./third-party.txt">
-    <meta name="description" content="Combine laptop storage with a USB drive or a computer on your Wi-Fi. Find your files, move data between devices and check what will open offline.">
+    <meta name="description" content="Combine laptop storage with a USB drive or a computer on Wi-Fi. Open files in your usual apps and check what you can take offline.">
     <title>Borrow Space — Share storage across drives and computers</title>
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./src/style.css">
@@ -31,6 +31,9 @@
       </symbol>
       <symbol id="save" viewBox="0 0 20 20">
         <path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      </symbol>
+      <symbol id="file-outline" viewBox="0 0 48 56">
+        <path d="M31 3H9a4 4 0 0 0-4 4v42a4 4 0 0 0 4 4h30a4 4 0 0 0 4-4V15ZM31 3v12h12"/>
       </symbol>
       <symbol id="github" viewBox="0 0 24 24" fill="currentColor">
         <path d="M12 .68A11.6 11.6 0 0 0 8.34 23.3c.58.1.79-.25.79-.56v-2.16c-3.23.71-3.91-1.38-3.91-1.38-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.75.4-1.26.74-1.55-2.58-.29-5.29-1.29-5.29-5.74 0-1.27.45-2.31 1.2-3.12-.12-.29-.52-1.47.11-3.07 0 0 .98-.31 3.19 1.19a11 11 0 0 1 5.82 0c2.21-1.5 3.18-1.19 3.18-1.19.64 1.6.24 2.78.12 3.07.75.81 1.19 1.85 1.19 3.12 0 4.46-2.72 5.44-5.3 5.73.42.36.79 1.07.79 2.15v3.19c0 .31.21.67.8.56A11.61 11.61 0 0 0 12 .68Z"/>
@@ -59,9 +62,9 @@
       <section class="product" aria-labelledby="title">
         <div class="intro">
           <h1 id="title">Make room.<br>Get it back<span>.</span></h1>
-          <p class="lede">Store <a href="#virtual-drive">one file across several computers</a> on Wi-Fi. Add USB drives too. Open it on your laptop and choose what to take offline.</p>
+          <p class="lede">Store <a href="#virtual-drive">one file across several computers</a> on Wi-Fi or use a USB drive. <a href="#open-with">Open it in your usual app</a> and choose what to take offline.</p>
           <div class="actions">
-            <a class="button download" href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-windows-x64-setup.exe">
+            <a class="button download" href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-windows-x64-setup.exe">
               <svg aria-hidden="true"><use href="#windows"/></svg>
               Download for Windows
             </a>
@@ -73,18 +76,18 @@
             </button>
           </div>
           <div class="meta">
-            <a class="version" href="https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.2" aria-label="Release notes for version 0.6.2">v0.6.2 <svg aria-hidden="true" class="arrow"><use href="#external"/></svg></a>
+            <a class="version" href="https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.7.0" aria-label="Release notes for version 0.7.0">v0.7.0 <svg aria-hidden="true" class="arrow"><use href="#external"/></svg></a>
             <span>Unsigned x64 EXE</span>
             <a class="all-downloads" href="#downloads">All downloads
               <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v13m-5-5 5 5 5-5" stroke="currentColor" stroke-width="1.7" fill="none"/></svg>
             </a>
             <a class="upgrade-link" href="#upgrade">Upgrading?</a>
           </div>
-          <a class="preview-link" href="#overview-demo" aria-haspopup="dialog" hidden>
+          <a class="preview-link" href="#open-with-demo" aria-haspopup="dialog" hidden>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 18 10 4 18Z" fill="currentColor"/></svg>
-            Watch the walkthrough <span>39s</span>
+            Watch the Open with demo <span>24s</span>
           </a>
-          <noscript><a href="./overview.mp4">Watch the 0.6.0 walkthrough</a></noscript>
+          <noscript><a href="./open-with.mp4">Watch the Open with demo (MP4)</a></noscript>
         </div>
         <figure class="model" id="stack" aria-label="Three stacked drives. The orange drive moves files to the white and graphite drives in this simulation.">
           <div class="registration" aria-hidden="true"></div>
@@ -113,10 +116,80 @@
         </div>
       </section>
 
+      <section class="offline" id="open-with" aria-labelledby="open-with-title">
+        <div class="travel">
+          <div>
+            <span class="micro">New in 0.7.0</span>
+            <h2 id="open-with-title">Open with your apps</h2>
+            <p>Read a file without restoring it first. Select one file in <a href="#virtual-drive">Virtual drive → Files</a> or your <a href="#wireless">Wireless</a> library. Choose <strong>Open with…</strong>, pick an installed app and click <strong>Open</strong>.</p>
+            <p>Borrow Space verifies the parts your app requests. Keep the drives connected and computers awake. The file is read-only. For edits, choose <strong>Save a copy</strong>.</p>
+            <a class="guide-link" href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md#open-with">
+              Open with guide <svg class="arrow" aria-hidden="true"><use href="#external"/></svg>
+            </a>
+          </div>
+          <figure>
+            <button class="watch film" type="button" aria-controls="open-with-demo" aria-haspopup="dialog" hidden>
+              <img src="./open-with.webp" alt="" width="1600" height="900">
+              <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 18 10 4 18Z" fill="currentColor"/></svg>Play Open with demo <small>0:24</small></span>
+            </button>
+            <noscript><a href="./open-with.mp4">Download the Open with demo (MP4)</a></noscript>
+            <figcaption>Choose a PDF reader and stream a video with VLC. This 0.7.0 walkthrough simulates storage and app launches.</figcaption>
+          </figure>
+          <dl class="viewers">
+            <div>
+              <dt>
+                <svg class="diagram" viewBox="0 0 48 56" aria-hidden="true">
+                  <use href="#file-outline"/>
+                  <path class="accent" d="M16 4h4m0 5h4m-8 5h4m0 5h4m-8 5h4m-3 6h6l2 10H15Z"/>
+                </svg>
+                Browse a ZIP
+              </dt>
+              <dd>Choose <strong>7-Zip File Manager</strong> or another archive viewer. Extract just the entry you need to a separate folder. Some apps unpack the entire ZIP.</dd>
+            </div>
+            <div>
+              <dt>
+                <svg class="diagram" viewBox="0 0 48 56" aria-hidden="true">
+                  <use href="#file-outline"/>
+                  <path d="M14 24h20M14 32h20M14 40h11"/>
+                  <path class="accent" d="M14 15h8"/>
+                </svg>
+                Read a PDF
+              </dt>
+              <dd>Pick your PDF reader and jump to the page you need. Borrow Space mounts just the selected file. The reader may still read or cache the whole PDF.</dd>
+            </div>
+            <div>
+              <dt>
+                <svg class="diagram" viewBox="0 0 48 56" aria-hidden="true">
+                  <use href="#file-outline"/>
+                  <path class="solid" d="M19 23v16l13-8Z"/>
+                </svg>
+                Play a video
+              </dt>
+              <dd>Choose <strong>VLC</strong> or <strong>mpv</strong> marked <strong>Direct stream</strong>. The player uses a temporary link on this computer. Play and seek without a filesystem driver.</dd>
+            </div>
+          </dl>
+        </div>
+        <details>
+          <summary>Do ZIPs and PDFs need a driver?</summary>
+          <p>Yes. For apps without <strong>Direct stream</strong>, install the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md#desktop-app-requirements">filesystem driver</a> on the computer opening the file. Use <strong>WinFsp 2.2 or later</strong> on Windows, <strong>macFUSE</strong> on macOS or <strong>FUSE 3</strong> with <code>fusermount3</code> and access to <code>/dev/fuse</code> on Linux.</p>
+          <p><strong>Open with…</strong> mounts one file read-only without rclone. The separate <strong>Open as folder</strong> option also needs rclone. Without a driver, try <strong>Open in browser</strong> for a supported PDF, image or video.</p>
+        </details>
+        <details>
+          <summary>How do I choose or remember a viewer?</summary>
+          <p>Right-click a file in either library or in <strong>Virtual drive → Overview</strong> and select <strong>Open with…</strong>. You can also start from the Wireless <strong>Read</strong> screen. If your viewer is missing, use <strong>Choose another app…</strong> and select a trusted installed program.</p>
+          <p>Tick <strong>Always use this app</strong> to remember it for that extension in Borrow Space. Double-click a PDF or video to use your saved viewer or the system default when available. For ZIPs, choose a viewer first.</p>
+        </details>
+        <details>
+          <summary>How do I end access?</summary>
+          <p>Keep Borrow Space open while you read. Close the file in the viewer first. In <strong>Virtual drive</strong>, choose <strong>Unmount</strong> for a mounted file or <strong>Close link</strong> for a stream. In <strong>Wireless</strong>, choose <strong>Close file</strong>.</p>
+          <p>Other programs on this computer may see a temporary link. Closing access leaves any copies, extracted files and viewer caches in place.</p>
+        </details>
+      </section>
+
       <section class="offline" id="overview" aria-labelledby="overview-title">
         <div class="travel">
           <div>
-            <span class="micro">Improved in 0.6.2</span>
+            <span class="micro">Virtual drive overview</span>
             <h2 id="overview-title">Where’s that file?</h2>
             <p>Overview shows when a file needs another access test. If a computer stops responding, Borrow Space can try a verified copy on another device.</p>
             <p>Open <strong>Virtual drive → Overview</strong>. Pick a location to filter the list. Select a file to see where its parts live, then choose <strong>Check access</strong> to see what you can leave behind.</p>
@@ -233,7 +306,8 @@
           <a class="guide-link" href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/WIRELESS-DRIVE.md">
             Setup guide <svg class="arrow" aria-hidden="true"><use href="#external"/></svg>
           </a>
-          <a class="more-hosts" href="#more-computers">Using three or more computers?</a>
+          <a class="setup-link" href="#file-downloads">Before or after starting a download?</a>
+          <a class="setup-link" href="#more-computers">Using three or more computers?</a>
           <figure class="split">
             <figcaption>
               <span class="micro">Two locations</span>
@@ -277,10 +351,16 @@
             <li class="wifi-step">On the second computer, open <strong>Wireless</strong>. Allow <span id="host-cap">16 GB</span>, choose <strong>Share space</strong> and pick a private folder. Send the single-use invitation privately to your laptop.</li>
             <li class="wifi-step">Back in Storage on the laptop, set the limit to <span id="wifi-cap">16 GB</span>. Choose <strong>Add computer</strong>, paste the invitation within 10 minutes and connect. Compare the Storage ID on both screens.</li>
             <li id="usb-step" hidden>Connect your USB drive. Set the next limit to <span id="usb-cap">16 GB</span> and choose <strong>Add folder</strong> again. Pick a private folder on the USB drive.</li>
-            <li>In <strong>Tools → New file placement</strong>, select <strong>Spread across locations</strong> for this example. Choose <strong>Files → Transfers</strong> for resumable imports or supported public HTTPS downloads. For a one-time transfer, use <strong>Files → Download</strong> or <strong>Add files</strong>.</li>
-            <li>Choose <strong>Verify</strong>, then <strong>Open in browser</strong> for supported media and PDFs. Speed depends on the network, drives and player. Keep the temporary link private and choose <strong>Close link</strong> when finished.</li>
+            <li>In <strong>Tools → New file placement</strong>, select <strong>Spread across locations</strong> for this example. Check <strong>Available</strong> before starting your download or import.</li>
           </ol>
-          <section class="hosts" id="more-computers" aria-labelledby="hosts-title">
+          <section class="setup-note" id="file-downloads" aria-labelledby="file-downloads-title">
+            <h3 id="file-downloads-title">When to use Borrow Space</h3>
+            <p><strong>Before downloading.</strong> Choose <strong>Files → Transfers → Download</strong>. Paste a direct public HTTPS link that works without sign-in or cookies. The server must supply a file size and a strong version tag (ETag). <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/TRANSFERS.md#which-links-work">Resuming</a> also needs byte ranges. For a one-time download with a known size, use <strong>Files → Download</strong>.</p>
+            <p><strong>Need a browser?</strong> Install the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md#writable-mounts">filesystem driver</a> and choose <strong>Mount drive</strong> first. In the browser’s <strong>Save as</strong> dialog, select the mounted drive. Resume support depends on the browser. Wait for the download to finish and close the file before choosing <strong>Unmount</strong>.</p>
+            <p><strong>Already downloading elsewhere?</strong> Borrow Space can’t take over another app’s partial file. Leave it in place. If space is tight, pause the download and use <a href="#how">Make space</a> on a separate folder of <strong>other closed files</strong> you’ve backed up. Resume in the original app.</p>
+            <p><strong>After downloading.</strong> If the file is in your usual Downloads folder, close it and choose <strong>Files → Add files</strong>. The original stays in place. Once the file is in Virtual drive, select it and choose <strong>Verify</strong>, then <a href="#open-with">Open with…</a> or <strong>Open in browser</strong> for supported media and PDFs.</p>
+          </section>
+          <section class="setup-note" id="more-computers" aria-labelledby="hosts-title">
             <h3 id="hosts-title">Three computers, one file</h3>
             <p>Your laptop owns the library and opens the file. Two desktops can lend space at the same time. For example, a <strong>24 GB</strong> video could use about <strong>8 GB</strong> on each computer.</p>
             <figure aria-label="Example distribution of a 24 GB file across three computers">
@@ -303,7 +383,7 @@
           </details>
           <details>
             <summary>What if Wi-Fi drops while I’m reading a PDF?</summary>
-            <p>Virtual drive checks local copies first. If the only copy of a required part is on an offline computer, the PDF may stop loading. Close the link, reconnect the computer and reopen the file. For travel, use <strong>Take files offline</strong> and run <strong>Test offline</strong> before leaving.</p>
+            <p>Virtual drive checks local copies first. If a required part is only on an offline computer, the PDF may stop loading. Close the reader, then choose <strong>Unmount</strong> or <strong>Close link</strong>. Reconnect the computer, choose <strong>Refresh</strong> and <strong>Verify</strong>, then reopen the file. Before traveling, <a href="#offline">prepare and test offline access</a>.</p>
           </details>
           <details>
             <summary>Reconnect after closing the app</summary>
@@ -317,7 +397,7 @@
             <p>Choose <strong>Versioned kits</strong> to save new maps during the current session. These kits hold keys and locations. You still need the encrypted data. If you’ve lost a drive, <strong>Rescue files</strong> needs your recovery kit, its password and at least one readable copy of every part you want to export.</p>
           </details>
           <details>
-            <summary>Open the drive in another app</summary>
+            <summary>Can I mount the whole drive for editing?</summary>
             <p>Choose <strong>Mount drive</strong> to let desktop apps read and write individual files. This experimental feature needs WinFsp 2.2 or later on Windows, macFUSE on macOS or FUSE 3 on Linux. <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md#writable-mounts">Check driver requirements</a>.</p>
             <p>Apps can change or delete files. Create nested folders and <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/MOUNT.md">save a mount location</a> to reuse it. Executables and some replacement saves are unsupported. Use <strong>Save a copy</strong> to edit offline.</p>
           </details>
@@ -404,9 +484,9 @@
           </details>
           <details>
             <summary>Read a file or watch a video</summary>
-            <p>Select one wireless file and choose <strong>Read</strong>. Browse 4 KiB at a time, jump to a byte offset or choose <strong>Show text</strong> for UTF-8.</p>
+            <p>Select one wireless file and choose <a href="#open-with">Open with…</a> to use an installed viewer. You can also choose <strong>Read</strong> to browse 4 KiB at a time, jump to a byte offset or choose <strong>Show text</strong> for UTF-8.</p>
             <p><strong>Open in browser</strong> provides a temporary link on this computer for compatible videos, images and PDFs. Your browser may keep the link in its history or download the file. Playback depends on the format and connection.</p>
-            <p><strong>Open as folder</strong> makes just that file available read-only to other apps. This optional feature needs rclone plus WinFsp on Windows, macFUSE on Mac or FUSE3 on Linux.</p>
+            <p><strong>Open as folder</strong> makes just that file available read-only in your file manager. This option needs rclone and a filesystem driver.</p>
             <p>Apps may read or cache the entire file. Close the viewer before choosing <strong>Close file</strong>. To edit, use <strong>Save a copy</strong> and work locally. Changes don’t sync.</p>
           </details>
           <details>
@@ -451,9 +531,9 @@
           </details>
           <details>
             <summary>Watch a movie</summary>
-            <p>In <a href="#virtual-drive">Virtual drive</a>, choose <strong>Check access</strong> to see which devices you need for the movie. Connect them, select the file and choose <strong>Open in browser</strong>. Playback depends on the network, drives, browser and video format. Your browser may cache or download the file.</p>
+            <p>In <a href="#virtual-drive">Virtual drive</a>, use <strong>Check access</strong> to see which devices you need for the movie. Connect them, select the file and choose <a href="#open-with">Open with…</a>. Pick VLC or mpv marked <strong>Direct stream</strong>. You can use the same players in <a href="#wireless">Wireless</a>.</p>
             <p>If the map lists <code>Summer/Trip.mp4</code> as <code>00000/Trip.mp4</code>, copy it from folder <code>00000</code> on that drive. Wait for the entire file to arrive locally, then open it in your video player.</p>
-            <p>For a video stored with <a href="#wireless">Wireless</a>, try <strong>Read → Open in browser</strong>. If playback stutters, save a local copy first. See the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md#watch-a-movie">movie playback guide</a>.</p>
+            <p>You can also try <strong>Open in browser</strong> for supported formats. Playback depends on the network, drives and player. If playback stutters, save a local copy first. See the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md#watch-a-movie">movie playback guide</a>.</p>
           </details>
           <details>
             <summary>Use games, projects or files with several parts</summary>
@@ -476,26 +556,26 @@
           </a>
         </div>
         <div class="download-options">
-          <p class="upgrade" id="upgrade"><strong>Upgrading to 0.6.2?</strong> On 0.6.0 or 0.6.1, choose <strong>Guide → App updates → Check now</strong>. For earlier versions, use the downloads below. Save a <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md#recover-the-library">recovery kit</a> and a separate backup of your files first. Update every computer. Creating a folder in the mounted drive upgrades the library to format 4. <strong>Version 0.5.0 and earlier cannot reopen it.</strong></p>
+          <p class="upgrade" id="upgrade"><strong>Upgrading to 0.7.0?</strong> Save a <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md#recover-the-library">recovery kit</a> and a separate backup of your files first. On 0.6.2, choose <strong>Update now</strong> in the update notice. On any 0.6.x release, use <strong>Guide → App updates → Check now</strong>. For earlier versions or to stay portable on Windows, use the downloads below. Update every computer. Creating a folder in the mounted drive upgrades the library to format 4. <strong>Version 0.5.0 and earlier cannot reopen it.</strong></p>
           <div class="packages">
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-windows-x64-setup.exe">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-windows-x64-setup.exe">
               <strong>Windows</strong><span>Setup (x64)</span><small>EXE <svg aria-hidden="true"><use href="#save"/></svg></small>
             </a>
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-windows-x64.zip">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-windows-x64.zip">
               <strong>Windows</strong><span>Portable (x64)</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
             </a>
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-macos-universal2.zip">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-macos-universal2.zip">
               <strong>Mac Universal</strong><span>Apple silicon and Intel</span><small>ZIP <svg aria-hidden="true"><use href="#save"/></svg></small>
             </a>
-            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-linux-x64.tar.gz">
+            <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-linux-x64.tar.gz">
               <strong>Ubuntu / Linux</strong><span>x64</span><small>TAR.GZ <svg aria-hidden="true"><use href="#save"/></svg></small>
             </a>
           </div>
-          <p>Check your package against <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/SHA256SUMS.txt">SHA256SUMS.txt</a>. The release list has an <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/SHA256SUMS.txt.sig">Ed25519 signature</a>. The Windows app is unsigned and the Mac app is not notarized. Keep system protections on.</p>
+          <p>Check your package against <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/SHA256SUMS.txt">SHA256SUMS.txt</a>. The release list has an <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/SHA256SUMS.txt.sig">Ed25519 signature</a>. The Windows app is unsigned and the Mac app is not notarized. Keep system protections on.</p>
           <div id="verify" data-hashes="BORROWSPACE_RELEASE_HASHES" hidden>
             <button type="button" aria-describedby="verify-help">Check my download</button>
             <input type="file" hidden accept=".exe,.zip,.gz" aria-label="Borrow Space download">
-            <span id="verify-help">Choose an original 0.6.2 package from the list above. Your browser checks its SHA-256 checksum on this device. Nothing is uploaded.</span>
+            <span id="verify-help">Choose an original 0.7.0 package from the list above. Your browser checks its SHA-256 checksum on this device. Nothing is uploaded.</span>
             <output role="status" aria-live="polite"></output>
           </div>
         </div>
@@ -522,7 +602,7 @@
             <summary>How do I update the app?</summary>
             <p><strong>Starting with 0.6.2</strong>, Borrow Space checks GitHub when you open it and daily while it stays open. A notice shows the version and download size. Finish transfers, unmount and stop sharing, then choose <strong>Update now</strong> to download, verify and start installation. Reopen the app afterward.</p>
             <p><strong>Guide → App updates</strong> lets you turn off automatic checks or enable automatic downloads. Your previous choices carry over. GitHub sees your network address and the release files requested. Your library and keys stay on your computer.</p>
-            <p><strong>On 0.6.0 or 0.6.1?</strong> Open <strong>Guide → App updates → Check now</strong> to get 0.6.2. For earlier versions or to keep using Windows portable, use the <a href="#downloads">downloads above</a>. See the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/APP-UPDATES.md">update guide</a>.</p>
+            <p><strong>On 0.6.0 or 0.6.1?</strong> Open <strong>Guide → App updates → Check now</strong>, then choose <strong>Download update</strong> and <strong>Install update</strong>. For earlier versions or to keep using Windows portable, use the <a href="#downloads">downloads above</a>. See the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/APP-UPDATES.md">update guide</a>.</p>
           </details>
           <details>
             <summary>Which drives and files can I use?</summary>
@@ -531,8 +611,8 @@
           </details>
           <details>
             <summary>Can one file span several computers and drives?</summary>
-            <p>Yes. Install Borrow Space 0.6.2 on every computer. Open <a href="#virtual-drive">Virtual drive</a> on the laptop and <strong>Wireless → Share space</strong> on each computer lending space. Follow the <a href="#more-computers">three-computer example</a>. By default, each part has one location. Keep separate backups.</p>
-            <p>Start the download inside Borrow Space. A normal browser download still goes to your usual folder. The separate <strong>Make space</strong> and <strong>Wireless → Connect</strong> workflows keep files whole.</p>
+            <p>Yes. Install Borrow Space 0.7.0 on every computer. Open <a href="#virtual-drive">Virtual drive</a> on the laptop and <strong>Wireless → Share space</strong> on each computer lending space. Follow the <a href="#more-computers">three-computer example</a>. By default, each part has one location. Keep separate backups.</p>
+            <p>Start the download in Borrow Space or select the mounted drive in your browser. See <a href="#file-downloads">when to use Borrow Space</a> if the download has already started. The separate <strong>Make space</strong> and <strong>Wireless → Connect</strong> workflows keep files whole.</p>
           </details>
           <details>
             <summary>What happens to my originals?</summary>
@@ -561,6 +641,18 @@
         </div>
       </section>
     </main>
+    <dialog class="recording wide" id="open-with-demo" aria-labelledby="open-with-recording-title">
+      <header>
+        <h2 id="open-with-recording-title">Open with</h2>
+        <a href="./open-with.mp4" download>Download MP4</a>
+        <button type="button" aria-label="Close Open with demo" autofocus>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 3 14 14M3 17 17 3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </header>
+      <div class="sr-only" id="open-with-walkthrough">This silent walkthrough simulates storage and app launches. In Virtual drive, open Files and select Trip/Map.pdf. Choose Open with, pick Adobe Acrobat Reader and tick Always use this app for PDFs in Borrow Space. Choose Open to read the file. Close the PDF in the reader before choosing Unmount. Select Trip/Bay.mp4 and choose Open with again. Pick VLC marked Direct stream. Close the video in VLC before choosing Close link in Borrow Space.</div>
+      <video controls muted playsinline preload="metadata" poster="./open-with.webp" aria-label="Open with, silent video" aria-describedby="open-with-walkthrough"></video>
+      <p role="status" hidden>Playback unavailable. Download the MP4 to watch it on your device.</p>
+    </dialog>
     <dialog class="recording wide" id="overview-demo" aria-labelledby="overview-recording-title">
       <header>
         <h2 id="overview-recording-title">Overview</h2>

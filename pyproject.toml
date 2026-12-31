@@ -1,6 +1,6 @@
 [project]
 name = "borrowspace"
-version = "0.6.2"
+version = "0.7.0"
 description = "Store a file across local drives, move and restore files, or borrow space from another computer on a private network."
 authors = [{ name = "Varun Rawat" }]
 requires-python = ">=3.12,<3.15"

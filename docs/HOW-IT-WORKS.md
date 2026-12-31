@@ -227,6 +227,24 @@ one host. The borrowing computer uses a separate library and key backup.
    [Bring back or recover a file](WIRELESS.md#reconnect-or-change-computers)
    while connected to the original storage folder.
 
+## Opening one file in a desktop app
+
+[Open with…](USING-FILES.md#open-with) uses the same file reader as the
+selected library. The reader verifies the blocks requested by the app.
+A player can seek within a video or an archive viewer can read one ZIP
+entry without Borrow Space exporting a working copy.
+
+| Viewer | What Borrow Space provides |
+| --- | --- |
+| VLC or mpv marked **Direct stream** | A [temporary local link](../src/borrowspace/wireless/access.py) that accepts HTTP byte ranges for the selected media file. |
+| Other installed viewers | A [read-only mount](../src/borrowspace/file_mount.py) with one file. The worker requests ranges over a pipe. It needs a filesystem driver and works without rclone. |
+
+The [chooser](../src/borrowspace/open_with.py) lists local apps.
+[Saved choices](../src/borrowspace/viewers.py) are keyed by extension in
+the local journal and apply to both libraries. Closing access ends further
+reads through Borrow Space. Any [viewer caches or extracted files](PRIVACY.md#open-with)
+can remain on disk.
+
 ## What the recovery tests check
 
 These tests use generated files in temporary folders and simulate drive

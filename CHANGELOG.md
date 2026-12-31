@@ -7,13 +7,32 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
+## [0.7.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.7.0) · 31 December 2026
+
+**Open a file in your preferred app without restoring it first.** Select
+one file in **Virtual drive → Files** or **Wireless** and choose
+[Open with…](docs/USING-FILES.md#open-with). You can also right-click a
+file in **Overview** or choose a viewer from the wireless **Read** screen.
+
+[Download 0.7.0](README.md#downloads) · [Upgrade](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.6.2...v0.7.0)
+
+| Feature | How it works |
+| --- | --- |
+| Direct stream | For supported audio and video, choose VLC or mpv marked **Direct stream**. A temporary local link lets the player seek without a filesystem driver. |
+| Read-only file | Open a PDF, image or archive on local drives, USB storage or Wi-Fi. A [driver on the viewing computer](docs/USING-FILES.md#desktop-app-requirements) exposes just the selected file. Open with works without rclone. |
+| Saved viewers | Double-click common file types to use a saved choice or compatible system default. Borrow Space remembers preferences by extension on this computer. Some types still require confirmation. |
+
+Viewers may cache or extract the whole file. Close the viewer and
+[end access](docs/PRIVACY.md#open-with) in Borrow Space before disconnecting.
+The library and recovery kit formats are unchanged.
+
 ## [0.6.2](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.2) · 31 December 2026
 
 **Get an update notice when you open Borrow Space.** Review the new version
 and download size, then choose **Update now** when you’re ready. This release
 also improves recovery after a drive disconnects or a transfer stops.
 
-[Download 0.6.2](README.md#downloads) · [Upgrade](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.6.1...v0.6.2)
+[Download 0.6.2](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.2) · [Upgrade](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.6.1...v0.6.2)
 
 On 0.6.0 or 0.6.1, choose **Guide → App updates → Check now** to get this
 release. On older versions, [install manually](docs/INSTALL.md#upgrade).

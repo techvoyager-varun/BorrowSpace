@@ -92,7 +92,7 @@ before retiring anything. A kit cannot recreate missing file bytes.
 
 ### If the library includes computers
 
-1. Use [0.6.2](INSTALL.md#upgrade) on each computer. Wireless locations
+1. Use [0.7.0](INSTALL.md#upgrade) on each computer. Wireless locations
    require at least format 2. Resumable jobs, folder imports and extra
    copies require format 3, which 0.4.0 cannot open. Mounted folders require format 4. Keep working catalogs intact.
 2. If your file list still appears, select the original computer in
@@ -152,7 +152,7 @@ when the process exits.
 | What stopped | How to resume safely |
 | --- | --- |
 | A cable came loose or an external disk lost power | Stop any app writing to the drive. Reconnect the original disk. A different disk at the same path or drive letter cannot replace it. If the operating system asks to format it, cancel. |
-| A Wi-Fi computer disappeared while reading a file | Close the file or browser link. [Reconnect the same shared folder](WIRELESS-DRIVE.md#reconnect-a-computer), verify the file and reopen it. A part with no available copy cannot be read until its storage returns. |
+| A Wi-Fi computer disappeared while reading a file | Close the viewer and choose **Close link** or **Unmount**. [Reconnect the same shared folder](WIRELESS-DRIVE.md#reconnect-a-computer), verify the file and reopen it. A part with no available copy cannot be read until its storage returns. |
 | A mounted folder stopped responding | Close apps using the folder. Choose **Unmount** or **Close file**. Wait for the folder to close before reconnecting. Check the saved content in the original app after verifying the file. |
 | A recovery kit could not be saved | Keep the last completed kit and all storage locations. Reconnect the recovery destination or choose another private folder. Save a new kit before retrying cleanup. |
 
@@ -234,7 +234,7 @@ across drives, follow the [virtual drive steps](#if-the-library-includes-compute
 | --- | --- |
 | **Store files** | Originals stay local. Check which entries appeared. Retry only missing files and make a fresh key backup. A host file without a matching library entry may remain after an interruption. |
 | **Free space** | Some originals may already be gone. Check the original folder for each file. Recover missing ones with **Save a copy** before trying further removals. |
-| **Read** | Close the viewer. Reconnect and reopen the file. A successful preview verifies only the blocks read. |
+| **Read** or [Open with…](USING-FILES.md#open-with) | Close the viewer and choose **Close file** if available. Reconnect and reopen the file. A successful preview verifies only the blocks read. |
 | **Save a copy** or **Bring back** | Look for a completed file in the chosen folder. Keep any partials. If uncertain, retry **Save a copy** in a fresh folder. |
 | **Return space** | Keep the matching local file. The host may already have removed its copy even if the library still lists it. |
 | A check fails or a record looks wrong | Keep both folders and the library intact. Compare against your separate backup. Never rename encrypted objects or edit the databases to force a match. |

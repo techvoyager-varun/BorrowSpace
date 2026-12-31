@@ -11,7 +11,7 @@
 > backups intact. Follow the [recovery guide](docs/RECOVERY.md) for the
 > storage mode you used.
 
-[Installation](#installation) · [Make space](#local-drives) · [Virtual drive](#virtual-drive) · [Offline access and transfers](#offline-access-and-transfers) · [Wireless](#wireless) · [Contact](#contact-the-project)
+[Installation](#installation) · [Open with](#open-with) · [Make space](#local-drives) · [Virtual drive](#virtual-drive) · [Offline access and transfers](#offline-access-and-transfers) · [Wireless](#wireless) · [Contact](#contact-the-project)
 
 ## Common problems
 
@@ -24,11 +24,25 @@
 | Ubuntu has no Applications shortcut | [Launch the extracted app](docs/INSTALL.md#ubuntu). Choose **Guide → Add to Applications**. Keep the extracted folder in place. |
 | Windows cannot start the app | [Check the download](docs/INSTALL.md#verify-the-download). If Windows blocks it, leave protections enabled. For the [portable ZIP](docs/INSTALL.md#windows-portable), extract the whole folder and keep `_internal` beside the executable. |
 | The Mac download will not open | The same ZIP contains code for both processors. The app is not notarized. Leave Gatekeeper on. See [Mac setup](docs/INSTALL.md#macos). |
-| A previous version cannot open my library | Launch [0.6.2](docs/INSTALL.md#upgrade) under the original account. [Mounted folders require format 4](docs/INSTALL.md#what-changes-for-an-existing-library). Transfers and extra copies require at least format 3. Keep the current catalog and all storage folders intact. |
+| A previous version cannot open my library | Launch [0.7.0](docs/INSTALL.md#upgrade) under the original account. [Mounted folders require format 4](docs/INSTALL.md#what-changes-for-an-existing-library). Transfers and extra copies require at least format 3. Keep the current catalog and all storage folders intact. |
 | **Checksum mismatch** | Do not open the file. Download the same version again from the [official release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest). If a fresh copy still fails, report the version and package name privately. |
 | Linux reports a missing Qt platform plugin | Check [Ubuntu dependencies](docs/BUILD.md#ubuntu-dependencies). Extract the entire TAR.GZ on a local filesystem with permissions and links intact. |
 
-### New in 0.6.0
+### Open with
+
+| What you see | What to do |
+| --- | --- |
+| **Open with…** is missing or unavailable | [Upgrade to 0.7.0](docs/INSTALL.md#upgrade). Select one online file in **Virtual drive → Files** or one stored file in **Wireless** on the borrower. For **Make space**, use **Restore → Save a copy**. |
+| My viewer is missing | Select **Choose another app…** and locate the [installed program](docs/USING-FILES.md#desktop-app-requirements). For supported media, look for VLC or mpv marked **Direct stream**. |
+| The app asks for a driver | For a read-only file path, install [WinFsp, macFUSE or FUSE 3](docs/USING-FILES.md#desktop-app-requirements) on the computer opening the file. **Direct stream** and **Open in browser** work without a driver. |
+| Double-click keeps asking | [Remember the app](docs/USING-FILES.md#remember-or-change-a-viewer) for that extension. **Suggest this app** still requires confirmation. |
+| The viewer cannot read or save the file | Some apps need a writable folder or cannot reach mounted files. Close the viewer, end access in Borrow Space and choose **Save a copy**. |
+| A drive or computer disconnected | Close the viewer and choose **Unmount**, **Close link** or **Close file**. [Reconnect missing storage](docs/USING-FILES.md#what-the-viewer-can-read) before reopening. |
+| Wireless shows **Retry unmount** | Close any viewer or file manager using the mounted folder, then choose **Retry unmount** before opening another file. |
+
+<a id="new-in-060"></a>
+
+### Overview, sharing and storage tools
 
 | What you see | What to do |
 | --- | --- |
@@ -60,7 +74,7 @@
 
 | What you see | What to do |
 | --- | --- |
-| **Virtual drive** or **Add computer** is missing | [Install 0.6.2](docs/INSTALL.md) on both computers. Check that the shortcut points to the updated app. |
+| **Virtual drive** or **Add computer** is missing | [Install 0.7.0](docs/INSTALL.md) on both computers. Check that the shortcut points to the updated app. |
 | A download runs out of space | Check **Storage → Available**. Raise the limit if there is room. For a paused job, [add storage and choose a resume destination](docs/TRANSFERS.md#finish-on-another-drive). Leave room for overhead. |
 | The link fails | Choose a direct public HTTPS file link with a known size. Pages requiring sign-in or browser cookies are unsupported. Avoid sharing the URL in reports. |
 | A file shows **Offline** | Use **Files → Check access** to identify missing parts. Reconnect the required locations, choose **Refresh**, then **Verify**. |
@@ -106,7 +120,7 @@ connected. This mode uses a fresh invitation for each session.
 | **Free space** is disabled | Check every selected row. Each needs a linked original and a completed **Back up keys** step. A local drive session must also be finished first. |
 | **No link** next to a file | The library has no linked local path. This is normal for imported records. Check the original folder before assuming a file is missing. |
 | **Open in browser** is unavailable or playback stalls | Select one file and choose **Read**. Only selected formats support browser viewing. Try [a desktop viewer or verified copy](docs/USING-FILES.md#read-a-wireless-file). |
-| **Open as folder** fails | Check rclone and the [driver for your platform](docs/USING-FILES.md#read-a-wireless-file), then restart Borrow Space. **Read** and **Save a copy** work without those tools. |
+| **Open as folder** fails | Check rclone and the [driver for your platform](docs/WIRELESS.md#open-as-folder), then restart Borrow Space. **Read** and **Save a copy** work without those tools. |
 | A connection dropped during a transfer | [Check each completed step](docs/RECOVERY.md#after-a-wireless-interruption) before retrying. Wireless operations do not automatically resume. |
 
 ## Contact the project
