@@ -303,6 +303,56 @@ def test_registered_player_outside_typical_folders_remains_a_stream(window, monk
     assert options.automatic(".mp4").streams
 
 
+@pytest.mark.parametrize("existing", [False, True], ids=["library", "active-stream"])
+@pytest.mark.parametrize("busy", [False, True], ids=["closed", "retry"])
+def test_wireless_cancelled_mount_cleanup(window, monkeypatch, qtbot, existing, busy):
+    panel = wireless.Wireless(window)
+    qtbot.addWidget(panel)
+    panel.peer = Mock(closed=False, vault_id="host", free=1024)
+    item = SimpleNamespace(
+        name="notes.txt", size=1, oid="12345678", vault="host", key=bytes(32), source=None
+    )
+    panel.library = Mock()
+    panel.library.items.return_value = [item]
+    panel.refresh("")
+    mount = Mock()
+    mount.close.side_effect = [OSError("busy"), None] if busy else None
+    launch = Mock()
+    monkeypatch.setattr(open_with, "choose", lambda *a, **kw: open_with.Choice(VIEWER))
+    monkeypatch.setattr(wireless.FileMount, "start", lambda self: mount)
+    monkeypatch.setattr(viewers, "launch", launch)
+    if existing:
+        panel.prepare_reader(item)
+        panel.show_bytes(b"x")
+        bridge = panel.bridge = Mock()
+        panel.reader_with_button.click()
+    else:
+        panel.open_with_button.click()
+    reader = panel.reader
+    panel.stop.click()
+    qtbot.waitUntil(lambda: panel.job is None)
+    launch.assert_not_called()
+    mount.close.assert_called_once()
+    if busy:
+        panel.poll()
+        assert panel.mount is mount and not panel.reader and reader.closed
+        assert not panel.pages.isEnabled() and panel.stop.text() == "Retry unmount"
+        if existing:
+            bridge.close.assert_called_once()
+        panel.stop.click()
+        assert mount.close.call_count == 2
+    if existing and not busy:
+        assert panel.reader is reader and not reader.closed and panel.data == b"x"
+        assert panel.bridge is bridge and panel.pages.currentIndex() == 3
+        bridge.close.assert_not_called()
+    else:
+        assert not panel.reader and reader.closed and not panel.bridge
+        assert panel.pages.currentIndex() == 2 and not panel.body.toPlainText()
+    assert panel.pages.isEnabled() and panel.stop.text() == "Disconnect"
+    assert not panel.mount and not window.errors
+    panel.reject()
+
+
 @pytest.mark.parametrize("disconnect", [True, False])
 def test_wireless_existing_stream_survives_a_failed_second_open(
     window, monkeypatch, qtbot, tmp_path, disconnect

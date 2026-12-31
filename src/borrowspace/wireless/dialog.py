@@ -736,8 +736,7 @@ class Wireless(QDialog):
                 return
             if not launched:
                 if mount and not existing_mount and reader:
-                    mount.close()
-                    self.mount = None
+                    self._unmount()
                 failed()
                 return
             self.note.setText(
@@ -875,27 +874,35 @@ class Wireless(QDialog):
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(mount.path))):
             self.note.setText("Open this folder in your file manager · " + str(mount.path))
 
-    def end_read(self):
-        if self.mount:
-            try:
-                self.mount.close()
-            except OSError:
-                # Stop serving data immediately, even if an app still has
-                # the disconnected folder open. Keep the mount for retry.
-                self.pages.setEnabled(False)
-                self.stop.setText("Retry unmount")
-                self.note.setText("Close apps using the folder, then choose Retry unmount.")
-            else:
-                self.mount = None
-                self.pages.setEnabled(True)
-                self.stop.setText("Disconnect" if self.peer else "Close")
+    def _unmount(self):
+        try:
+            self.mount.close()
+        except OSError:
+            # Stop serving data immediately, even if an app still has
+            # the disconnected folder open. Keep the mount for retry.
+            self.pages.setEnabled(False)
+            self.stop.setText("Retry unmount")
+            self.note.setText("Close apps using the folder, then choose Retry unmount.")
+            self._release_reader()
+            return False
+        self.mount = None
+        self.pages.setEnabled(True)
+        self.stop.setText("Disconnect" if self.peer else "Close")
+        return True
+
+    def _release_reader(self):
         self.stop_bridge()
         if self.reader:
             self.reader.close()
         self.reader = None
         self.data = b""
         self.body.clear()
-        return self.mount is None
+
+    def end_read(self):
+        if self.mount and not self._unmount():
+            return False
+        self._release_reader()
+        return True
 
     def close_file(self):
         if self.end_read():
@@ -940,7 +947,14 @@ class Wireless(QDialog):
         job.deleteLater()
         try:
             if job.stop.is_set() and hasattr(job.result, "close"):
-                job.result.close()
+                if self.reader:
+                    # A cancelled folder or viewer can finish mounting before
+                    # we see Stop. Own it until unmount succeeds.
+                    self.mount = job.result
+                    if not self._unmount():
+                        return
+                else:
+                    job.result.close()
                 if cleanup:
                     cleanup()
                 self.note.setText("Stopped.")
