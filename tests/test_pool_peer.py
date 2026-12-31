@@ -42,6 +42,43 @@ def disconnect(host, client):
     wait_for(lambda: host.status == "Reconnecting")
 
 
+def test_read_recovers_after_a_short_network_outage(client, host, monkeypatch):
+    client.put(OID, len(DATA), [DATA])
+    disconnect(host, client)
+    connect = peer.socket.socket.connect
+    attempts = []
+
+    def interrupted(sock, endpoint):
+        attempts.append(endpoint)
+        if len(attempts) < 3:
+            raise ConnectionRefusedError
+        return connect(sock, endpoint)
+
+    monkeypatch.setattr(peer.socket.socket, "connect", interrupted)
+    monkeypatch.setattr(peer, "_DIAL_DELAYS", (0.01, 0.02))
+    assert client.read(OID, 33, 12) == DATA[33:45]
+    assert attempts == [(LOCAL, host.port)] * 3 and client.vault_id == host.vault_id
+
+
+def test_close_interrupts_backoff_without_another_attempt(client, host, monkeypatch):
+    disconnect(host, client)
+    waiting = threading.Event()
+
+    def unavailable(sock, endpoint):
+        waiting.set()
+        raise ConnectionRefusedError
+
+    monkeypatch.setattr(peer.socket.socket, "connect", unavailable)
+    monkeypatch.setattr(peer, "_DIAL_DELAYS", (5,))
+    with ThreadPoolExecutor(1) as worker:
+        future = worker.submit(client.read, OID, 0, 1)
+        assert waiting.wait(4)
+        client.close()
+        with pytest.raises(OSError):
+            future.result(timeout=2)
+    assert client.closed and client._resume is None
+
+
 def test_invitation_spent_and_reads_recover_on_same_storage(host, tmp_path):
     invitation = host.invite
     with pytest.raises(ValueError):

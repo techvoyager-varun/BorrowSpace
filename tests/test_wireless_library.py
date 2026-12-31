@@ -25,6 +25,29 @@ def share(tmp_path):
             yield root, Library(root / "profile" / "wireless.sqlite"), peer
 
 
+def test_sequential_reads_are_coalesced_and_seeks_reset_prefetch(share, monkeypatch):
+    root, library, peer = share
+    source = root / "audio.bin"
+    data = os.urandom(32 * BLOCK + 123)
+    source.write_bytes(data)
+    item = library.store(peer, source)
+    calls = []
+    original = peer.read
+
+    def fetch(*args):
+        calls.append(args)
+        return original(*args)
+
+    monkeypatch.setattr(peer, "read", fetch)
+    with closing(Reader(peer, item)) as reader:
+        for n in range(16):
+            assert reader.read(n * BLOCK, BLOCK) == data[n * BLOCK : (n + 1) * BLOCK]
+        assert len(calls) < 10
+        assert reader.read(31 * BLOCK, 20) == data[31 * BLOCK : 31 * BLOCK + 20]
+        assert calls[-1][-1] == BLOCK + 16
+        assert len(reader.cache) <= 32
+
+
 def test_seek_bounded_encrypted_and_fresh_user_recovery(share, monkeypatch):
     root, library, peer = share
     source = root / "Vacation 旅行.txt"
