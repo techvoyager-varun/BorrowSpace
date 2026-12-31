@@ -1,0 +1,182 @@
+"""Relocate verified blocks inside the managed library. Never modify an import source."""
+
+from collections import Counter, deque
+from dataclasses import dataclass
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from .blocks import BLOCK, OVERHEAD, Part, read_block, space_error
+from .mobility import _online, stage_block
+from .store import _clean, _ignore, _members, _parts, _require, _size
+
+
+@dataclass(frozen=True)
+class ReturnPlan:
+    released: int
+    files: int
+    destinations: tuple
+    shortfall: int
+    blocked: int
+
+
+def _plan(db, drives, source, destinations, requested):
+    if source in destinations or not drives.get(source) or not drives[source].online:
+        raise ValueError("Choose a connected source and different destinations.")
+    targets = _online(drives, destinations)
+    left = {k: d.free for k, d in targets.items()}
+    total = drives[source].used
+    goal = _size(requested) or total
+    if not total or goal > total:
+        raise ValueError("Request a positive amount up to the space in use.")
+    released = 0
+    ids = set()
+    steps = []
+    usage = Counter()
+    blocked = total
+    # Do not invalidate a protected set by moving its primary onto a replica.
+    for ident, n, disk, blob, length, digest in db.execute(
+        """SELECT file_id,number,disk,blob,length,digest FROM parts p
+        WHERE disk=? AND NOT EXISTS (SELECT 1 FROM copies c WHERE c.file_id=p.file_id)
+        ORDER BY length DESC,file_id,number""",
+        (source,),
+    ):
+        size = length + OVERHEAD
+        blocked -= size
+        if released >= goal:
+            continue
+        destination = max(left, key=left.get)
+        if left[destination] < size:
+            continue
+        left[destination] -= size
+        usage[destination] += size
+        ids.add(ident)
+        steps.append((ident, Part(n, disk, blob, length, digest), destination))
+        released += size
+    return ReturnPlan(
+        released, len(ids), tuple(usage.items()), max(0, goal - released), blocked
+    ), steps
+
+
+def preview_return(pool, source, destinations, requested=0):
+    with pool._db() as db:
+        return _plan(db, _members(db, pool.peers), source, destinations, requested)[0]
+
+
+def _commit(pool, db, drives, steps, tick, done, total):
+    staged = []
+    keys = {}
+    for ident, part, destination in steps:
+        if ident not in keys:
+            keys[ident] = AESGCM(
+                db.execute("SELECT secret FROM files WHERE id=?", (ident,)).fetchone()[0]
+            )
+        data = read_block(keys[ident], ident, part, drives[part.disk])
+        new = stage_block(db, ident, keys[ident], drives[destination], part.number, data)
+        staged.append((ident, part, new))
+        done += part.length + OVERHEAD
+        tick(done, total)
+    for disk in {p.disk for _, _, p in staged}:
+        drives[disk].check()
+    with db:
+        for ident, old, new in staged:
+            if (
+                db.execute(
+                    "DELETE FROM parts WHERE file_id=? AND number=? AND blob=?",
+                    (ident, old.number, old.blob),
+                ).rowcount
+                != 1
+            ):
+                raise OSError("The storage map changed. Refresh and retry.")
+            db.execute("INSERT INTO parts VALUES(?,?,?,?,?,?)", (ident, *new))
+            db.execute("DELETE FROM garbage WHERE blob=?", (new.blob,))
+            db.execute("INSERT INTO garbage VALUES(?,?,?)", (old.disk, old.blob, old.digest))
+        db.executemany(
+            "UPDATE files SET version=version+1 WHERE id=?", [(ident,) for ident in keys]
+        )
+        # If a requested recovery checkpoint fails, roll back this batch before cleaning anything.
+        if pool.automatic:
+            pool.automatic.save(db)
+    _clean(db, pool.peers)
+    if db.execute("SELECT 1 FROM garbage LIMIT 1").fetchone():
+        raise OSError(
+            "New locations saved. Reconnect the drives and retry cleanup before claiming free space."
+        )
+    return done
+
+
+def give_back(pool, source, destinations, requested=0, *, expected=None, tick=_ignore):
+    with pool._writer() as db:
+        drives = _members(db, pool.peers)
+        plan, steps = _plan(db, drives, source, destinations, requested)
+        if expected is not None and expected != plan:
+            raise OSError("Storage changed. Review the updated plan.")
+        if plan.shortfall:
+            raise ValueError(
+                "Not enough eligible space. Check limits, paused transfers and offline copies."
+            )
+        tick(0, plan.released)
+        _commit(pool, db, drives, steps, tick, 0, plan.released)
+        return plan
+
+
+def _exchange(db, drives, first, second, a, b):
+    if a == b or first.id == second.id:
+        raise ValueError("Choose two different files and two different locations.")
+    _online(drives, {a, b})
+    tasks = {}
+    for item, src, dst in ((first, a, b), (second, b, a)):
+        _require(db, drives, item)
+        if db.execute("SELECT 1 FROM copies WHERE file_id=? LIMIT 1", (item.id,)).fetchone():
+            raise ValueError("Release the selected files’ offline copies before swapping.")
+        queue = deque()
+        for part in _parts(db, item):
+            if part.disk not in (a, b):
+                raise ValueError("Choose two locations containing all parts of these files.")
+            if part.disk == src:
+                queue.append((item.id, part, dst))
+        tasks[dst] = queue
+    amounts = {k: sum(p.length + OVERHEAD for _, p, _ in q) for k, q in tasks.items()}
+    if not sum(amounts.values()):
+        raise ValueError("Both files are already at their destinations.")
+    for x, y in ((a, b), (b, a)):
+        if amounts[x] > drives[x].free + amounts[y]:
+            raise space_error()
+    return tasks, amounts
+
+
+def preview_swap(pool, first, second, a, b):
+    with pool._db() as db:
+        drives = _members(db, pool.peers)
+        tasks, amounts = _exchange(db, drives, first, second, a, b)
+        if not any(q and drives[d].free >= q[-1][1].length + OVERHEAD for d, q in tasks.items()):
+            raise ValueError("Leave at least one free block on a destination before swapping.")
+        return amounts
+
+
+def swap(pool, first, second, a, b, *, tick=_ignore):
+    """The committed block map doubles as the resume cursor after any interruption."""
+    with pool._writer() as db:
+        drives = _members(db, pool.peers)
+        tasks, amounts = _exchange(db, drives, first, second, a, b)
+        total = sum(amounts.values())
+        done = 0
+        tick(0, total)
+        while any(tasks.values()):
+            steps = []
+            for disk, queue in tasks.items():
+                left = min(drives[disk].free, 128 * (BLOCK + OVERHEAD))
+                while queue:
+                    # Keep partial tails available as a last resort for tight volumes.
+                    position = 0 if queue[0][1].length + OVERHEAD <= left else -1
+                    size = queue[position][1].length + OVERHEAD
+                    if size > left:
+                        break
+                    steps.append(queue.popleft() if position == 0 else queue.pop())
+                    left -= size
+            if not steps:
+                raise OSError(
+                    "More temporary room is required. Free a block and repeat this swap to continue."
+                )
+            done = _commit(pool, db, drives, steps, tick, done, total)
+            drives = _members(db, pool.peers)
+        return done
