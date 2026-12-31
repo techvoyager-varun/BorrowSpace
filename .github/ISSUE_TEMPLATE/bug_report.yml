@@ -12,7 +12,8 @@ body:
 
         Replace real names, paths and drive IDs with invented examples. Keep
         personal files, logs, journals, maps and partial copies out of this issue.
-        Never include invitations, private IP addresses, temporary links, key backups or passwords.
+        Never include invitations, private IP addresses, download links, library
+        backups, keys or passwords.
   - type: dropdown
     id: stage
     attributes:
@@ -23,6 +24,9 @@ body:
         - Moving files to a spare drive
         - Pausing or resuming
         - Restoring files
+        - Virtual drive import or download
+        - Opening or mounting a virtual file
+        - Virtual drive backup or recovery
         - Wireless connection or storage
         - Reading a wireless file
         - Other or unsure

@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="#downloads"><strong>Download</strong></a> &nbsp; / &nbsp;
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive">Watch the new demo</a> &nbsp; / &nbsp;
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo">Watch the new demo</a> &nbsp; / &nbsp;
   <a href="docs/INSTALL.md">Install</a> &nbsp; / &nbsp;
   <a href="docs/WIRELESS.md">Wireless</a> &nbsp; / &nbsp;
   <a href="docs/VIRTUAL-DRIVE.md">Virtual drive</a> &nbsp; / &nbsp;
@@ -47,11 +47,11 @@ on an external drive? You can play the video as one file while both
 drives are connected.
 
 <p align="center">
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive"><img src="docs/images/virtual-drive.gif" width="840" alt="Simulated walkthrough showing storage limits, a direct video download, browser playback and the recovery tab"></a>
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo"><img src="docs/images/virtual-drive.gif" width="840" alt="Simulated walkthrough showing storage limits, a direct video download, browser playback and the recovery tab"></a>
 </p>
 
 <p align="center">
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive"><strong>Watch the 21-second walkthrough</strong></a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/virtual-drive.mp4">Open MP4</a> &nbsp; · &nbsp; <a href="docs/images/virtual-drive.png">View the Files tab</a>
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo"><strong>Watch the 21-second walkthrough</strong></a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/virtual-drive.mp4">Open MP4</a> &nbsp; · &nbsp; <a href="docs/images/virtual-drive.png">View the Files tab</a>
 </p>
 
 1. **Choose the drives.** Open **Virtual drive → Storage → Add folder**.

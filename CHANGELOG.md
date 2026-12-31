@@ -10,7 +10,7 @@
 ## [0.3.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.3.0) · 31 December 2026
 
 **One file can now span several local drives.** A video larger than either
-drive can play as one file while both are connected. [Watch the new walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive)
+drive can play as one file while both are connected. [Watch the new walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo)
 or [download the desktop app](README.md#downloads).
 
 | Feature | What you can do |
