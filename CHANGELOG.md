@@ -21,6 +21,14 @@ Version 0.4.0 cannot open an upgraded catalog.
   and export intact files from a recovery kit with unavailable locations.
 - [Remember a trusted computer](docs/TRUSTED.md) or request space back.
 - [Estimate update space and restore priority files](docs/UPDATES.md).
+- [Check access](docs/STORAGE-TOOLS.md#check-which-files-will-open) previews
+  which files depend on each location. Offline tests now record the checked
+  revision and warn when it changes.
+- Resume individual batch items and interrupted folder snapshots. Choose
+  where remaining blocks go. Rescue lists all missing locations and
+  exports only the visible, selected files that passed verification.
+- Opt into [automatic reconnect](docs/TRUSTED.md#automatic-reconnect)
+  after a local unlock. Hosts can also request all their space back.
 
 ## [0.4.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.4.0) · 31 December 2026
 

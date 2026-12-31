@@ -7,7 +7,9 @@
 
 **Development build** · [Run 0.5.0 from source](BUILD.md#run-from-source) · [Storage tools](STORAGE-TOOLS.md)
 
-**Virtual drive → Tools → Transfers** keeps unfinished imports and
+Open **Virtual drive → Files → Transfers** or **Tools → Transfers**.
+The number beside **Transfers** counts unfinished jobs across sessions.
+The queue keeps unfinished imports and
 supported HTTPS downloads across restarts. Each completed file appears
 in **Files** immediately. Originals stay in place.
 
