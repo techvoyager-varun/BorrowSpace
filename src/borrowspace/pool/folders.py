@@ -20,8 +20,8 @@ from pathlib import Path
 
 from .. import storage, transfer
 from ..wireless.library import _safe_name, _write_file
+from . import jobs
 from .blocks import BLOCK, MAX_SIZE, RESERVE
-from .store import _new_name
 
 MAGIC = b"Borrow Space folder v1\n"
 EXTENSION = ".bsfolder"
@@ -228,30 +228,52 @@ class _Input:
         return result
 
 
+@contextmanager
+def snapshot_stream(root, progress=None):
+    """Rebuild the same byte stream for a checkpoint, without caching private paths."""
+    tick = progress or _ignore
+    data, identities, volume = _scan(root, tick)
+    size = HEADER + len(data) + sum(n + 32 for _, n in json.loads(data) if n is not None)
+    snapshot = _parse(data, size)
+    # File IDs and timestamps include files beyond the saved prefix. The
+    # durable volume key replaces transient POSIX device numbers after reboot.
+    identity = hashlib.sha256(MAGIC + snapshot.index_digest + volume.encode())
+    for entry in identities:
+        stable = entry if os.name == "nt" else (*entry[:3], entry[4])
+        identity.update(repr(stable).encode("ascii"))
+
+    def recheck():
+        def progress_entry(stage, done, total):
+            tick("Rechecking folder", done, len(identities))
+
+        if _scan(root, progress_entry) != (data, identities, volume):
+            raise transfer.Conflict("Folder changed during import. Check the original folder.")
+
+    with closing(_stream(root, snapshot, data, identities, tick)) as chunks:
+        yield size, identity.digest(), _Input(chunks), recheck
+
+
 def import_folder(pool, root, tick=_ignore, *, name=None):
-    """Commit the complete snapshot or leave only the original folder visible."""
+    """Keep a private checkpoint until the entire snapshot passes verification."""
     root = Path(root)
     name = name if name is not None else root.name + EXTENSION
     if not name.casefold().endswith(EXTENSION):
         raise ValueError("Save the folder with the .bsfolder extension.")
-    with pool._writer() as db:
-        _new_name(db, name)
-        data, identities, volume = _scan(root, tick)
-        size = HEADER + len(data) + sum(n + 32 for _, n in json.loads(data) if n is not None)
-        snapshot = _parse(data, size)
+    return jobs.start_folder(
+        pool, root, name, lambda n, t: tick("Storing folder", n, t), progress=tick
+    )
 
-        def recheck():
-            if _scan(root, lambda i, n, t: tick("Rechecking folder", n, len(identities))) != (
-                data,
-                identities,
-                volume,
-            ):
-                raise transfer.Conflict("Folder changed during import. Try again.")
 
-        with closing(_stream(root, snapshot, data, identities, tick)) as chunks:
-            return pool._ingest(
-                db, name, _Input(chunks), size, lambda n, t: tick("Storing folder", n, t), recheck
-            )
+def resume_folder(pool, record, root, tick=_ignore):
+    """Compare saved bytes against the source, then append only the remaining blocks."""
+    if not record.folder:
+        raise ValueError("Choose a paused folder import.")
+
+    def report(done, total):
+        checking = record.done and done <= record.done
+        tick("Checking saved blocks" if checking else "Storing folder", done, total)
+
+    return jobs.resume(pool, record.id, Path(root), report, progress=tick)
 
 
 @contextmanager

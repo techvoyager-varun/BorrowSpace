@@ -20,7 +20,7 @@ from .. import APP_NAME
 from ..transfer import Halt
 from ..widgets import amount, box, button, line, row, text
 from ..window import Worker, short
-from . import folders
+from . import folders, jobs
 
 
 class _Tree(QAbstractItemModel):
@@ -95,6 +95,8 @@ class Folders(QDialog):
         self.pool = parent.pool
         self.source = self.snapshot = self.job = self.after = None
         self.imported = None
+        self.importing = None
+        self.changed = False
         self.setWindowTitle(f"Folder snapshots · {APP_NAME}")
         self.setStyleSheet(
             "QComboBox, QComboBox QAbstractItemView { background: white; color: #20221f; }"
@@ -110,6 +112,15 @@ class Folders(QDialog):
         layout.addWidget(self.controls, 1)
         self.add = button("Import folder", self.choose_folder, "dark", "plus")
         panel.addWidget(row(text("Folder snapshots", "title"), None, self.add))
+        with self.pool._db() as db:
+            if db.execute("PRAGMA user_version").fetchone()[0] < 3:
+                panel.addWidget(
+                    text(
+                        "Importing a folder upgrades the library. Borrow Space 0.4.0 cannot reopen it.",
+                        "notice",
+                        True,
+                    )
+                )
         panel.addWidget(
             text(
                 "Keep an encrypted, read-only copy of a folder in the virtual drive. "
@@ -118,6 +129,15 @@ class Folders(QDialog):
                 True,
             )
         )
+        self.paused = QComboBox()
+        self.paused.setAccessibleName("Paused folder imports")
+        self.paused.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.paused.setMinimumContentsLength(12)
+        self.resume = button("Resume", self.resume_folder, "outline", "play")
+        self.resume.setToolTip("Choose the original folder to verify and continue")
+        self.pending = row(text("Paused", "strong"), (self.paused, 1), self.resume)
+        panel.addWidget(self.pending)
+        self.refresh_paused()
         self.choices = QComboBox()
         self.choices.setAccessibleName("Folder snapshot in the virtual drive")
         self.choices.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -176,6 +196,21 @@ class Folders(QDialog):
     def selection(self):
         self.one.setEnabled(self.tree.selectionModel().hasSelection())
 
+    def refresh_paused(self, name=None):
+        self.paused.clear()
+        selected = None
+        for record in jobs.pending(self.pool):
+            if record.folder:
+                label = (
+                    f"{short(record.name, 42)}   ·   {amount(record.done)} of {amount(record.size)}"
+                )
+                self.paused.addItem(label, record)
+                if record.name == name:
+                    self.paused.setCurrentIndex(self.paused.count() - 1)
+                    selected = record
+        self.pending.setVisible(bool(self.paused.count()))
+        return selected
+
     def reset_view(self):
         self.source = self.snapshot = None
         self.model.replace([])
@@ -229,6 +264,23 @@ class Folders(QDialog):
             return
         if not name.casefold().endswith(folders.EXTENSION):
             name += folders.EXTENSION
+        self.import_source(path, name)
+
+    def resume_folder(self):
+        record = self.paused.currentData()
+        if record:
+            path = self.choose_directory("Choose the original, unchanged folder")
+            if path:
+                self.import_source(path, record.name, record)
+
+    def import_source(self, path, name, record=None):
+        self.importing = name
+        self.changed = True
+
+        def action(tick):
+            if record:
+                return folders.resume_folder(self.pool, record, path, tick)
+            return folders.import_folder(self.pool, path, tick, name=name)
 
         def imported(item):
             self.imported = item.id
@@ -236,11 +288,7 @@ class Folders(QDialog):
             self.choices.setCurrentIndex(self.choices.count() - 1)
             self.load(item)
 
-        self.start(
-            "Importing folder",
-            lambda tick: folders.import_folder(self.pool, path, tick, name=name),
-            imported,
-        )
+        self.start("Resuming folder" if record else "Importing folder", action, imported)
 
     def choose_directory(self, title):
         path = QFileDialog.getExistingDirectory(
@@ -289,7 +337,7 @@ class Folders(QDialog):
 
         self.note.setText(title + "…")
         self.controls.setEnabled(False)
-        self.stop.setText("Stop")
+        self.stop.setText("Pause" if self.importing else "Stop")
         self.bar.setRange(0, 0)
         self.bar.show()
         self.after = done
@@ -306,6 +354,8 @@ class Folders(QDialog):
             phase, done, total = progress
             scanned = phase in ("Checking folder", "Rechecking folder")
             quantity = f"{done:,} entries" if scanned else amount(done)
+            if total and not scanned:
+                quantity += f" of {amount(total)}"
             self.note.setText(f"{phase}   ·   {quantity}")
             if total:
                 self.bar.setRange(0, 1000)
@@ -323,7 +373,22 @@ class Folders(QDialog):
         job.work = None
         error, job.error = job.error, None
         job.deleteLater()
-        if isinstance(error, Halt):
+        importing, self.importing = self.importing, None
+        paused = self.refresh_paused(importing) if importing else None
+        if paused and error:
+            message = (
+                f"Paused. {amount(paused.done)} checked. Choose Resume with the original "
+                "folder or discard the import in Tools → Transfers."
+            )
+            self.note.setText(message)
+            if not isinstance(error, Halt):
+                detail = str(error) if isinstance(error, (OSError, ValueError)) else message
+                self.parent().parent().warn(detail)
+        elif importing and isinstance(error, Halt):
+            self.note.setText(
+                "Stopped before a checkpoint was created. Choose Import folder again."
+            )
+        elif isinstance(error, Halt):
             self.note.setText(
                 "Stopped. Originals are unchanged. Check the destination for incomplete folders."
             )
@@ -339,7 +404,11 @@ class Folders(QDialog):
         if self.job:
             self.job.stop.set()
             self.stop.setEnabled(False)
-            self.note.setText("Stopping after the current file…")
+            self.note.setText(
+                "Pausing after the current batch…"
+                if self.importing
+                else "Stopping after the current file…"
+            )
             return
         super().done(result)
 
@@ -351,4 +420,6 @@ def open_folders(parent):
     dialog.exec()
     if dialog.imported:
         parent.refresh("Folder stored. Back up the updated library.", select_id=dialog.imported)
+    elif dialog.changed:
+        parent.refresh()
     dialog.deleteLater()
