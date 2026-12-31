@@ -316,7 +316,7 @@ def check_mac_bundle(app: Path) -> None:
     print(f"Verified x86_64 and arm64 in {checked} Mach-O binaries.")
 
 
-def smoke_test(archive: Path, work: Path) -> None:
+def smoke_test(archive: Path, work: Path, *, update_version=None) -> None:
     # Verify the actual release archive in a separate location with spaces in the path.
     destination = work / "unpacked app"
     destination.mkdir()
@@ -324,8 +324,17 @@ def smoke_test(archive: Path, work: Path) -> None:
     runtime = app / "_internal"
     notices = app
     plugins = runtime / "PySide6/Qt/plugins/platforms"
+    # The Intel and Linux builders exercise the updater against the final archive.
+    # The second Mac runner independently extracts it without installing the project.
+    if update_version and sys.platform != "win32":
+        from borrowspace.update_install import _bundle, _unpack
+
+        name = "Borrow Space.app" if sys.platform == "darwin" else "Borrow Space"
+        _unpack(archive, destination, name)
+        _bundle(destination / name, update_version)
     if sys.platform == "darwin":
-        subprocess.run(["/usr/bin/ditto", "-x", "-k", archive, destination], check=True)
+        if not update_version:
+            subprocess.run(["/usr/bin/ditto", "-x", "-k", archive, destination], check=True)
         contents = destination / "Borrow Space.app/Contents"
         check_mac_bundle(contents.parent)
         exe = contents / "MacOS/Borrow Space"
@@ -343,8 +352,9 @@ def smoke_test(archive: Path, work: Path) -> None:
         ):
             raise RuntimeError("Incorrect application name, identifier, executable or icon.")
     elif sys.platform == "linux":
-        with tarfile.open(archive, "r:gz") as package:
-            package.extractall(destination, filter="data")
+        if not update_version:
+            with tarfile.open(archive, "r:gz") as package:
+                package.extractall(destination, filter="data")
         exe = app / "Borrow Space"
         native, pattern = "xcb", "libq{}.so"
     else:
@@ -459,7 +469,7 @@ def main() -> None:
         suffix = "tar.gz" if system == "linux" else "zip"
         archive = work / f"BorrowSpace-{__version__}-{system}-{arch}.{suffix}"
         pack(app, archive)
-        smoke_test(archive, work)
+        smoke_test(archive, work, update_version=__version__)
         downloads = [archive]
         if args.windows_setup:
             downloads.append(windows_setup(app, __version__))
