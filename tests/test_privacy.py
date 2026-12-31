@@ -42,7 +42,10 @@ def test_no_network_libraries_in_offline_core():
     }
     source = Path(__file__).parents[1] / "src" / "borrowspace"
     for file in source.rglob("*.py"):
-        if file.parent == source / "wireless" or file == source / "pool" / "download.py":
+        if file.parent == source / "wireless" or file in (
+            source / "pool" / "download.py",
+            source / "release_check.py",
+        ):
             continue
         for node in ast.walk(ast.parse(file.read_text(encoding="utf8"))):
             if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("wireless"):
@@ -86,6 +89,7 @@ assert main() == 0
 assert 'borrowspace.wireless.peer' not in sys.modules
 assert 'borrowspace.wireless.access' not in sys.modules
 assert 'borrowspace.pool.download' not in sys.modules
+assert 'borrowspace.release_check' not in sys.modules
 assert 'borrowspace.pool.mount' not in sys.modules
 assert events == [], events
 """
