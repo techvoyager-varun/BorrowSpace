@@ -26,9 +26,18 @@ everything later.
 4. If you know how much larger the installation will be afterward, check
    **I know the permanent increase** and enter that amount. Otherwise,
    leave the box unchecked. Optionally add extra space to keep free.
-5. Check both results. **Set space to free** copies the temporary target
-   into the move planner. This step leaves all files in place. Select
-   spare drives, preview the plan and approve only the moves you intend.
+5. Check the temporary move, expected free space after installation and
+   any permanent shortfall. Choose **Set space to free**. This step
+   leaves all files in place.
+6. Select spare drives and choose **Preview moves**. With a known
+   permanent increase, the preview estimates how many listed files
+   can return using the smallest files first. It includes the actual
+   sizes of whole files proposed for the move. Review the list and
+   approve only the moves you intend.
+
+Changing the source folder or editing the target manually clears the
+calculator estimate. If free space drops too far for the update and
+margin before you start moving, rerun the calculator.
 
 ### Worked example
 
@@ -46,11 +55,25 @@ or keep some files on the spare drive until they fit. This example uses
 no extra margin. With a 2 GB margin the initial move becomes 26 GB and
 the forecast return gap becomes 5 GB.
 
+Suppose the 24 GB consists of **2, 3, 5, 6 and 8 GB** files. At 21 GB
+free, **four of five** fit. The suggested set totals 16 GB. If the
+8 GB file matters more than the 6 GB one, select it instead. That
+choice totals 18 GB and still fits the estimate.
+
 ## Restore priority files
 
 After the update, reconnect the original storage and spare drives.
 Reopen Borrow Space and choose **Restore → Refresh**. Check the measured
 free space and keep a separate backup.
+
+Choose **What fits?** to see a suggested group based on current space.
+Enter the extra space you want to leave free. Check this field again
+after restarting the app because it resets to zero. The estimate
+skips files already home and files marked **Needs attention**.
+
+**Select files** rechecks the drive and highlights the suggested rows,
+replacing your previous selection. This step leaves your files in place.
+Review or change the selection, then choose **Restore selected**.
 
 | Goal | Action |
 | --- | --- |
@@ -75,6 +98,8 @@ recovery maps. Reconnect the same drives before resuming.
   temporary files and other apps may reduce the actual room available.
 - The chosen margin is a planning allowance. It does not reserve disk
   space. Check free space again before installing and before restoring.
+- The count uses file sizes. Filesystem overhead, missing spares,
+  renamed files and failed verification can reduce what actually fits.
 - If a file cannot be restored, keep both locations intact. Read the
   [recovery guide](RECOVERY.md) before retrying.
 
