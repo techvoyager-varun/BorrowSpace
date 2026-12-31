@@ -715,6 +715,97 @@ def test_manual_refresh_detects_idle_host_loss_without_blocking_local_access(ui,
     ui.finish()
 
 
+def test_files_transfer_shortcut_shows_and_opens_the_paused_queue(ui, monkeypatch):
+    from borrowspace.pool import jobs_dialog
+    from borrowspace.transfer import Halt
+
+    ui.add()
+    d = ui.panel
+    source = ui.root / "batch.bin"
+    source.write_bytes(b"x" * (BLOCK + 1))
+
+    def stop(done, total):
+        if done:
+            raise Halt
+
+    with pytest.raises(Halt):
+        dialog.jobs.start_file(d.pool, source, stop)
+    d.refresh()
+    ui.finish()
+    opened = []
+    monkeypatch.setattr(jobs_dialog.Transfers, "exec", lambda f: opened.append(len(f.rows)))
+    d.tabs.button(0).click()
+    assert "1" in d.transfers.text() and "1" in d.tabs.button(3).text()
+    d.transfers.click()
+    ui.finish()
+    assert opened == [1]
+
+
+def test_rescue_filter_never_exports_hidden_or_damaged_files(ui, monkeypatch):
+    from PySide6.QtWidgets import QComboBox, QDialog, QPlainTextEdit
+
+    from borrowspace.pool import organize
+    from borrowspace.pool.rescue import Finding
+
+    records = [
+        Finding("a", "book.pdf", 10, "Verified", True),
+        Finding("b", "notes.txt", 20, "Verified", True),
+        Finding("c", "paper.txt", 10, "Needs Drive B", False, (("Drive B",),)),
+        Finding("d", "photo.jpg", 2, "Unreadable on Drive C", False, (), ("Drive C",)),
+    ]
+
+    def choose(form):
+        category = form.findChild(QComboBox)
+        assert "2" in form.go.text()
+        category.setCurrentText("Needs storage")
+        assert not form.go.isEnabled()
+        assert form.findChild(QPlainTextEdit).toPlainText() == "Needs Drive B"
+        category.setCurrentText("All files")
+        form.findChild(QLineEdit).setText("txt")
+        assert "1" in form.go.text()
+        return QDialog.Accepted
+
+    monkeypatch.setattr(organize.Form, "exec", choose)
+    assert organize._rescue_selection(ui.panel, records) == [records[1]]
+
+
+def test_check_access_predicts_missing_tail_and_tests_chosen_only(ui, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QDialog
+
+    from borrowspace.pool import availability_ui, organize
+
+    ui.add()
+    ui.add(1)
+    file = ui.root / "tour.bin"
+    file.write_bytes(b"x" * (BLOCK + 17))
+    ui.store(file)
+    d = ui.panel
+    reviews = []
+
+    def choose(form):
+        form.devices.item(1).setCheckState(Qt.Unchecked)
+        reviews.append(form.action.text())
+        assert form.action.isEnabled()
+        if len(reviews) == 1:
+            assert "17 bytes missing" in form.detail.toPlainText()
+            assert str(ui.drives[1]) in form.detail.toPlainText()
+        else:
+            assert form.table.selected().online
+        return QDialog.Accepted
+
+    monkeypatch.setattr(availability_ui.CheckAccess, "exec", choose)
+    monkeypatch.setattr(organize.Form, "exec", lambda *_: QDialog.Accepted)
+    for _ in range(2):
+        d.access_check.click()
+        ui.finish()
+        assert "Verified offline" in d.note.text()
+        assert d.files.model().index(0, 4).data() == "Offline tested"
+    assert reviews == ["Prepare offline", "Test offline"]
+    assert not d.pool.affected(d.drives[1].id)
+    assert file.read_bytes() == b"x" * (BLOCK + 17)
+
+
 def test_tools_offline_review_and_protection(ui, monkeypatch):
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QDialog, QListWidget

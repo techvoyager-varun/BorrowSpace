@@ -33,6 +33,7 @@ BORROWER = "borrower"
 _MAX_RECORD = 16384
 MAX_CERT = 1024
 _MAGIC = b"Borrow Space trusted computer v1\n"
+_PROMPT = b"Ask before reconnecting\n"
 _ERROR = "Could not unlock this pairing. Check the password or use a new invitation."
 
 
@@ -169,6 +170,34 @@ class TrustStore:
             if re.fullmatch(rf"{role}-[0-9a-f]{{32}}\.bst", f.name)
         )
 
+    def asks(self, vault_id):
+        """A non-secret preference may trigger an unlock prompt, never a connection."""
+        self._validate()
+        record = self._file(BORROWER, vault_id)
+        if not record.is_file():
+            return False
+        try:
+            with transfer._read(record.with_suffix(".ask")) as (stream, _):
+                return stream.read(len(_PROMPT) + 1) == _PROMPT
+        except FileNotFoundError:
+            return False
+
+    def set_prompt(self, vault_id, enabled):
+        self._validate()
+        record = self._file(BORROWER, vault_id)
+        prompt = record.with_suffix(".ask")
+        if enabled:
+            if not record.is_file():
+                raise ValueError("Remember this computer first.")
+            if not self.asks(vault_id):
+                digest = hashlib.sha256(_PROMPT).hexdigest()
+                _write_file(prompt, [_PROMPT], lambda p: transfer.inspect_copy(p, digest))
+        elif os.path.lexists(prompt):
+            with transfer._read(prompt, retire=True) as (stream, info):
+                transfer._unchanged(prompt, stream, info)
+                transfer._retire(prompt, stream)
+            transfer._sync_dir(self.root)
+
     def save(self, pairing, password):
         role, vault_id = pairing.role, pairing.vault_id
         path = self._file(role, vault_id)
@@ -177,6 +206,8 @@ class TrustStore:
         self._validate()
         if os.path.lexists(path):
             raise ValueError("Forget the existing trusted computer for this storage first.")
+        if role == BORROWER:
+            self.set_prompt(vault_id, False)
         private = pairing.key.private_bytes(
             serialization.Encoding.DER,
             serialization.PrivateFormat.PKCS8,
@@ -217,3 +248,5 @@ class TrustStore:
             transfer._unchanged(path, stream, info)
             transfer._retire(path, stream)
         transfer._sync_dir(self.root)
+        if role == BORROWER:
+            self.set_prompt(vault_id, False)

@@ -209,8 +209,13 @@ and live databases out of the move.
 
 **Next version · 0.5.0 in development**
 
-The [storage tools guide](docs/STORAGE-TOOLS.md) covers offline files,
-extra copies, returning space and recovery. You can also try
+**Which files will still open if I unplug this drive?**
+Use [Check access](docs/STORAGE-TOOLS.md#check-which-files-will-open) to
+try different combinations without disconnecting anything. Prepare only
+the parts you need and test them on the devices you’ll carry.
+
+The [storage tools guide](docs/STORAGE-TOOLS.md) covers extra copies,
+returning space and recovery. You can also try
 [resumable transfers](docs/TRANSFERS.md), [folders](docs/FOLDERS.md),
 [trusted computers](docs/TRUSTED.md) and [update estimates](docs/UPDATES.md).
 The downloads above are 0.4.0. Back up your files and library before

@@ -472,6 +472,12 @@ class Host:
             raise ValueError("Request an amount within the space currently in use.")
         self._vault.target = self.used - size if size else None
 
+    def request_all(self):
+        """Set a zero ceiling even if storage changed while confirming the request."""
+        if not self.extended or self.status != "Connected":
+            raise ValueError("Connect an updated virtual drive to request space.")
+        self._vault.target = 0
+
     def start(self):
         with self._lock:
             if self.port or self._stopped.is_set():
@@ -790,7 +796,9 @@ class PoolPeer:
     Neither the original invitation nor a resume credential is persisted.
     """
 
-    def __init__(self, invite: str, *, loopback=False, pairing=None, address=None, port=PORT):
+    def __init__(
+        self, invite: str, *, loopback=False, pairing=None, address=None, port=PORT, watch=None
+    ):
         self._trusted_context = None
         self._expected = None
         if pairing is None:
@@ -807,15 +815,19 @@ class PoolPeer:
         self._pending = None
         self._resume = None
         self._peer = None
-        self._pair(token)
+        self._watch = watch
+        try:
+            self._pair(token)
+        finally:
+            self._watch = None
 
     @classmethod
     def connect(cls, invite: str, *, loopback=False):
         return cls(invite, loopback=loopback)
 
     @classmethod
-    def connect_trusted(cls, pairing, address=None, *, loopback=False, port=PORT):
-        return cls("", pairing=pairing, address=address, loopback=loopback, port=port)
+    def connect_trusted(cls, pairing, address=None, *, loopback=False, port=PORT, watch=None):
+        return cls("", pairing=pairing, address=address, loopback=loopback, port=port, watch=watch)
 
     @property
     def address(self):
@@ -857,6 +869,8 @@ class PoolPeer:
             if self.closed:
                 raise OSError("Wireless connection closed.")
             self._pending = sock
+            if self._watch is not None:
+                self._watch(sock)
 
     def _pair(self, token, *, deadline=None):
         if deadline is None:

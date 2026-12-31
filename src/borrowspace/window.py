@@ -105,6 +105,8 @@ class Window(QMainWindow):
         self.folder = None
         self.source_key = None
         self.space = 10.0
+        self.update_requirements = None
+        self.return_margin = None
         self.selected = {}
         self.excluded = set()
         self.demo = False
@@ -273,6 +275,7 @@ class Window(QMainWindow):
 
     def goal_changed(self, value):
         self.space = value
+        self.update_requirements = None
         self.update_summary()
 
     def update_calculator(self):
@@ -286,6 +289,7 @@ class Window(QMainWindow):
                 self.refresh()
                 if self.folder and self.source_key == dialog.source_key:
                     self.target.setValue(dialog.goal / GB)
+                    self.update_requirements = dialog.requirements
             dialog.deleteLater()
 
     def pick_folder(self):
@@ -307,6 +311,7 @@ class Window(QMainWindow):
                 raise ValueError("Choose a folder inside a drive.")
             self.folder = p
             self.source_key = vol.key
+            self.update_requirements = None
             self.excluded.clear()
             self.refresh()
         except (OSError, ValueError) as err:
@@ -427,10 +432,13 @@ class Window(QMainWindow):
         self.plan_button.setEnabled(bool(self.folder and cap >= goal))
 
     def build_plan(self):
+        from .updates import review_return
+
         folder = self.folder
         source_key = self.source_key
         spares = dict(self.selected)
         space = round(self.space * GB)
+        requirements = self.update_requirements
         ignored = set(self.excluded)
 
         def scan(cancel, report):
@@ -454,17 +462,20 @@ class Window(QMainWindow):
                     raise InterruptedError("Scan cancelled")
                 if m.volume not in spares or Path(m.dst).parents[2] != spares[m.volume]:
                     raise ValueError("A drive changed during the scan. Review your selection.")
-            return job, result
+            estimate = review_return(job, requirements, job.target - space) if requirements else ""
+            return job, result, estimate
 
         self.task("Scanning your folder", scan, self.review_result, scanning=True)
 
     def review_result(self, value):
-        plan, result = value
+        plan, result, estimate = value
         note = f"{short(plan.folder, 48)} · {result.skipped:,} skipped"
         if self.excluded:
             note += f" · {len(self.excluded):,} excluded"
         if result.truncated:
             note += " · Scan limit reached"
+        if estimate:
+            note += "\n" + estimate
         self.review(plan, note)
 
     def start_demo(self):
@@ -558,7 +569,7 @@ class Window(QMainWindow):
         )
         values = [
             (
-                "REMAINING" if job.phase == "restoring" else "SELECTED",
+                {"restoring": "REMAINING", "parked": "ON SPARES"}.get(job.phase, "SELECTED"),
                 f"{amount(sum(totals.values()))}   ·   {count:,} file{'s' if count != 1 else ''}",
             )
         ]
@@ -630,11 +641,26 @@ class Window(QMainWindow):
                             " The parked files appear to fit. Reconnect your spare drives and "
                             "choose Restore files when you’re ready."
                         )
-        self.heading(
-            title,
-            message,
-            button("Refresh", self.restore_page, "mini", "refresh") if can_return else None,
-        )
+        table = MoveTable(job, False)
+        actions = None
+        if can_return:
+
+            def suggest():
+                from .updates import RestorePicker
+
+                previous = self.return_margin
+                margin = previous[1] if previous and previous[0] == job.id else 0
+                picker = RestorePicker(self, job, margin)
+                if picker.exec():
+                    self.return_margin = (job.id, round(picker.margin.value() * GB))
+                    picker.select_rows(table)
+                picker.deleteLater()
+
+            actions = row(
+                button("What fits?", suggest, "mini"),
+                button("Refresh", self.restore_page, "mini", "refresh"),
+            )
+        self.heading(title, message, actions)
         self.metrics(job)
         errors = job.errors
         if errors:
@@ -645,7 +671,6 @@ class Window(QMainWindow):
                     True,
                 )
             )
-        table = MoveTable(job, False)
         self.body.addWidget(table, 1)
         hint = "Select a file to see its original and temporary locations."
         if can_return:
@@ -664,11 +689,31 @@ class Window(QMainWindow):
             return None
 
         def selection():
-            m = next(table.selected_files(), None)
+            chosen = table.selected_files()
+            m = next(chosen, None)
+            single = selected_index() is not None
             if save is not None:
-                save.setEnabled(selected_index() is not None)
+                save.setEnabled(single)
             if priority is not None:
-                priority.setEnabled(bool(m and m.state == "parked" and m.digest))
+                eligible = bool(m and m.state == "parked" and m.digest)
+                if m and not single:
+                    count, size = 1, m.size
+                    for other in chosen:
+                        count += 1
+                        size += other.size
+                        if other.state != "parked" or not other.digest:
+                            eligible = False
+                    priority.setEnabled(eligible)
+                    detail.setText(
+                        f"{count:,} files selected · {amount(size)}. "
+                        + (
+                            "Check the highlighted rows before restoring."
+                            if eligible
+                            else "Select only files that still need to be restored."
+                        )
+                    )
+                    return
+                priority.setEnabled(eligible)
             if m is None:
                 detail.setText(hint)
             elif self.demo:
@@ -759,8 +804,16 @@ class Window(QMainWindow):
         self.body.addWidget(row(*buttons))
 
     def transfer(self, restore, job=None):
+        requirements = self.update_requirements if job is not None and not restore else None
+        if requirements:
+            self.return_margin = (job.id, requirements.margin)
+
         def execute(cancel, report):
             if job:
+                if requirements:
+                    from .updates import review_return
+
+                    review_return(job, requirements, storage.volume(Path(job.folder)).free)
                 self.engine.start(job)
             return self.engine.run(restore=restore, cancel=cancel, progress=report)
 
@@ -771,6 +824,7 @@ class Window(QMainWindow):
     def after(self, job):
         if job.phase == "done":
             self.excluded.clear()
+            self.update_requirements = self.return_margin = None
             untouched = sum(m.state == "untouched" for m in job.moves)
             if untouched:
                 self.empty(

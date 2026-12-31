@@ -85,7 +85,7 @@ def _commit(pool, db, drives, steps, tick, done, total):
         tick(done, total)
     for disk in {p.disk for _, _, p in staged}:
         confirm_online(drives[disk])
-    with db:
+    with pool._verified_change(db):
         for ident, old, new in staged:
             if (
                 db.execute(
@@ -101,9 +101,6 @@ def _commit(pool, db, drives, steps, tick, done, total):
         db.executemany(
             "UPDATE files SET version=version+1 WHERE id=?", [(ident,) for ident in keys]
         )
-        # If a requested recovery checkpoint fails, roll back this batch before cleaning anything.
-        if pool.automatic:
-            pool.automatic.save(db)
     _clean(db, pool.peers)
     # An unrelated offline drive may still have obsolete blocks. Only the
     # parts retired in this batch affect the space we promised to return.

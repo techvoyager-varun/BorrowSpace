@@ -2,6 +2,9 @@
 
 import hashlib
 import json
+import os
+import subprocess
+import sys
 from dataclasses import replace
 
 import pytest
@@ -9,10 +12,11 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog
 
 from borrowspace import storage, transfer
 from borrowspace.journal import Journal
-from borrowspace.pool import dialog, folders, folders_ui
-from borrowspace.pool.blocks import BLOCK
+from borrowspace.pool import dialog, folders, folders_ui, jobs
+from borrowspace.pool.blocks import BLOCK, OVERHEAD
 from borrowspace.pool.store import Pool
 from borrowspace.window import Window
+from borrowspace.wireless.peer import Host, PoolPeer
 
 
 @pytest.fixture
@@ -111,6 +115,11 @@ def test_changed_source_and_stopped_import_do_not_publish_or_retire_files(layout
         folders.import_folder(pool, src, mutate)
     assert changed.read_bytes() == b"new"
     assert not pool.items() and not pool.pending_cleanup()
+    (record,) = jobs.pending(pool)
+    assert record.folder
+    with pytest.raises(ValueError, match="same source"):
+        folders.resume_folder(pool, record, src)
+    jobs.discard(pool, record.id)
 
     def stop(phase, done, total):
         if phase == "Storing folder" and done:
@@ -120,6 +129,127 @@ def test_changed_source_and_stopped_import_do_not_publish_or_retire_files(layout
         folders.import_folder(pool, src, stop)
     assert not pool.items() and not pool.pending_cleanup()
     assert (src / "Day 1" / "001.jpg").stat().st_size == BLOCK + 5
+
+
+def pause_after_block(stage, done, total):
+    if stage == "Storing folder" and done:
+        raise transfer.Halt
+
+
+def test_resume_after_process_exit_reuses_blocks_and_keeps_private_names(layout, pool):
+    src, dest = layout
+    code = """
+import os, sys
+from pathlib import Path
+from borrowspace.pool import folders
+from borrowspace.pool.store import Pool
+def crash(stage, done, total):
+    if stage == "Storing folder" and done:
+        os._exit(42)
+folders.import_folder(Pool(Path(sys.argv[1])), Path(sys.argv[2]), crash, name='Private.bsfolder')
+"""
+    child = subprocess.run(
+        [sys.executable, "-c", code, str(pool.path), str(src)],
+        timeout=40,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+    )
+    assert child.returncode == 42
+    assert not pool.items() and pool.cleanup() == 0
+    (record,) = jobs.pending(pool)
+    assert record.folder and not record.web and record.done == BLOCK
+    with pool._db() as db:
+        (saved,) = db.execute("SELECT blob FROM job_blocks").fetchone()
+        source_id = db.execute("SELECT source_id FROM transfer_jobs").fetchone()[0]
+        assert len(source_id) == 32
+    for raw in (str(src).encode(), b"Day 1", b"001.jpg"):
+        assert raw not in pool.path.read_bytes()
+    with pytest.raises(FileExistsError):
+        folders.import_folder(pool, src, name=record.name)
+    phases = set()
+    item = folders.resume_folder(pool, record, src, lambda phase, *_: phases.add(phase))
+    assert {"Checking saved blocks", "Storing folder", "Rechecking folder"} <= phases
+    assert not jobs.pending(pool) and pool.items() == [item]
+    with pool._db() as db:
+        assert db.execute("SELECT blob FROM parts WHERE number=0").fetchone() == (saved,)
+    compare(src, folders.export_folder(pool, item, dest))
+
+
+def test_resume_checks_unsaved_tail_and_preserves_verified_prefix(layout, pool):
+    src, _ = layout
+    drive = pool.drives()[0]
+    pool.set_limit(drive.id, BLOCK + OVERHEAD)
+    with pytest.raises(OSError):
+        folders.import_folder(pool, src)
+    (record,) = jobs.pending(pool)
+    assert record.done == BLOCK
+    pool.set_limit(drive.id, 3 * BLOCK)
+    tail = src / "Day 2" / "001.jpg"
+    old_time = tail.stat().st_mtime_ns
+    tail.write_bytes(b"q" * tail.stat().st_size)
+    os.utime(tail, ns=(old_time, old_time + 5_000_000_000))
+    with pytest.raises(ValueError, match="same source"):
+        folders.resume_folder(pool, record, src)
+    assert not pool.items() and jobs.pending(pool) == [record]
+    jobs.discard(pool, record.id)
+    assert not pool.drives()[0].used and not pool.items()
+    assert tail.read_bytes() == b"q" * tail.stat().st_size
+
+
+def test_matching_metadata_cannot_hide_changed_prefix(layout, pool, monkeypatch):
+    src, _ = layout
+    with pytest.raises(transfer.Halt):
+        folders.import_folder(pool, src, pause_after_block)
+    (record,) = jobs.pending(pool)
+    file = src / "Day 1" / "001.jpg"
+    before = transfer._identity(file.stat())
+    file.write_bytes(b"q" * file.stat().st_size)
+    actual = transfer._identity
+    monkeypatch.setattr(
+        transfer, "_identity", lambda info: before if info.st_ino == before[0] else actual(info)
+    )
+    with pytest.raises(ValueError, match="changed"):
+        folders.resume_folder(pool, record, src)
+    assert not pool.items() and jobs.pending(pool) == [record]
+
+
+def test_folder_out_of_space_then_finish_on_wireless_storage(layout, pool):
+    src, dest = layout
+    local = pool.drives()[0]
+    pool.set_limit(local.id, BLOCK + OVERHEAD)
+    with pytest.raises(OSError):
+        folders.import_folder(pool, src)
+    (record,) = jobs.pending(pool)
+    assert record.done == BLOCK
+    shared = src.parent / "host"
+    shared.mkdir()
+    host = Host(shared, "127.0.0.1", loopback=True).start()
+    try:
+        pool.add_wireless(PoolPeer.connect(host.invite, loopback=True))
+        item = folders.resume_folder(pool, record, src)
+        assert not jobs.pending(pool) and item.drives == 2
+        compare(src, folders.export_folder(pool, item, dest))
+        assert all(b"001.jpg" not in p.read_bytes() for p in shared.rglob("*.bsw"))
+    finally:
+        pool.close()
+        host.close()
+
+
+def test_full_checkpoint_still_requires_final_scan(layout, pool):
+    src, _ = layout
+
+    def interrupt(stage, done, total):
+        if stage == "Rechecking folder":
+            raise transfer.Halt
+
+    with pytest.raises(transfer.Halt):
+        folders.import_folder(pool, src, interrupt)
+    (record,) = jobs.pending(pool)
+    assert record.done == record.size
+    with pytest.raises(transfer.Halt):
+        folders.resume_folder(pool, record, src, interrupt)
+    assert not pool.items() and jobs.pending(pool) == [record]
+    item = jobs.resume(pool, record.id, src)
+    assert not jobs.pending(pool) and folders.browse(pool, item).files == 3
 
 
 def test_does_not_skip_unsupported_files_or_fully_publish_a_cancelled_export(layout, pool):
@@ -203,11 +333,18 @@ def test_folder_browser_and_export_controls(layout, qtbot, monkeypatch):
     qtbot.addWidget(parent)
     qtbot.waitUntil(lambda: parent.job is None, timeout=20000)
     parent.pool.add_drive(src.parent / "spare")
+    with pytest.raises(transfer.Halt):
+        folders.import_folder(parent.pool, src, pause_after_block)
     panel = folders_ui.Folders(parent)
     qtbot.addWidget(panel)
     panel.show()
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a, **kw: str(src))
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **kw: ("Archive", True))
+    assert panel.paused.count() == 1 and panel.resume.isVisible()
+    panel.resume.click()
+    assert panel.stop.text() == "Pause"
+    qtbot.waitUntil(lambda: panel.job is None, timeout=20000)
+    assert panel.snapshot.files == 3 and not panel.paused.count() and not errors
     panel.add.click()
     qtbot.waitUntil(lambda: panel.job is None, timeout=20000)
     assert not errors

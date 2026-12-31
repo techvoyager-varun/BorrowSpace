@@ -112,6 +112,24 @@ def test_explicit_pair_both_sides_share_reconnect_request_and_revoke(qtbot, tmp_
         assert "Host requests" in trust_ui.request_hint(borrower.drives[0])
         owner.return_space.click()
         assert owner.host.return_target is None
+        owner.poll()
+        assert owner.return_all.isVisible()
+        owner.return_all.click()
+        owner.poll()
+        assert owner.host.return_target == 0 and not owner.return_all.isVisible()
+        borrower.check_storage()
+        finish()
+        assert borrower.drives[0].free == 0 and owner.host.requested_bytes == owner.host.used
+        assert borrower.pool.read(item, 0, item.size) == source.read_bytes()
+        owner.return_space.click()
+        assert owner.host.return_target is None
+        # Revoking must end a live connection even before the borrower forgets it.
+        owner.forget_host.click()
+        finish()
+        assert not host_store.saved(HOST) and owner.host is None
+        borrower.check_storage()
+        finish()
+        assert not borrower.drives[0].online and guest_store.saved(BORROWER) == [vault]
 
         def forget(widget):
             widget.choose("forget")
@@ -121,9 +139,6 @@ def test_explicit_pair_both_sides_share_reconnect_request_and_revoke(qtbot, tmp_
         trust_ui.manage_computer(borrower)
         finish()
         assert not borrower.drives[0].online and not guest_store.saved(BORROWER)
-        owner.forget_host.click()
-        finish()
-        assert not host_store.saved(HOST) and owner.host is None
         assert source.read_bytes() == b"photo archive"
         assert len(list(Path(folder).rglob("*.bsw"))) == 1
     finally:

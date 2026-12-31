@@ -5,7 +5,7 @@
 
 # Store and restore a folder
 
-**Development build** · [Import](#import-a-folder) · [Browse and save](#browse-and-save) · [Open an exported snapshot](#open-an-exported-snapshot) · [Limits](#limits)
+**Development build** · [Import](#import-a-folder) · [Resume](#resume-an-import) · [Browse and save](#browse-and-save) · [Open an exported snapshot](#open-an-exported-snapshot) · [Limits](#limits)
 
 Open **Virtual drive → Tools → Folders** to keep a read-only snapshot of
 a photo album or a finished project. Borrow Space keeps the original folder
@@ -25,6 +25,10 @@ Trip/
 
 ## Import a folder
 
+> [!IMPORTANT]
+> **Back up your library first.** Creating a transfer checkpoint upgrades
+> older libraries. Borrow Space 0.4.0 cannot reopen the upgraded library.
+
 1. Save your work and close any apps using the folder. Start with a small
    backed-up folder outside system and cloud-sync locations.
 2. Open **Virtual drive → Storage** and [add storage](VIRTUAL-DRIVE.md).
@@ -43,9 +47,34 @@ index and contents travel with the item. The library also keeps its
 display name locally. Later edits to the original folder stay separate.
 Import again under a new name to capture them.
 
-**Stop** cancels a folder import. Your original files stay in place.
-To try again, choose **Import folder** and start from the beginning.
-Folder imports cannot resume from a checkpoint.
+## Resume an import
+
+Choose **Pause** during import. A paused folder stays out of **Files**
+until the whole snapshot passes its final check. The **Paused** list
+shows bytes checked and total snapshot size, including the index and
+checksums. Pausing during the first scan can stop before any checkpoint
+exists. In that case choose **Import folder** again.
+
+1. Keep the original folder unchanged. After an interruption or restart,
+   reconnect the locations that hold the saved blocks. If space ran out,
+   use **Storage** to add capacity.
+2. Open **Tools → Folders**, choose the paused snapshot, click **Resume**
+   and select the original folder. **Tools → Transfers** can resume it too.
+3. Wait while Borrow Space compares the folder with its recorded identity,
+   rereads saved blocks and compares them with the original bytes. It writes
+   only the remaining blocks and checks the folder again before publishing.
+
+| What happened | Next step |
+| --- | --- |
+| All bytes are checked but the folder is still paused | Resume to finish the last checks. The original folder is still required. |
+| Files were added, renamed, removed or edited | Keep the original files. If the folder changed, import the current version under a new name. |
+| You no longer need the unfinished import | Open **Tools → Transfers**, select it and choose **Discard**. Reconnect unavailable storage to finish cleanup. The source stays in place. |
+
+Paused blocks use space. The library keeps the snapshot label, a source
+fingerprint, encryption key and block records locally. The checkpoint
+does not store the original absolute folder path or a separate list of
+filenames. Recovery kits omit unfinished imports. Back up the updated
+library after an import finishes.
 
 ## Browse and save
 
@@ -92,7 +121,7 @@ works without the original library or its storage devices.
 | An unsupported entry appears | Use a separate folder of ordinary user files. The import stops on hidden files, links, executable or temporary files, nested drives and other unsupported entries. |
 | Two names conflict | Change names that differ only by letter case or equivalent Unicode spelling. Matching filenames in different folders are fine. |
 | A snapshot is too large | Split it into smaller source folders. Each snapshot supports up to 50,000 entries including the root, 64 levels, a 16 MiB path index and 4,096 UTF-8 bytes per relative path. The OS may impose shorter limits. |
-| The source changes or storage disconnects | Preserve your originals. Close other apps, reconnect the same locations, check the library and retry any incomplete import. |
+| Storage disconnects during import | Preserve your originals, reconnect the same locations and [resume the import](#resume-an-import). |
 | You want to edit the project | Export the tree first, edit normally and import a new snapshot. Opening a writable mount exposes the snapshot as a single file. Avoid modifying its raw bytes. |
 
 To browse or export a snapshot in the virtual drive, keep at least one

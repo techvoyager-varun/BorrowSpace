@@ -389,6 +389,8 @@ def _retire(db, ident, start, end):
 def _clean(db, peers):
     if not db.execute("SELECT 1 FROM garbage LIMIT 1").fetchone():
         return
+    if layout.cleanup_held(db):
+        return
     drives = _members(db, peers)
     cleaned = []
     for disk, blob, digest in db.execute("""SELECT disk,blob,digest FROM garbage g
@@ -441,6 +443,7 @@ class Pool:
             from .jobs import SCHEMA as JOB_SCHEMA
 
             db.executescript(layout.SCHEMA + JOB_SCHEMA)
+            self.kit_error = layout.cleanup_held(db)
 
     @property
     def policy(self):
@@ -470,8 +473,12 @@ class Pool:
             yield db
 
     @contextmanager
-    def _writer(self):
+    def _writer(self, *, saving_kit=False):
         with self._db() as db, _exclusive(self.path):
+            if not saving_kit and layout.cleanup_held(db):
+                raise OSError(
+                    "Save a new kit in Recovery before changing files or retrying cleanup."
+                )
             try:
                 yield db
             finally:
@@ -479,17 +486,44 @@ class Pool:
                 self._refresh_kit(db)
                 _clean(db, self.peers)
 
+    @contextmanager
+    def _verified_change(self, db):
+        """Commit a relocation, then publish its kit, then allow old blocks to go."""
+        pending = None
+        auto = self.automatic
+        with db:
+            yield
+            if auto and db.execute("SELECT 1 FROM layout WHERE generation!=saved").fetchone():
+                pending = auto.stage(db)
+                layout.hold_cleanup(db)
+        if pending:
+            # A crash anywhere from commit to mark_saved leaves the old blocks
+            # intact and forces a fresh kit before the next destructive write.
+            self.kit_error = True
+            try:
+                auto.publish(*pending)
+                with db:
+                    layout.mark_saved(db)
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                raise OSError(
+                    "Storage changed. Old parts retained. Save a new kit in Recovery."
+                ) from exc
+            self.kit_error = False
+
     def enable_backups(self, folder, password):
         from .checkpoints import Checkpoints
 
         auto = Checkpoints.create(folder, password)
-        with self._writer() as db, db:
+        with self._writer(saving_kit=True) as db, db:
             path = auto.save(db)
             self.automatic = auto
             self.kit_error = False
             return path
 
     def _refresh_kit(self, db):
+        if layout.cleanup_held(db):
+            self.kit_error = True
+            return
         if (
             self.automatic
             and db.execute(
@@ -867,7 +901,7 @@ class Pool:
     def backup(self, target, password):
         from .recovery import backup
 
-        with self._writer() as db:
+        with self._writer(saving_kit=True) as db:
             backup(db, Path(target), password)
             with db:
                 layout.mark_saved(db)

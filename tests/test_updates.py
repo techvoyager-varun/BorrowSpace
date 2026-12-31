@@ -11,7 +11,14 @@ from borrowspace import storage
 from borrowspace.engine import Engine, preview
 from borrowspace.journal import Journal
 from borrowspace.transfer import Conflict
-from borrowspace.updates import UpdatePlan, forecast
+from borrowspace.updates import (
+    Requirements,
+    RestorePicker,
+    UpdatePlan,
+    forecast,
+    review_return,
+    smallest_first,
+)
 from borrowspace.views import GB, MoveTable
 from borrowspace.window import Window
 
@@ -32,10 +39,12 @@ def test_peak_and_permanent_requirements(free, peak, growth, margin, move, short
     plan = forecast(free=free, total=100, peak=peak, growth=growth, margin=margin)
     assert plan.to_move == move and plan.return_gap == short
     assert plan.possible_peak and plan.after_return == after
+    assert plan.after_install == (None if growth is None else free + move - growth)
 
 
 def test_forecast_refuses_inconsistent_sizes():
-    assert not forecast(free=3, total=9, peak=8, margin=2).possible_peak
+    impossible = forecast(free=3, total=9, peak=8, margin=2, growth=3)
+    assert not impossible.possible_peak and impossible.after_install is None
     for args in (dict(free=-1), dict(free=True), dict(margin=-1), dict(growth=10), dict(free=20)):
         with pytest.raises(ValueError):
             forecast(**dict({"free": 5, "total": 15, "peak": 9}, **args))
@@ -203,3 +212,105 @@ def test_sorted_ui_restores_only_selected_then_reports_remaining(qtbot, disks):
     qtbot.waitUntil(lambda: not window.busy, timeout=30000)
     assert not db.get()
     assert all(p.read_bytes() == data for p, data in original.items())
+
+
+def test_estimate_uses_actual_whole_files_and_keeps_extra_space(disks):
+    _, job, _ = start(disks)
+    # The plan moves 15 KB even though the estimate needed 14 KB.
+    budget = Requirements(peak=20_000, growth=15_000, margin=2_000)
+    result = review_return(job, budget, free=8_000)
+    assert "8 KB" in result and "3 of 5" in result
+    assert "unknown" in review_return(job, replace(budget, growth=None), free=8_000)
+    with pytest.raises(ValueError, match="Free space changed"):
+        review_return(job, budget, free=6_000)
+    assert not smallest_first(job.moves, 999)
+    order = smallest_first(job.moves, 6_000)
+    assert [job.moves[i].size for i in order] == [1_000, 2_000, 3_000]
+    altered = tuple(
+        replace(m, state="home")
+        if m.size == 1000
+        else replace(m, issue="Paused")
+        if m.size == 2000
+        else m
+        for m in job.moves
+    )
+    assert [altered[i].size for i in smallest_first(altered, 6_000)] == [3000]
+
+
+def test_review_shows_count_and_stale_drive_blocks_approval(qtbot, disks, monkeypatch):
+    src, spare, folder, volumes = disks
+    for n in (1, 2):
+        (folder / f"part {n}.txt").write_bytes(b"x" * n * 1_000_000)
+    window = Window(Journal(src.parent / "app.db"), animate=False)
+    qtbot.addWidget(window)
+    window.set_folder(str(folder))
+    window.toggle(spare.name, spare, True)
+    errors = []
+    monkeypatch.setattr(window, "warn", lambda error: errors.append(str(error)))
+
+    def choose(dialog):
+        dialog.peak.setValue(8.003)
+        dialog.known.setChecked(True)
+        dialog.growth.setValue(8.001)
+        assert "2 MB" in dialog.returning.text()
+        dialog.use()
+        return dialog.result()
+
+    monkeypatch.setattr(UpdatePlan, "exec", choose)
+    window.calculator.click()
+    window.build_plan()
+    qtbot.waitUntil(lambda: not window.busy, timeout=30000)
+    assert not errors
+    assert any("1 of 2" in label.text() for label in window.current.findChildren(QLabel))
+    reviewed = window.current.findChild(MoveTable).entries.job
+    volumes[src] = replace(volumes[src], free=8 * GB - 1)
+    window.transfer(False, reviewed)
+    qtbot.waitUntil(lambda: not window.busy, timeout=30000)
+    assert "Free space changed" in errors[0]
+    assert not window.db.get() and len(list(folder.iterdir())) == 2
+    window.target.setValue(2)
+    assert window.update_requirements is None
+
+
+def test_picker_rechecks_space_and_only_selects_correct_sorted_rows(qtbot, disks, monkeypatch):
+    db, job, originals = start(disks)
+    src, _, _, volumes = disks
+    volumes[src] = replace(volumes[src], free=6000)
+    window = Window(db, animate=False)
+    qtbot.addWidget(window)
+    window.show()
+    table = window.current.findChild(MoveTable)
+    table.sortByColumn(0, Qt.DescendingOrder)
+    panel = RestorePicker(window, job)
+    qtbot.addWidget(panel)
+    assert len(panel.chosen) == 3
+    panel.margin.setValue(0.001)
+    assert not panel.apply.isEnabled()
+    panel.margin.setValue(0)
+    volumes[src] = replace(volumes[src], free=3000)
+    panel.apply.click()
+    assert not panel.result() and len(panel.chosen) == 2 and "changed" in panel.space.text()
+    volumes[src] = replace(volumes[src], key="replacement")
+    panel.measure()
+    assert not panel.apply.isEnabled() and not panel.chosen
+    volumes[src] = replace(volumes[src], key=src.name)
+
+    def click(picker):
+        picker.apply.click()
+        return picker.result()
+
+    monkeypatch.setattr(RestorePicker, "exec", click)
+    buttons = {b.text(): b for b in window.current.findChildren(QPushButton)}
+    buttons["What fits?"].click()
+    assert sorted(m.size for m in table.selected_files()) == [1000, 2000]
+    assert any(
+        "2 files selected · 3 KB" in label.text() for label in window.current.findChildren(QLabel)
+    )
+    assert not any(file.exists() for file in originals)
+    buttons["Restore selected"].click()
+    qtbot.waitUntil(lambda: not window.busy, timeout=30000)
+    assert all(file.exists() == (len(raw) <= 2000) for file, raw in originals.items())
+    assert db.get().phase == "restoring"
+    window.current.findChild(MoveTable).selectAll()
+    new_buttons = {b.text(): b for b in window.current.findChildren(QPushButton)}
+    assert not new_buttons["Restore selected"].isEnabled()

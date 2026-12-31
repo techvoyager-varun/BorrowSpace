@@ -141,6 +141,38 @@ def test_travel_without_host_release_and_recover(library):
     assert not restored.pending_cleanup()
 
 
+def test_rescue_reports_every_missing_location_and_separate_damage(library, tmp_path):
+    pool, local, remote, sample, pair = library
+    other = pool.add_wireless(pair("other"))
+    split = pool.store(sample)
+    pool.set_policy("local")
+    good = tmp_path / "whole"
+    good.write_bytes(b"present")
+    pool.store(good)
+    broken = tmp_path / "damaged"
+    broken.write_bytes(b"unreadable")
+    bad = pool.store(broken)
+    kit = tmp_path / "salvage.bspool"
+    pool.backup(kit, PASSWORD)
+    with pool._db() as db:
+        blob = db.execute("SELECT blob FROM parts WHERE file_id=?", (bad.id,)).fetchone()[0]
+    local.block_path(blob).write_bytes(b"broken")
+    salvage = Rescue(kit, PASSWORD)
+    results = {r.name: r for r in salvage.inspect()}
+    assert results["whole"].category == "Verified"
+    assert results["damaged"].category == "Unreadable"
+    assert local.label in results["damaged"].status
+    assert results[split.name].category == "Needs storage"
+    assert remote.label in results[split.name].status
+    assert other.label in results[split.name].status
+    folder = tmp_path / "recovered"
+    folder.mkdir()
+    with pytest.raises(OSError):
+        salvage.export(split.id, folder)
+    assert not list(folder.iterdir())
+    assert salvage.export(results["whole"].ident, folder).read_bytes() == good.read_bytes()
+
+
 def test_protection_and_rescue_intact_only(library, tmp_path):
     pool, local, remote, sample, _ = library
     pool.set_policy("local")

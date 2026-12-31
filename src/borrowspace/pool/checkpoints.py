@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from .. import storage
+from .. import storage, transfer
 from . import layout, recovery
 
 
@@ -25,13 +25,32 @@ class Checkpoints:
             )
         return cls(root, storage.volume_key(root), password)
 
-    def save(self, db):
+    def _validate(self):
         storage.validate_path(self.directory)
         if storage.volume_key(self.directory) != self.volume:
             raise OSError("Reconnect the original recovery destination.")
+
+    def _path(self, db):
+        self._validate()
         generation = db.execute("SELECT generation FROM layout").fetchone()[0]
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        path = self.directory / f"Library-{stamp}-{generation:012d}-{secrets.token_hex(4)}.bspool"
+        return self.directory / f"Library-{stamp}-{generation:012d}-{secrets.token_hex(4)}.bspool"
+
+    def stage(self, db):
+        """Never expose an uncommitted map as a usable recovery kit."""
+        path = self._path(db).with_suffix(".bspool.pending")
+        digest = recovery.backup(db, path, self.password, True)
+        return path, digest
+
+    def publish(self, pending, digest):
+        self._validate()
+        target = pending.with_suffix("")
+        transfer.inspect_copy(pending, digest)
+        transfer.publish(pending, target)
+        transfer.inspect_copy(target, digest)
+
+    def save(self, db):
+        path = self._path(db)
         recovery.backup(db, path, self.password)
         layout.mark_saved(db)
         return path

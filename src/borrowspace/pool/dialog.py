@@ -34,7 +34,8 @@ from ..wireless.access import _INLINE, Access
 from ..wireless.dialog import confirm
 from ..wireless.library import _safe_name
 from ..wireless.mount import Mount
-from . import jobs, organize
+from . import availability, jobs, organize
+from .availability_ui import open_check
 from .store import Pool, file_capacity
 
 
@@ -258,6 +259,8 @@ class VirtualDrive(QDialog):
         self.job = self.mount = self.bridge = self.reader = None
         self.items = []
         self.drives = []
+        self.history = {}
+        self.connected = set()
         self.clock = QTimer(self)
         self.clock.timeout.connect(self.poll)
         self.clock.setInterval(120)
@@ -310,6 +313,9 @@ class VirtualDrive(QDialog):
             action.setAutoDefault(False)
         self.mount_button.setEnabled(False)
         self.pages.setEnabled(False)
+        from ..wireless.dialog import Reconnect
+
+        self.reconnect = Reconnect(self)
         self.refresh(initial=True)
 
     def files_page(self):
@@ -322,12 +328,21 @@ class VirtualDrive(QDialog):
         self.query.setPlaceholderText("Find a file")
         self.query.setAccessibleName("Find a file")
         self.query.textChanged.connect(self.display_files)
+        self.transfers = button("Transfers", lambda: self.jobs_action.click())
+        self.transfers.setToolTip("Start a resumable import or download. Manage paused transfers.")
         self.download_button = button("Download", self.download, "outline")
         self.import_button = button("Add files", self.add_files, "main", "plus")
         for control in (self.import_button, self.download_button):
             control.setToolTip("Use Tools → Transfers to pause a file or resume after a restart.")
         layout.addWidget(
-            row((self.summary, 1), self.query, self.download_button, self.import_button)
+            row(
+                (self.summary, 1),
+                self.query,
+                self.transfers,
+                self.download_button,
+                self.import_button,
+                gap=7,
+            )
         )
         self.files = _Table(
             "Virtual drive files",
@@ -337,13 +352,17 @@ class VirtualDrive(QDialog):
                 amount(f.size),
                 str(f.parts),
                 str(f.drives),
-                "Ready" if f.online else "Offline",
+                availability.status(f, self.history.get(f.id, ()), self.connected),
             ),
         )
         self.files.selectionModel().selectionChanged.connect(self.select)
         layout.addWidget(self.files, 1)
         self.detail = text("", "muted", True)
-        layout.addWidget(self.detail)
+        self.access_check = button("Check access", lambda: open_check(self), "mini")
+        self.access_check.setToolTip(
+            "See which files would still open with certain drives disconnected."
+        )
+        layout.addWidget(row((self.detail, 1), self.access_check))
         self.browser = button("Open in browser", self.open_browser, "dark", "open")
         self.folder = button("Open as folder", self.open_folder)
         self.folder.setToolTip("Read-only folder for one file. Requires rclone and a mount driver.")
@@ -555,7 +574,7 @@ class VirtualDrive(QDialog):
         )
 
     def check_storage(self):
-        """Only an explicit refresh contacts idle peers, never opening the window."""
+        """Request a capacity update from every connected computer."""
         if not self.pool.peers:
             self.refresh()
             return
@@ -584,7 +603,13 @@ class VirtualDrive(QDialog):
             drive_id = previous.id
 
         def loaded(snapshot):
-            self.drives, self.items, pending, stale, policy = snapshot
+            self.drives, self.items, pending, stale, policy, self.history, paused = snapshot
+            self.connected = {d.id for d in self.drives if d.online}
+            self.reconnect.update(self.drives)
+            self.access_check.setEnabled(bool(self.items))
+            self.tabs.button(3).setText(f"Tools · {paused:,}" if paused else "Tools")
+            self.transfers.setText(f"Transfers · {paused:,}" if paused else "Transfers")
+            self.jobs_action.setText(f"Transfers · {paused:,} paused" if paused else "Transfers")
             self.placement.setCurrentIndex(self.placement.findData(policy))
             first = short(self.drives[0].label, 40) if self.drives else "the first location added"
             self.priority_hint.setText(
@@ -682,6 +707,8 @@ class VirtualDrive(QDialog):
                 self.pool.pending_cleanup(),
                 self.pool.needs_backup(),
                 self.pool.policy,
+                availability.history(self.pool),
+                jobs.count(self.pool),
             ),
             loaded,
             refresh_on_error=False,
@@ -719,6 +746,16 @@ class VirtualDrive(QDialog):
             info = "Part of this file is offline. Open Storage to reconnect the original drives or computers."
         else:
             info = short(item.name, 65) + "   ·   " + amount(item.size)
+            tests = self.history.get(item.id, ())
+            stale = [test.purpose for test in tests if test.revision != item.revision]
+            if stale:
+                info = f"File or copies changed, or a test stopped. Repeat the {' and '.join(stale)} test before disconnecting."
+            elif tests:
+                from datetime import datetime
+
+                latest = max(tests, key=lambda t: t.tested_at)
+                date = datetime.fromtimestamp(latest.tested_at).strftime("%Y-%m-%d %H:%M")
+                info = f"Last {latest.purpose} test passed {date}. Recheck before disconnecting."
         self.detail.setText(info)
 
     def select_drive(self):
@@ -847,6 +884,7 @@ class VirtualDrive(QDialog):
             ):
                 self.note.setText("Still connected.")
                 return
+            self.reconnect.pause(drive.vault_id)
             self.work(
                 "Disconnecting",
                 lambda tick: self.pool.disconnect(drive.id),
@@ -1295,11 +1333,13 @@ class VirtualDrive(QDialog):
         elif self.mount or self.bridge:
             self.end_access(result)
         elif self.pool.peers:
+            self.reconnect.stop()
             self.work(
                 "Disconnecting computers",
                 lambda tick: self.pool.close(),
                 lambda _: self.done(result),
             )
         else:
+            self.reconnect.stop()
             self.clock.stop()
             super().done(result)

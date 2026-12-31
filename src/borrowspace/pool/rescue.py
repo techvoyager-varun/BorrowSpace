@@ -21,6 +21,14 @@ class Finding:
     size: int
     status: str
     verified: bool
+    missing: tuple[tuple[str, ...], ...] = ()
+    unreadable: tuple[str, ...] = ()
+
+    @property
+    def category(self):
+        if self.verified:
+            return "Verified"
+        return "Needs storage" if self.missing and not self.unreadable else "Unreadable"
 
 
 class Rescue:
@@ -58,50 +66,84 @@ class Rescue:
             for ident, n, disk, blob, length, digest in rest[0]:
                 self.groups[ident][n].append(Part(n, disk, blob, length, digest))
 
+    def _try_group(self, ident, cipher, group):
+        absent = set()
+        damaged = set()
+        for part in group:
+            drive = self.drives[part.disk]
+            if not drive.online:
+                absent.add(drive.label)
+                continue
+            try:
+                return read_block(cipher, ident, part, drive), (), ()
+            except (ValueError, OSError):
+                try:
+                    drive.check()
+                except (ValueError, OSError):
+                    absent.add(drive.label)
+                else:
+                    damaged.add(drive.label)
+        return None, tuple(sorted(absent)), tuple(sorted(damaged))
+
+    @staticmethod
+    def _status(missing, unreadable):
+        parts = []
+        if missing:
+            parts.append(
+                "Needs "
+                + " and ".join(
+                    "(" + " or ".join(group) + ")" if len(group) > 1 else group[0]
+                    for group in sorted(missing)
+                )
+            )
+        if unreadable:
+            parts.append("Unreadable on " + ", ".join(sorted(unreadable)))
+        return " · ".join(parts) or "Verified"
+
     def _read(self, ident):
         _, size, key = self.files[ident]
         cipher = AESGCM(key)
         if len(self.groups[ident]) != (size + BLOCK - 1) // BLOCK:
             raise OSError("Incomplete block map")
         for group in self.groups[ident]:
-            absent = []
-            for part in group:
-                d = self.drives[part.disk]
-                if not d.online:
-                    absent.append(d.label)
-                    continue
-                try:
-                    data = read_block(cipher, ident, part, d)
-                except (ValueError, OSError):
-                    continue
-                yield data
-                break
-            else:
-                if absent:
-                    raise OSError("Needs " + " or ".join(absent))
-                raise OSError("Damaged or unreadable data")
+            data, absent, damaged = self._try_group(ident, cipher, group)
+            if data is None:
+                raise OSError(self._status([absent] if absent else [], damaged))
+            yield data
 
     def inspect(self, tick=_ignore):
         results = []
         total = sum(row[1] for row in self.files.values())
         done = 0
-        for ident, (name, size, _) in self.files.items():
+        for ident, (name, size, key) in self.files.items():
             tick(done, total)
-            count = 0
-            status = "Verified"
-            for_it = iter(self._read(ident))
-            while True:
-                try:
-                    data = next(for_it)
-                except StopIteration:
-                    break
-                except OSError as exc:
-                    status = str(exc)
-                    break
-                count += len(data)
-                tick(done + count, total)
-            done += size
-            results.append(Finding(ident, name, size, status, status == "Verified"))
+            if len(self.groups[ident]) != (size + BLOCK - 1) // BLOCK:
+                results.append(Finding(ident, name, size, "Incomplete block map", False))
+                done += size
+                continue
+            cipher = AESGCM(key)
+            missing = set()
+            unreadable = set()
+            # Check every group so a second unavailable disk is visible up front.
+            for group in self.groups[ident]:
+                data, absent, damaged = self._try_group(ident, cipher, group)
+                if data is None:
+                    if absent:
+                        missing.add(absent)
+                    unreadable.update(damaged)
+                done += group[0].length
+                tick(done, total)
+            results.append(
+                Finding(
+                    ident,
+                    name,
+                    size,
+                    self._status(missing, unreadable),
+                    not missing and not unreadable,
+                    tuple(sorted(missing)),
+                    tuple(sorted(unreadable)),
+                )
+            )
         return results
 
     def export(self, ident, folder, tick=_ignore):

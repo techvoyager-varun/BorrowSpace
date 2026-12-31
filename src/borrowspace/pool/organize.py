@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QPlainTextEdit,
     QVBoxLayout,
 )
 
@@ -90,7 +91,7 @@ def _cancelled(parent):
     parent.note.setText("Cancelled. No changes made.")
 
 
-def offline(parent, protect=False):
+def offline(parent, protect=False, *, selection=None, destinations=None):
     if not parent.items:
         parent.parent().warn("Add a file to the virtual drive first.")
         return
@@ -102,12 +103,13 @@ def offline(parent, protect=False):
         if protect
         else "Choose the files you need and the devices you’ll carry with this laptop. Borrow Space can copy only the missing parts.",
     )
-    files = form.checklist("Files", parent.items, _file, lambda f: f == parent.files.selected())
+    selected = selection or parent.files.selected()
+    files = form.checklist("Files", parent.items, _file, lambda f: selected and f.id == selected.id)
     devices = form.checklist(
         "Copy destinations" if protect else "Devices to carry",
         [d for d in parent.drives if d.online and (protect or not d.wireless)],
         _describe,
-        lambda d: True,
+        lambda d: destinations is None or d.id in destinations,
     )
     form.finish("Review")
     form.resize(610, 515)
@@ -163,7 +165,11 @@ def offline(parent, protect=False):
         )
         release = button("Release copies", lambda: panel.done(2))
         release.setEnabled(any(p.copies for p in plans))
-        action = button("Prepare and test" if need else "Test now", panel.accept, "dark")
+        action = button(
+            "Prepare and test" if need else ("Test copies" if protect else "Test offline"),
+            panel.accept,
+            "dark",
+        )
         action.setEnabled(not short and all(f.online for f in items))
         panel.body.addWidget(row(button("Close", panel.reject), release, None, action))
         choice = panel.exec()
@@ -378,6 +384,102 @@ def auto_backup(parent):
         )
 
 
+def _rescue_selection(parent, findings):
+    verified = sum(r.verified for r in findings)
+    missing = sum(r.category == "Needs storage" for r in findings)
+    unreadable = len(findings) - verified - missing
+    form = Form(
+        parent,
+        "Rescue intact files",
+        f"{verified:,} verified   ·   {missing:,} need storage   ·   {unreadable:,} unreadable\n"
+        "Export only checked files in the current view. Your library and existing files stay in place.",
+    )
+    form.resize(710, 554)
+    query = QLineEdit()
+    query.setPlaceholderText("Find a file or storage location")
+    query.setAccessibleName("Filter rescue results")
+    query.setClearButtonEnabled(True)
+    category = QComboBox()
+    category.setAccessibleName("Recovery status")
+    category.addItems(["All files", "Verified", "Needs storage", "Unreadable"])
+    form.body.addWidget(row((query, 1), category))
+    listing = form.checklist(
+        "Files in this kit",
+        findings,
+        lambda r: f"{r.name}  ·  {amount(r.size)}  ·  {r.category}",
+        lambda r: r.verified,
+    )
+    detail = QPlainTextEdit()
+    detail.setAccessibleName("File recovery details")
+    detail.setReadOnly(True)
+    detail.setFixedHeight(72)
+    form.body.addWidget(detail)
+    for i, result in enumerate(findings):
+        entry = listing.item(i)
+        entry.setToolTip(result.status)
+        if not result.verified:
+            entry.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
+            entry.setData(Qt.CheckStateRole, None)
+
+    def chosen():
+        return [
+            r
+            for i, r in enumerate(findings)
+            if r.verified
+            and not listing.item(i).isHidden()
+            and listing.item(i).checkState() == Qt.Checked
+        ]
+
+    def count():
+        n = len(chosen())
+        form.go.setText(f"Export selected · {n:,}")
+        form.go.setEnabled(n > 0)
+
+    def select_all(state):
+        listing.blockSignals(True)
+        try:
+            for i, r in enumerate(findings):
+                if r.verified and not listing.item(i).isHidden():
+                    listing.item(i).setCheckState(state)
+        finally:
+            listing.blockSignals(False)
+        count()
+
+    def update():
+        needle = query.text().strip().casefold()
+        first = -1
+        for i, r in enumerate(findings):
+            matched = (not category.currentIndex() or r.category == category.currentText()) and (
+                needle in r.name.casefold() or needle in r.status.casefold()
+            )
+            listing.item(i).setHidden(not matched)
+            if matched and first == -1:
+                first = i
+        listing.setCurrentRow(first)
+        count()
+
+    def describe(index):
+        detail.setPlainText(findings[index].status if index >= 0 else "No matching files.")
+
+    form.body.addWidget(
+        row(
+            button("Select verified", lambda: select_all(Qt.Checked)),
+            button("Clear selection", lambda: select_all(Qt.Unchecked)),
+            None,
+        )
+    )
+    form.finish("Export selected")
+    listing.currentRowChanged.connect(describe)
+    listing.itemChanged.connect(count)
+    category.currentIndexChanged.connect(update)
+    query.textChanged.connect(update)
+    update()
+    try:
+        return chosen() if form.exec() else []
+    finally:
+        form.deleteLater()
+
+
 def rescue(parent):
     from .dialog import _connect
 
@@ -423,25 +525,7 @@ def rescue(parent):
 
     def show(result):
         source, findings, connections = result
-        form = Form(
-            parent,
-            "Rescue intact files",
-            "Export only complete, verified files. Existing files will never be replaced. This leaves your active library unchanged.",
-        )
-        listing = form.checklist(
-            "Files in this kit",
-            findings,
-            lambda r: f"{r.name}  ·  {amount(r.size)}  ·  {r.status}",
-            lambda r: r.verified,
-        )
-        for i, r in enumerate(findings):
-            if not r.verified:
-                listing.item(i).setFlags(Qt.NoItemFlags)
-        form.finish("Export selected")
-        form.go.setEnabled(any(r.verified for r in findings))
-        ok = form.exec()
-        chosen = _selected(listing)
-        form.deleteLater()
+        chosen = _rescue_selection(parent, findings)
         folder = (
             QFileDialog.getExistingDirectory(
                 parent,
@@ -449,7 +533,7 @@ def rescue(parent):
                 "",
                 QFileDialog.ShowDirsOnly | QFileDialog.DontResolveSymlinks,
             )
-            if ok and chosen
+            if chosen
             else ""
         )
         if not folder:

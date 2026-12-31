@@ -13,6 +13,7 @@ drives and computers you plan to use.
 
 | What you need | Where to start |
 | --- | --- |
+| Know what will still open after unplugging a drive | [Check access](#check-which-files-will-open) |
 | Keep new files on your laptop when there is room | [New file placement](#choose-a-destination-for-new-files) |
 | Take a video on a trip without the home computer | [Take files offline](#prepare-for-a-trip) |
 | Keep two verified copies of important data | [Protect files](#keep-an-extra-copy) |
@@ -27,6 +28,37 @@ drives and computers you plan to use.
 > independent backup of your actual files before upgrading. A resumable
 > transfer or a secondary block copy upgrades the library catalog to
 > format 3. Version 0.4.0 cannot open it, even after you remove the copies.
+
+## Check which files will open
+
+Open **Virtual drive → Files → Check access** before leaving your home
+network or removing a drive. You can try different combinations without
+disconnecting anything or writing data.
+
+1. Select **Local only** to exclude computers on Wi-Fi. Uncheck the USB
+   drives you plan to leave behind. **Connected** selects all available
+   locations again.
+2. Review the number of complete files. Choose **Missing parts only**
+   to focus on files that depend on other devices. Select a file for its
+   exact missing byte count and the locations that could supply those parts.
+3. Use **Prepare offline** to review a plan for that file. If every part is
+   already present, choose **Test offline**. This reads and checks the file
+   using only the selected drives. Wait for the test to finish.
+
+| What the app shows | What that means |
+| --- | --- |
+| **All parts present** | The map accounts for each part on the selected devices. Test the file before relying on it. |
+| **Two or more copies** | Every part has at least two distinct locations in the selection. Two shares on the same computer may still fail together. |
+| **Offline tested** or **Protection tested** | The indicated test passed on this revision. The selected file shows when the test ran. A later disk error can still make a part unreadable. |
+| **Test again** | A previous test stopped or the file or its extra copies changed. Reconnect the intended locations and repeat the test. |
+| **Set disconnected** | The file is available, but a device from a previous test is missing. Check the current combination. |
+
+**Example** · Your laptop holds 5 GB of a 20 GB video. The other 15 GB
+are on a desktop. With 4 GB available on the laptop and 12 GB on a USB
+drive, you can prepare only the missing parts across the two portable
+locations. Keep the laptop and USB drive selected, review the actual
+allocation, then test near the end of the video with the desktop disconnected.
+The app accounts for encrypted block sizes, drive limits and free-space reserves.
 
 ## Choose a destination for new files
 
@@ -117,6 +149,7 @@ Verify both files and update your kit when the swap finishes.
 | You want a fresh kit after library changes | Choose **Versioned kits**, select a separate private folder and set a password of at least 12 characters. Keep the destination connected. |
 | You edited a mounted drive | Unmount it through Borrow Space. Check for a backup warning and confirm a fresh kit exists before closing the app. |
 | A backup failed | Reconnect the backup location, check free space and save a new kit through **Recovery**. Keep your last working kit. |
+| A swap, return or release stopped while saving a kit | Reopen the original library and keep all devices connected. If the app asks for a new kit, save one in **Recovery** before changing files or retrying cleanup. |
 | All original devices are available | Follow [full library recovery](VIRTUAL-DRIVE.md#recover-the-library) with the latest kit. |
 | A device or extra copy is missing | Choose **Rescue files**, unlock a trusted kit and connect available devices. Skip unavailable hosts. Select verified files, choose **Export selected** and pick an empty private folder. |
 
@@ -125,8 +158,21 @@ Older kits remain on disk and can refer to blocks that have since moved.
 Protect the password separately and check free space regularly. Kits
 contain the map and keys. They do not contain file data or paused jobs.
 
+During a storage move with versioned kits enabled, a file ending in
+`.bspool.pending` is an unfinished encrypted snapshot. Leave it in place
+and use only a completed `.bspool` kit for recovery. Borrow Space publishes
+the new kit after saving the updated storage map. If the app stops between
+those steps, it keeps the old parts and pauses changes until a fresh kit is saved.
+
 Rescue leaves the active library unchanged. It can export a file only if
 every block is available and passes verification. Exported files are
 readable outside Borrow Space. Use [Folders](FOLDERS.md) to extract a
 rescued folder snapshot. Preserve all remaining devices and kits if
 anything is still missing.
+
+The results show counts for **Verified**, **Needs storage** and
+**Unreadable**. Select a row to see the missing locations or a read error.
+When the panel lists alternatives, one working copy of each missing part
+is enough. Reconnect what you can and run Rescue again. Search by file
+name or storage location. **Export selected** exports only checked,
+verified files currently visible under the filter.

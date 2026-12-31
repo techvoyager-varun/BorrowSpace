@@ -7,11 +7,13 @@
 
 **Development build** · [Run 0.5.0 from source](BUILD.md#run-from-source) · [Storage tools](STORAGE-TOOLS.md)
 
-**Virtual drive → Tools → Transfers** lets you stop a file import or a
-supported HTTPS download and continue after restarting the app. Ready
-files appear in **Files**. Unfinished transfers stay in **Transfers**.
+Open **Virtual drive → Files → Transfers** or **Tools → Transfers**.
+The number beside **Transfers** counts unfinished jobs across sessions.
+The queue keeps unfinished imports and
+supported HTTPS downloads across restarts. Each completed file appears
+in **Files** immediately. Originals stay in place.
 
-[Start](#start-a-transfer) · [Resume](#resume-after-a-restart) · [Add storage](#finish-on-another-drive) · [Troubleshoot](#if-a-transfer-stops) · [Privacy](#what-stays-on-disk)
+[Start](#start-a-transfer) · [File batches](#resume-part-of-a-batch) · [Restart](#resume-after-a-restart) · [Add storage](#finish-on-another-drive) · [Troubleshoot](#if-a-transfer-stops) · [Privacy](#what-stays-on-disk)
 
 > [!IMPORTANT]
 > Starting a resumable transfer upgrades the library catalog to format 3.
@@ -25,20 +27,43 @@ files appear in **Files**. Unfinished transfers stay in **Transfers**.
 
 1. Open **Virtual drive → Storage** and [add a folder or computer](WIRELESS-DRIVE.md#set-up-both-computers).
    Confirm that the locations you plan to use are online.
-2. Open **Tools → Transfers** and choose a source from the table below.
+2. Choose the starting point for your source below.
 3. Select **Pause** to stop after the current batch. Wait until the
    transfer appears in the table before closing Borrow Space or
    disconnecting storage.
 
 | Source | Choose | Keep available |
 | --- | --- | --- |
-| A file on your computer or a local drive | **Import file**, then select a closed file | The original, unchanged file |
-| A public HTTPS file | **Download**, paste the direct link and enter a unique filename with its extension | The same working link to the same version |
+| One or more local files | **Tools → Transfers → Import files**, then select closed files | The original files on the same volume |
+| A [folder snapshot](FOLDERS.md) | **Tools → Folders** | The original folder with its contents unchanged |
+| A public HTTPS file | **Tools → Transfers → Download**, paste the direct link and enter a unique filename with its extension | The same working link to the same version |
 
 The regular **Files → Add files** and **Files → Download** actions remain
 one-time operations. Choose **Transfers** before starting if you need to
 resume later. Downloads made by another application through a mounted
 drive use that application's own resume support.
+
+### Resume part of a batch
+
+Suppose you select 100 photos and run out of space while saving the 28th.
+
+| Which photos | Where to find them | What you can do |
+| --- | --- | --- |
+| 1–27 | **Files** | Open or verify each finished photo. |
+| 28 | **Transfers** | Check the saved and remaining amounts. Add storage and resume the file. |
+| 29–100 | **Transfers**, with no blocks saved | Start any of these files first, or select several and resume them together. |
+
+Select one row, or use **Shift** for a range and **Ctrl** on Windows
+or Linux or **Command** on macOS for individual rows. Choose **Resume**,
+then select the matching original files in the picker. Their order
+doesn't matter. If a file has changed, completed files stay available.
+Select the remaining unchanged files to continue.
+
+Borrow Space checks the whole selection and reserves the names before
+copying. If you stop during this initial check or a name conflicts, select
+the files again. Once the rows are saved, a pause or restart preserves
+each unfinished item separately. Use a [folder snapshot](FOLDERS.md) to
+keep subfolders or handle duplicate names in different folders.
 
 ### Which links work?
 
@@ -59,13 +84,15 @@ an unsupported range response leaves the original transfer paused.
 2. Open **Virtual drive → Tools → Transfers**. Select the paused row.
    The lower panel shows the space reserved and the storage locations.
    Hover over shortened locations to read the full list.
-3. Choose **Resume**. Select the same file or paste the same direct link.
+3. Choose **Resume**. Select the same file, folder or direct link.
    Borrow Space checks the source and reads the saved blocks before
    continuing. Large transfers may spend some time checking.
 4. After completion, open **Files**, choose **Verify**, then update your
    library backup in **Recovery**.
 
 **Checked** shows confirmed file bytes, excluding encryption overhead.
+**Remaining** shows the bytes still to confirm. **Reserved** includes
+encryption overhead and any saved blocks awaiting verification.
 After a sudden shutdown, storage may include a batch awaiting verification.
 Resume checks those blocks and reuses the valid prefix. A failed final
 save can leave a fully transferred file in the queue until it is published.
@@ -77,12 +104,18 @@ Suppose a 50 GB download has 47 GB saved and a drive fills up.
 | Step | Action |
 | --- | --- |
 | 1 | Keep the locations holding the first 47 GB connected. |
-| 2 | Choose **Manage storage**. Add another drive or computer, or raise the limit on an existing location with free space. |
+| 2 | Choose **Manage storage**. Use **Add folder** for a drive, **Add computer** for a wireless location, or **Change limit** on existing storage. |
 | 3 | Allow more than 3 GB for the remaining data, encryption, filesystem overhead and drive reserve. |
-| 4 | Return to **Tools → Transfers**, select the row and choose **Resume**. |
+| 4 | Return to **Tools → Transfers** and select the unfinished file. Under **Resume destination**, pick the new location or leave **Automatic** selected. |
+| 5 | Choose **Resume** and supply the original source. Verify the finished file in **Files**. |
 
-Additional storage can hold the remaining parts. It cannot replace
-missing parts on a disconnected drive. If you need to remove a drive
+**Automatic** follows your [placement rule](STORAGE-TOOLS.md). Choosing
+one location sends only the remaining parts there. If that location
+fills up, select another and resume again. The choice resets when you
+close **Transfers**. Existing parts stay where they are.
+
+Additional storage cannot replace missing parts on a disconnected
+drive. If you need to remove a drive
 holding unfinished data, finish the transfer or discard its progress first.
 
 ## If a transfer stops
@@ -93,7 +126,7 @@ holding unfinished data, finish the transfer or discard its progress first.
 | The source changed or the download link expired | Keep the original source if available. To start with a different version, discard the paused transfer and start a new one. |
 | The filename is already in use | Check **Files** and **Transfers**. A paused transfer reserves its filename even before the first block is saved. |
 | A saved block fails verification | Preserve the source and all storage locations. If you have the complete original, discard the unfinished transfer and start again. |
-| You no longer need the transfer | Select the row, choose **Discard** and confirm. This removes only unfinished progress. The original stays in place. |
+| You no longer need one or more transfers | Select the rows, choose **Discard** and confirm. This removes only the selected unfinished progress. The originals stay in place. |
 | Storage is still occupied after discarding | Reconnect the missing locations, then use **Storage → Retry cleanup**. Changed blocks are left in place. |
 
 ## What stays on disk

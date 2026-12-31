@@ -31,8 +31,10 @@ can connect again without a new invitation. Choose **Stop sharing** to end acces
 | `pool.sqlite` in the [app data folder](INSTALL.md#where-recovery-data-lives) | File names, sizes, timestamps, folders, volume identifiers, block locations and **decryption keys**. Anyone who can read this database and the blocks can recover the data. Protect your account and system disk. |
 | Each `BorrowSpace-pool-…` folder | A member identifier and encrypted blocks with random names. Someone with drive access can observe sizes, counts and activity. |
 | `.bspool` library backup | A password-encrypted snapshot of the catalog and keys. Keep the password and independent file backups separately. |
+| Interrupted versioned kit | A `.bspool.pending` file can remain next to the previous encrypted kit. It contains an encrypted, uncommitted snapshot. Follow [recovery instructions](STORAGE-TOOLS.md#recover-intact-files) before cleaning up. |
 | **Save a copy** and **Add files** | Exports and original files remain ordinary files outside the encrypted library. A temporary export can survive a crash. |
 | [Folder snapshots](FOLDERS.md) in development builds | Exported or rescued `.bsfolder` files include readable folder paths and contents. Save them and any extracted files in a private location. |
+| [Check access](STORAGE-TOOLS.md#check-which-files-will-open) in development builds | The catalog records the latest offline and protection test for each file, including the storage IDs, revision and test time. These results stay out of recovery kits. Removing a file removes its test records. |
 
 <a id="wireless-locations-in-the-040-preview"></a>
 
@@ -81,9 +83,10 @@ displayed borrower certificate code on both computers.
 | Local app data | The `trusted` directory has one `.bst` record per role and shared folder. File names reveal the role and storage ID. The encrypted record contains this computer's private key, both public certificates and, on the borrower, the host’s original private address. |
 | Passwords and backups | The app asks for a local password to unlock a pairing. Invitations and pairing records stay out of the library backup. The app never sends the local password or private key to the other computer. |
 | Space requests | A host may request an amount of storage back for the current session. The borrower receives the remaining byte count when connecting or refreshing. The host does not receive the file list or chosen destinations. |
+| Optional [automatic reconnect](TRUSTED.md#automatic-reconnect) | A local `.ask` file next to the pairing remembers only that the app should ask to unlock that location. It contains no password. After you unlock it, Borrow Space can retry that trusted computer while **Virtual drive** stays open. Cancel the prompt to skip the session. |
 
 Trusted sharing does not start with the operating system. Certificates
-expire after one year. **Forget** removes the local record, and **Revoke
+expire after one year. **Forget** removes the local record and its reconnect preference, and **Revoke
 pairing** also stops active trusted sharing on the host. If the borrower
 computer is lost, revoke its access on the host. Keep the app data folder
 out of cloud sync. Old copies of a pairing record can remain in OS backups.
