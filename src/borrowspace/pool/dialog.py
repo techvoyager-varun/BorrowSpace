@@ -1222,16 +1222,20 @@ class VirtualDrive(QDialog):
         mount, bridge, reader = self.mount, self.bridge, self.reader
 
         def close(tick):
-            if mount:
-                mount.close()
-                if not bridge:
-                    self.pool.checkpoint_after_mount()
             try:
-                if bridge:
-                    bridge.close()
+                if mount:
+                    mount.close()
+                    if not bridge:
+                        self.pool.checkpoint_after_mount()
             finally:
-                if reader:
-                    reader.close()
+                # A dead folder worker can leave a busy mountpoint. Even
+                # while waiting for retry, stop serving the private link.
+                try:
+                    if bridge:
+                        bridge.close()
+                finally:
+                    if reader:
+                        reader.close()
 
         def closed(_):
             self.mount = self.bridge = self.reader = None
@@ -1343,13 +1347,15 @@ class VirtualDrive(QDialog):
                     self.bar.setValue(min(1000, 1000 * done // total))
                     size += " of " + amount(total)
                 self.note.setText(f"{phase or self.operation}{position}{size}")
+        elif self.mount and not self.mount.running:
+            self.note.setText(
+                "Drive disconnected. Close files and choose Unmount before reconnecting."
+            )
         elif self.bridge and self.read_error.is_set():
             self.note.setText(
                 "A read failed. Close access and check the required locations. "
                 "Reconnect any missing storage, then refresh and verify the file."
             )
-        elif self.mount and not self.bridge and not self.mount.running:
-            self.note.setText("Drive disconnected. Choose Unmount before reconnecting.")
 
     def stop_or_close(self):
         if self.job:

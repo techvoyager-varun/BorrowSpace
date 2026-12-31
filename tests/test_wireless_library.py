@@ -97,6 +97,9 @@ def test_seek_bounded_encrypted_and_fresh_user_recovery(share, monkeypatch):
     (item,) = library.items(peer.vault_id)
     assert item.backed_up
     library.free_local(peer, item)
+    # Even for objects over the 8 MiB protocol limit, the final availability
+    # check probes the end offset without requesting the whole object.
+    assert calls[-1] == 0
     assert not source.exists()
     restored = Library(root / "another" / "wireless.sqlite")
     with pytest.raises(ValueError):

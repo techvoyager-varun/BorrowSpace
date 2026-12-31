@@ -115,8 +115,8 @@ def test_short_source_read_never_commits_a_partial_checksum(session, monkeypatch
     read = transfer._guarded_reader
 
     @contextmanager
-    def interrupted(path, retire):
-        with read(path, retire) as stream:
+    def interrupted(path, retire, **kwargs):
+        with read(path, retire, **kwargs) as stream:
             if path == src:
                 original = stream.read
                 stream.read = lambda n: original(3) if stream.tell() == 0 else b""

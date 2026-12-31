@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 from contextlib import ExitStack, contextmanager
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,46 @@ def pool(tmp_path):
     result = Pool(tmp_path / "data" / "pool.sqlite")
     result.add_drive(tmp_path)
     return result
+
+
+def test_legacy_xfs_pool_pins_uuid_only_after_matching_marker(pool, tmp_path, monkeypatch):
+    from borrowspace.pool import recovery
+
+    (drive,) = pool.drives()
+    item = pool.write(pool.create("notes.txt"), 0, b"original")
+    marker = drive.root / "member.id"
+    legacy = "xfs:2048"
+    kit = tmp_path / "legacy.bspool"
+    password = "temporary recovery test"
+    with pool._db() as db, db:
+        db.execute("UPDATE members SET volume=?", (legacy,))
+        recovery.backup(db, kit, password)
+
+    actual = storage.volume(tmp_path)
+    disk = replace(actual, fs="xfs")
+    monkeypatch.setattr(storage, "volume", lambda path: disk)
+    marker.write_bytes(b"0" * 32)
+    assert not pool.drives()[0].online
+    with pytest.raises(ValueError, match="Reconnect"):
+        pool.add_drive(tmp_path)
+    with pool._db() as db:
+        assert db.execute("SELECT volume FROM members").fetchone() == (legacy,)
+
+    marker.write_bytes(drive.id.encode("ascii"))
+    assert pool.read(item, 0, 8) == b"original"
+    with pytest.raises(ValueError, match="different drive"):
+        pool.add_drive(tmp_path)
+    with pool._db() as db:
+        assert db.execute("SELECT volume FROM members").fetchone() == (actual.key,)
+    assert pool.needs_backup()
+    restored = Pool(tmp_path / "recovered.sqlite")
+    assert restored.recover(kit, password) == 1
+    assert restored.read(item, 0, 8) == b"original"
+    with restored._db() as db:
+        assert db.execute("SELECT volume FROM members").fetchone() == (actual.key,)
+    monkeypatch.setattr(storage, "volume_key", lambda path: "different-id")
+    assert not restored.drives()[0].online
+    assert not pool.drives()[0].online
 
 
 def test_import_reads_only_requested_blocks_and_keeps_original(pool, tmp_path, monkeypatch):

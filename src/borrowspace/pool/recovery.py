@@ -178,12 +178,14 @@ def _drives(members, peers, *, partial=False):
                 volumes.add(volume)
                 continue
         drive = discover(ident, folder, quota, volume, 0, peers=peers)
+        if drive.volume in volumes:
+            raise ValueError(_INVALID)
         if not partial and not drive.online:
             if drive.wireless:
                 raise OSError("Reconnect the original wireless storage folder.")
             raise OSError("Reconnect every original drive at its original location.")
         drives[ident] = drive
-        volumes.add(volume)
+        volumes.update((volume, drive.volume))
     return drives
 
 
@@ -294,7 +296,10 @@ def recover(db, path: Path, password: str, tick=None, *, peers=None):
     files = list(_files(rows))
     _verify(drives, files, parts, tick, copies)
     try:
-        db.executemany("INSERT INTO members VALUES(?,?,?,?)", members)
+        db.executemany(
+            "INSERT INTO members VALUES(?,?,?,?)",
+            ((i, folder, quota, drives[i].volume) for i, folder, quota, _ in members),
+        )
         db.executemany("INSERT INTO files VALUES(?,?,?,?,?,?,?)", files)
         db.executemany("INSERT INTO parts VALUES(?,?,?,?,?,?)", parts)
         if copies:

@@ -38,9 +38,12 @@ def _file_api():
     return kernel
 
 
-def _guarded_reader(path, retire):
+def _guarded_reader(path, retire, *, durable=False):
+    # Reconciliation may need to flush a matching file created by another app.
+    # Windows requires write access for FlushFileBuffers. Never truncate it.
+    flags = os.O_RDWR if durable else os.O_RDONLY
     if sys.platform != "win32":
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = os.open(path, flags | os.O_NOFOLLOW)
         return os.fdopen(fd, "rb")
 
     import ctypes
@@ -50,11 +53,13 @@ def _guarded_reader(path, retire):
     kernel = _file_api()
     # Withhold write and delete sharing until the verified transfer ends.
     access = 0x80000000 | (0x10000 if retire else 0)  # GENERIC_READ | DELETE
+    if durable:
+        access |= 0x40000000  # GENERIC_WRITE
     handle = kernel.CreateFileW(str(path), access, 1, None, 3, 0x00200000, None)
     if handle == w.HANDLE(-1).value:
         raise ctypes.WinError(ctypes.get_last_error())
     try:
-        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+        fd = msvcrt.open_osfhandle(handle, flags | os.O_BINARY)
     except Exception:
         kernel.CloseHandle(w.HANDLE(handle))
         raise
@@ -68,25 +73,36 @@ def _identity(st):
     return identity if os.name == "nt" else (*identity, st.st_dev, st.st_ctime_ns)
 
 
-def _unchanged(path, f, start):
-    current = path.lstat()
-    if _identity(current) != _identity(start) or _identity(os.fstat(f.fileno())) != _identity(
-        start
-    ):
+def _unchanged(path, f, start, *, parent_fd=None):
+    opened = os.fstat(f.fileno())
+    current = (
+        path.lstat()
+        if parent_fd is None
+        else os.stat(path.name, dir_fd=parent_fd, follow_symlinks=False)
+    )
+    if _identity(current) != _identity(start) or _identity(opened) != _identity(start):
         raise Conflict(f"File changed during transfer: {path.name}")
     if current.st_nlink != 1 or not stat.S_ISREG(current.st_mode):
         raise Conflict(f"Unexpected link at {path.name}")
 
 
 @contextmanager
-def _read(path, retire=False):
+def _read(path, retire=False, *, durable=False):
     info = validate_file(path)
-    with _guarded_reader(path, retire) as f:
+    with _guarded_reader(path, retire, durable=durable) as f:
+        if retire and os.name == "posix":
+            import fcntl
+
+            # Advisory only. Recheck the snapshot for writers that ignore the lock.
+            try:
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise Conflict(f"Close applications using {path.name} and retry.") from exc
         _unchanged(path, f, info)
         yield f, info
 
 
-def _retire(path, stream):
+def _retire(path, stream, *, original):
     if sys.platform == "win32":
         import ctypes
         import msvcrt
@@ -100,7 +116,14 @@ def _retire(path, stream):
         ):
             raise ctypes.WinError(ctypes.get_last_error())
     else:
-        path.unlink()
+        # Pin the parent so a remount cannot redirect the unlink to a new
+        # directory. POSIX has no atomic compare-and-unlink for a path.
+        parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            _unchanged(path, stream, original, parent_fd=parent)
+            os.unlink(path.name, dir_fd=parent)
+        finally:
+            os.close(parent)
 
 
 def _sync_dir(directory):
@@ -199,13 +222,16 @@ def _stage(reader, info, target, expected, checkpoint, tick, restore_mtime, veri
                 raise Conflict("The stored file has changed. The original path was left untouched.")
             if os.name != "nt":
                 os.fchmod(out.fileno(), stat.S_IMODE(info.st_mode) & 0o777)
+            # Finish buffered writes before setting the timestamp and persist
+            # both in the same flush. Windows utime needs the file name.
+            out.flush()
+            mtime = info.st_mtime_ns if restore_mtime is None else restore_mtime
+            os.utime(tmp if os.name == "nt" else out.fileno(), ns=(info.st_atime_ns, mtime))
             sync_file(out)
         # A new file can inherit unsupported attributes such as NTFS compression.
         # Reject it while it is still disposable and before recording its digest.
         if validate_file(tmp).st_size != info.st_size:
             raise Conflict("Incomplete copy. Check the source file and retry.")
-        mtime = info.st_mtime_ns if restore_mtime is None else restore_mtime
-        os.utime(tmp, ns=(info.st_atime_ns, mtime), follow_symlinks=os.name == "nt")
         if verify_tmp:
             verify_tmp(tmp, digest)
         checkpoint(digest)
@@ -265,24 +291,34 @@ def relocate(
     with _read(source, retire=True) as (src, info):
         if info.st_size != size or (original and (str(info.st_ino), info.st_mtime_ns) != original):
             raise Conflict(f"{source.name} changed after planning. Refresh the plan.")
-        if target.exists():
+        existing = target.exists()
+        if existing:
             if not expected:
                 raise Conflict(f"Name already taken: {target}")
             if _stream(src, lambda n: tick("Comparing", n)) != expected:
                 raise Conflict(f"The contents of {source.name} have changed.")
-            # A previous publish may have renamed the file but failed to flush
-            # its directory. Require the same durability on retry before removal.
-            _sync_dir(target.parent)
             digest = expected
         else:
-            digest = _stage(src, info, target, expected, checkpoint, tick, restore_mtime)
-        with _read(target) as (dest, final):
+
+            def ready(digest):
+                # A concurrent edit while staging must not leave the journal
+                # pointing at a stale copy or make a safe Undo impossible.
+                _unchanged(source, src, info)
+                checkpoint(digest)
+
+            digest = _stage(src, info, target, expected, ready, tick, restore_mtime)
+        with _read(target, durable=existing) as (dest, final):
             if final.st_size != size or _stream(dest, lambda n: tick("Verifying", n)) != digest:
                 raise Conflict(f"Different contents at {target}. No file was overwritten.")
+            if existing:
+                # The destination may be a manual copy still in the OS cache,
+                # or publication may have failed to flush its directory.
+                sync_file(dest)
+                _sync_dir(target.parent)
             tick("Verified", size)
             check_volumes()
             _unchanged(source, src, info)
             _unchanged(target, dest, final)
-            _retire(source, src)
+            _retire(source, src, original=info)
     _sync_dir(source.parent)
     return digest

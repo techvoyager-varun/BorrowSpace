@@ -9,7 +9,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from borrowspace.wireless import mount
+from borrowspace.wireless import access, mount
 
 URL = "http://127.0.0.1:49876/fixture_token/"
 
@@ -49,6 +49,8 @@ def test_lifecycle_and_private_environment(tools):
     options = launch.call_args.kwargs
     assert args[:4] == [str(exe), "mount", ":http:", str(item.path)]
     assert URL not in repr(args)
+    timeout = next(arg for arg in args if arg.startswith("--timeout="))
+    assert int(timeout.removeprefix("--timeout=").removesuffix("s")) > access._TIMEOUT
     assert {"--config=", "--read-only", "--vfs-cache-mode=off", "--buffer-size=0"} <= set(args)
     assert not options["shell"] and options["stdout"] == options["stderr"] == subprocess.DEVNULL
     if os.name == "nt":

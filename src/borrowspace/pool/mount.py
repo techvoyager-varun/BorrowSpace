@@ -11,6 +11,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import re
 import signal
 import sqlite3
 import stat
@@ -26,6 +27,7 @@ from queue import Empty, Queue
 from threading import Condition, Event, Lock, RLock, Thread
 from typing import TYPE_CHECKING
 
+from .. import _mount_cleanup
 from . import relay, tree
 
 if TYPE_CHECKING:
@@ -92,7 +94,7 @@ class _Files:
         self.pool = pool
         self._lock = RLock()
         self._stopping = False
-        self._handles: dict[int, tuple[str, int]] = {}
+        self._handles: dict[int, tuple[str, int, str]] = {}
         self._read_cache = OrderedDict()
         self._cached_revision = None
         self._next = 0
@@ -107,11 +109,11 @@ class _Files:
                 raise IsADirectoryError(errno.EISDIR, "Expected a file.") from None
             raise
 
-    def _open(self, item: Item, flags: int) -> int:
+    def _open(self, item: Item, flags: int, path: str) -> int:
         if not item.online:
             raise OSError(errno.EIO, "Reconnect all drives holding this file.")
         self._next += 1
-        self._handles[self._next] = item.id, flags
+        self._handles[self._next] = item.id, flags, path
         return self._next
 
     def _handle(self, fh: int, *, writing=False) -> Item:
@@ -171,7 +173,7 @@ class _Files:
         # write, or a multi-request copy leaves only its first block behind.
         if name.casefold().endswith(EXTENSION):
             raise OSError(errno.EROFS, "Import folder snapshots through Tools → Folders.")
-        return self._open(self.pool.create(name, nested=True), flags)
+        return self._open(self.pool.create(name, nested=True), flags, path)
 
     @_callback
     def open(self, path, flags):
@@ -180,7 +182,7 @@ class _Files:
             if not item.online:
                 raise OSError(errno.EIO, "Reconnect all drives holding this file.")
             item = self.pool.truncate(item, 0)
-        return self._open(item, flags)
+        return self._open(item, flags, path)
 
     @_callback
     def read(self, path, size, offset, fh):
@@ -244,7 +246,7 @@ class _Files:
     @_callback
     def unlink(self, path):
         item = self._lookup(path)
-        handles = {fh for fh, (key, _) in self._handles.items() if key == item.id}
+        handles = {fh for fh, (key, _, _) in self._handles.items() if key == item.id}
         if not self._can_unlink(handles):
             raise OSError(errno.EBUSY, _BUSY)
         self.pool.delete(item)
@@ -298,6 +300,25 @@ class _WorkerFiles(_Files):
         self._released = Condition(self._lock)
 
     @_callback
+    def rename(self, old, new):
+        # libfuse tracks open names by spelling, whereas the catalog folds
+        # Unicode and case. A rename via a different spelling can leave the
+        # kernel sending path-only operations to a replacement at the old name.
+        # Allow matching live renames, including those of a parent directory.
+        before = tree.key(_name(old))
+        changed = {}
+        for fh, (ident, flags, path) in self._handles.items():
+            if path == old or path.startswith(old + "/"):
+                changed[fh] = ident, flags, new + path[len(old) :]
+            else:
+                opened = tree.key(_name(path))
+                if opened == before or opened.startswith(before + "/"):
+                    raise OSError(errno.EBUSY, _BUSY)
+        super().rename(old, new)
+        self._handles.update(changed)
+        return 0
+
+    @_callback
     def release(self, path, fh):
         super().release(path, fh)
         if not self._handles:
@@ -347,6 +368,9 @@ class _WorkerFiles(_Files):
 
 class _WinFspFiles(_WorkerFiles):
     """WinFsp runs DeleteFile cleanup before releasing its internal handle."""
+
+    # WinFsp has its own name tracking and handle cleanup.
+    rename = _Files.rename
 
     def __init__(self, pool: Pool, path: Path, channel=None):
         super().__init__(pool, path, channel)
@@ -421,6 +445,11 @@ def _binding():
 
     from mfusepy import FUSE
 
+    class HandleFuse(FUSE):
+        # mfusepy 3.2 drops the handle from FUSE 3 truncate calls. Its FUSE 2
+        # ftruncate adapter already handles both a file handle and a null one.
+        truncate_fuse_3 = FUSE.ftruncate
+
     options = dict(
         default_permissions=True,
         nosuid=True,
@@ -433,7 +462,7 @@ def _binding():
     )
     if _MAC:
         options.update(volname="Borrow Space", noappledouble=True)
-    return FUSE, options
+    return HandleFuse, options
 
 
 def worker() -> int:
@@ -451,7 +480,9 @@ def worker() -> int:
             start = pipe.readline(_MAX_STARTUP)
             if not start.endswith(b"\n"):
                 return 1
-            path, capacities = json.loads(start)
+            path, capacities, source = json.loads(start)
+            if not re.fullmatch(r"BorrowSpace(?:-[0-9a-f]{24})?", source):
+                return 1
             database = Path(path)
         mountpoint = Path.cwd() / "Borrow Space"
         if not database.is_absolute() or not database.is_file():
@@ -464,7 +495,7 @@ def worker() -> int:
             fuse(
                 fs,
                 str(mountpoint),
-                fsname="BorrowSpace",
+                fsname=source,
                 foreground=True,
                 nothreads=True,
                 **options,
@@ -524,6 +555,8 @@ class DriveMount:
         self._send_lock = Lock()
         self._relaying = Event()
         self._process = None
+        self._mount_id = None
+        self._source = _mount_cleanup.source_name()
         self._status = Queue()
         self._closed = False
 
@@ -571,7 +604,7 @@ class DriveMount:
             capacities = {
                 vault: peer.free for vault, peer in self._peers.items() if not peer.closed
             }
-            start = json.dumps([str(self._db), capacities]).encode("ascii") + b"\n"
+            start = json.dumps([str(self._db), capacities, self._source]).encode("ascii") + b"\n"
             if len(start) > _MAX_STARTUP:
                 raise OSError(_HELP)
             env = os.environ.copy()
@@ -621,13 +654,13 @@ class DriveMount:
                     if not self.running or time.monotonic() >= deadline:
                         raise OSError(_HELP)
                     time.sleep(0.05)
+                self._mount_id = _mount_cleanup.mount_id(self.path, self._source)
                 return self
             except (OSError, Empty):
                 self._cleanup()
                 raise OSError(_HELP) from None
 
     def _cleanup(self):
-        self._closed = True
         if self._process:
             self._close_input()
             try:
@@ -637,11 +670,13 @@ class DriveMount:
                 self._process.wait(timeout=4)
         # Empty directories only. Never recursively clean a mount point.
         if hasattr(self, "path"):
+            _mount_cleanup.detach_failed(self.path, self._mount_id, self._source)
             # A remembered parent remains stable for file manager bookmarks.
             folders = (self.path,) if self._persistent else (self.path, self.path.parent)
             for folder in folders:
                 with suppress(OSError):
                     folder.rmdir()
+        self._closed = True
 
     def close(self):
         with self._lock:

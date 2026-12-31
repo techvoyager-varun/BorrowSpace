@@ -3,13 +3,14 @@
 import json
 import os
 import sqlite3
-import sys
 import threading
 import time
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from uuid import uuid4
+
+from . import _database
 
 
 @dataclass(frozen=True)
@@ -106,11 +107,7 @@ class Journal:
     @contextmanager
     def _open(self):
         with closing(sqlite3.connect(self.path, timeout=10)) as db:
-            db.execute("PRAGMA synchronous=FULL")
-            if sys.platform == "darwin":
-                db.execute("PRAGMA fullfsync=ON")
-            db.execute("PRAGMA foreign_keys=ON")
-            db.execute("PRAGMA secure_delete=ON")
+            _database.configure(db)
             yield db
 
     @contextmanager
@@ -153,6 +150,7 @@ class Journal:
             db.execute("BEGIN IMMEDIATE")
             if db.execute("SELECT 1 FROM jobs WHERE phase!='done'").fetchone():
                 raise ValueError("Finish restoring the active session first.")
+            _database.persist_directory(self.path)
             db.execute(
                 "INSERT INTO jobs VALUES(?,?,?,?)",
                 (session.id, session.created, json.dumps(header), session.phase),

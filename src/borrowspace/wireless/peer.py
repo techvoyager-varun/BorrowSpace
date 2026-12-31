@@ -52,6 +52,11 @@ _EXTENDED = (_POOL_V2, _TRUST_ALPN)
 _U16 = struct.Struct("!H")
 _RECONNECT_GRACE = 30
 _REFRESH_TIMEOUT = 8
+_PAIR_TIMEOUT = 8
+# A silent host must leave time for reconnect and a healthy replica before
+# the browser bridge drops the request. This is an idle limit, not a cap on
+# a transfer that keeps making progress.
+_READ_IDLE = 8
 _DIAL_DELAYS = (0.2, 0.5, 1.0, 2.0, 2.0)
 _UPGRADE = "Update Borrow Space on the sharing computer to use a wireless virtual drive."
 _TIMEOUT = 30
@@ -230,7 +235,8 @@ class _Vault:
             raise ValueError("Choose a private wireless storage folder.")
         self.vault_id = self._id()
         self.limit = limit
-        self.used = sum(p.lstat().st_size for p in self.root.glob("*.bsw"))
+        self.used = 0
+        self._usage_dirty = True
         self.target = None
         self.pending = None
         self.free()
@@ -261,6 +267,16 @@ class _Vault:
         if self.stopped.is_set():
             raise OSError("Wireless storage stopped.")
         disk = self._disk()
+        if self._usage_dirty:
+            # Count only at startup and after an uncertain publication. Unlike
+            # glob, iterdir propagates enumeration failures. Never offer a
+            # partial count or a count taken across a storage replacement.
+            used = sum(
+                p.lstat().st_size for p in self.root.iterdir() if p.name.lower().endswith(".bsw")
+            )
+            disk = self._disk()
+            self.used = used
+            self._usage_dirty = False
         available = max(0, disk.free - _RESERVE)
         if self.limit is not None:
             available = min(available, max(0, self.limit - self.used))
@@ -290,7 +306,11 @@ class _Vault:
         digest = hashlib.sha256()
         created = None
         try:
+            # Upload admission preceded the network acknowledgement. Check
+            # again on both sides of open before writing any payload.
+            self._disk()
             with _exclusive(tmp) as out:
+                self._disk()
                 created = os.fstat(out.fileno()).st_ino
                 remaining = size
                 while remaining:
@@ -310,10 +330,14 @@ class _Vault:
             self.free()
             if storage.validate_file(tmp).st_ino != created:
                 raise OSError("Wireless storage changed.")
+            # A failed parent-directory sync can leave a published object.
+            # Recount on reconnect unless both publication and readback finish.
+            self._usage_dirty = True
             transfer.publish(tmp, path)
-            self.used += size
             created = None
             verified = transfer.inspect_copy(path, digest.hexdigest(), self._pulse(sock))
+            self.used += size
+            self._usage_dirty = False
             sock.sendall(b"+" + _U64.pack(self.free()) + bytes.fromhex(verified))
         finally:
             if created is not None:
@@ -329,7 +353,7 @@ class _Vault:
                 raise ValueError("Wireless object changed.")
             self.free()
             transfer._unchanged(path, file, info)
-            transfer._retire(path, file)
+            transfer._retire(path, file, original=info)
         self.used = max(0, self.used - info.st_size)
         transfer._sync_dir(self.root)
 
@@ -404,6 +428,9 @@ class _Vault:
                     except FileNotFoundError:
                         if resume is None:
                             raise
+                        # An interrupted deletion may have removed the name
+                        # but failed its flush. Repeat it before acknowledging.
+                        transfer._sync_dir(self.root)
                     else:
                         self._remove(sock, path, args)
                     data = _U64.pack(self.free())
@@ -650,6 +677,8 @@ class Peer:
         self._lock = threading.Lock()
         self._closed = threading.Event()
         self._sock = sock
+        protocol = sock.selected_alpn_protocol()
+        self._pooled = protocol in _POOLS or protocol == _TRUST_ALPN
         self.requested_bytes = 0
         _ack(sock, stopped, deadline=deadline)
         self.vault_id = _recv(sock, 16, stopped=stopped, deadline=deadline).hex()
@@ -724,7 +753,7 @@ class Peer:
             raise
 
     @contextmanager
-    def _request(self, request, *, deadline=None):
+    def _request(self, request, *, deadline=None, idle=None):
         try:
             with self._lock:
                 if self._closed.is_set():
@@ -732,6 +761,8 @@ class Peer:
                 try:
                     if deadline is not None:
                         self._sock.settimeout(_remaining(deadline))
+                    elif idle is not None:
+                        self._sock.settimeout(idle)
                     self._sock.sendall(request)
                     _ack(self._sock, self._closed, deadline=deadline)
                     yield self._sock
@@ -741,7 +772,7 @@ class Peer:
                     self._closed.set()
                     raise
                 finally:
-                    if deadline is not None and not self.closed:
+                    if (deadline is not None or idle is not None) and not self.closed:
                         self._sock.settimeout(_TIMEOUT)
         finally:
             if self._closed.is_set():
@@ -776,7 +807,8 @@ class Peer:
             or not 0 <= length <= _MAX_READ
         ):
             raise ValueError("Invalid wireless read range.")
-        with self._request(b"R" + _hex(oid, 32) + _RANGE.pack(offset, length)) as sock:
+        request = b"R" + _hex(oid, 32) + _RANGE.pack(offset, length)
+        with self._request(request, idle=_READ_IDLE if self._pooled else None) as sock:
             return _recv(sock, length, stopped=self._closed)
 
     def remove(self, oid: str, digest: str):
@@ -891,7 +923,7 @@ class PoolPeer:
 
     def _pair(self, token, *, deadline=None):
         if deadline is None:
-            deadline = time.monotonic() + 8
+            deadline = time.monotonic() + _PAIR_TIMEOUT
         candidate = None
         try:
             candidate = Peer._dial(*self._endpoint, token, pool=self, deadline=deadline)

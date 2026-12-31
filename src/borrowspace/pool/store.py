@@ -19,7 +19,7 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from .. import storage, transfer
+from .. import _database, storage, transfer
 from ..engine import _exclusive
 from ..wireless.library import _check_source, _safe_name, _write_file
 from . import layout, tree
@@ -111,6 +111,23 @@ class Item:
 def _upgrade(db):
     if db.execute("PRAGMA user_version").fetchone()[0] < 3:
         db.execute("PRAGMA user_version=3")
+
+
+def _pin_xfs_members(db):
+    """Replace obsolete numeric XFS keys only after checking their member markers."""
+    rows = db.execute(
+        "SELECT id,folder,quota,volume FROM members WHERE volume GLOB 'xfs:[0-9]*'"
+    ).fetchall()
+    if not rows:
+        return
+    with db:
+        for row in rows:
+            drive = discover(*row, 0, measure=False)
+            if not drive.online:
+                continue
+            if db.execute("SELECT 1 FROM members WHERE volume=?", (drive.volume,)).fetchone():
+                raise ValueError("Two storage folders identify the same XFS drive.")
+            db.execute("UPDATE members SET volume=? WHERE id=?", (drive.volume, drive.id))
 
 
 def _members(db, peers):
@@ -332,7 +349,19 @@ def _check_wireless_object(drive, blob, length):
 
 
 def _publish(
-    db, drives, ident, name, size, secret, parts, old=None, start=0, end=None, *, tick=_ignore
+    db,
+    drives,
+    ident,
+    name,
+    size,
+    secret,
+    parts,
+    old=None,
+    start=0,
+    end=None,
+    *,
+    tick=_ignore,
+    change=None,
 ):
     used = set()
     for part in parts:
@@ -360,7 +389,9 @@ def _publish(
                 used.add(disk)
     for disk in used:
         drives[disk].check()
-    with db:
+    # Edits retire blocks used by the previous recovery kit. Keep the
+    # transaction open until the new map has been staged successfully.
+    with change if change is not None else db:
         if old is None:
             db.execute(
                 "INSERT INTO files VALUES(?,?,?,?,?,?,1)",
@@ -446,6 +477,7 @@ def _clean(db, peers):
         return
     drives = _members(db, peers)
     cleaned = []
+    local = {}
     for disk, blob, digest in db.execute("""SELECT disk,blob,digest FROM garbage g
         WHERE NOT EXISTS(SELECT 1 FROM parts WHERE blob=g.blob)
         AND NOT EXISTS(SELECT 1 FROM copies WHERE blob=g.blob)
@@ -456,7 +488,22 @@ def _clean(db, peers):
             retire_block(drives[disk], blob, digest)
         except (OSError, ValueError):
             continue
-        cleaned.append((blob,))
+        if drives[disk].wireless:
+            cleaned.append((blob,))
+        else:
+            local.setdefault(disk, []).append((blob,))
+    # The catalog and the blocks can be on different disks. Flush each
+    # directory once before forgetting its cleanup records, even on a retry
+    # where the previous unlink succeeded but its directory flush failed.
+    for disk, blobs in local.items():
+        drive = drives[disk]
+        try:
+            drive.check()
+            transfer._sync_dir(drive.root)
+            drive.check()
+        except (OSError, ValueError):
+            continue
+        cleaned.extend(blobs)
     with db:
         db.executemany("DELETE FROM garbage WHERE blob=?", cleaned)
 
@@ -497,6 +544,7 @@ class Pool:
 
             db.executescript(layout.SCHEMA + JOB_SCHEMA + tree.SCHEMA)
             self.kit_error = layout.cleanup_held(db)
+        _database.persist_directory(self.path)
 
     @property
     def policy(self):
@@ -520,9 +568,7 @@ class Pool:
     @contextmanager
     def _db(self):
         with self._guard, closing(sqlite3.connect(self.path)) as db:
-            db.execute("PRAGMA foreign_keys=ON")
-            db.execute("PRAGMA synchronous=FULL")
-            db.execute("PRAGMA secure_delete=ON")
+            _database.configure(db)
             yield db
 
     @contextmanager
@@ -532,6 +578,7 @@ class Pool:
                 raise OSError(
                     "Save a new kit in Recovery before changing files or retrying cleanup."
                 )
+            _pin_xfs_members(db)
             try:
                 yield db
             finally:
@@ -693,6 +740,11 @@ class Pool:
             raise ValueError("Choose an existing local folder outside Borrow Space storage.")
         volume = storage.volume(folder)
         with self._writer() as db:
+            if (
+                volume.fs == "xfs"
+                and db.execute("SELECT 1 FROM members WHERE volume GLOB 'xfs:[0-9]*'").fetchone()
+            ):
+                raise ValueError("Reconnect the original XFS drives before adding another.")
             if db.execute("SELECT 1 FROM members WHERE volume=?", (volume.key,)).fetchone():
                 raise ValueError("Choose a folder on a different drive.")
             drive = Drive(secrets.token_hex(16), folder, limit, 0, 0, False, volume.key)
@@ -765,7 +817,7 @@ class Pool:
                         with transfer._read(marker, retire=True) as (stream, info):
                             if stream.read(33) == drive.id.encode():
                                 transfer._unchanged(marker, stream, info)
-                                transfer._retire(marker, stream)
+                                transfer._retire(marker, stream, original=info)
                         drive.root.rmdir()
                 except (OSError, ValueError):
                     pass
@@ -910,7 +962,7 @@ class Pool:
         with self._writer() as db:
             for _ in self._chunks(db, item, _ignore):
                 pass
-            with db:
+            with self._verified_change(db):
                 _retire(db, item.id, 0, item.parts)
                 db.execute("DELETE FROM files WHERE id=?", (item.id,))
 
@@ -1001,7 +1053,19 @@ class Pool:
             parts = _stage(
                 db, drives, item.id, key, start, min(size, stop * BLOCK), retired, chunks(), _ignore
             )
-            return _publish(db, drives, item.id, item.name, size, key, parts, item, start, end)
+            return _publish(
+                db,
+                drives,
+                item.id,
+                item.name,
+                size,
+                key,
+                parts,
+                item,
+                start,
+                end,
+                change=self._verified_change(db),
+            )
 
     def backup(self, target, password):
         from .recovery import backup

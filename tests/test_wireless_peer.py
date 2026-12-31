@@ -7,12 +7,14 @@ import re
 import stat
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import replace
 
 import pytest
 
 from borrowspace.wireless import peer
-from borrowspace.wireless.peer import Host, Peer
+from borrowspace.wireless.peer import Host, Peer, PoolPeer
+from borrowspace.wireless.trust import Pairing
 
 LOCAL = "127.0.0.1"
 OID = "ab" * 16
@@ -20,8 +22,6 @@ FOLDER = "BorrowSpace Wireless"
 
 
 def test_limit_includes_existing_wireless_files_and_shrinks_on_return(tmp_path):
-    from contextlib import closing
-
     for current in range(2):
         with closing(Host(tmp_path, LOCAL, loopback=True, limit=100).start()) as server:
             with closing(Peer.connect(server.invite, loopback=True)) as link:
@@ -253,6 +253,68 @@ def test_server_must_verify_published_bytes(host, client, tmp_path, monkeypatch)
         client.put(OID, 3, [b"abc"])
     wait_for(lambda: host.status == "Disconnected")
     assert (tmp_path / FOLDER / (OID + ".bsw")).read_bytes() == b"changed"
+
+
+@pytest.mark.parametrize("after_rename", [True, False])
+def test_trusted_reconnect_counts_uncertain_publication_once(tmp_path, monkeypatch, after_rename):
+    root = tmp_path.resolve()
+    with closing(Host(root, LOCAL, loopback=True).start()) as first:
+        with closing(PoolPeer.connect(first.invite, loopback=True)) as link:
+            borrower = Pairing.request(link)
+            owner = first.pending
+
+    def fail(*args):
+        raise OSError("Storage disconnected during publication")
+
+    with closing(Host(root, LOCAL, limit=120, pairing=owner, loopback=True).start()) as host:
+
+        def reconnect():
+            return closing(PoolPeer.connect_trusted(borrower, LOCAL, loopback=True, port=host.port))
+
+        with reconnect() as link:
+            link.put(OID, 50, [bytes(50)])
+            with monkeypatch.context() as fault:
+                fault.setattr(peer.transfer, "_sync_dir" if after_rename else "publish", fail)
+                with pytest.raises(OSError):
+                    link.put("b" * 32, 50, [bytes(50)])
+                wait_for(lambda: host.status == "Waiting")
+        with reconnect() as link:
+            assert link.free == (20 if after_rename else 70)
+            link.remove("b" * 32, hashlib.sha256(bytes(50)).hexdigest())
+            assert link.refresh() == 70 and host.used == 50
+            with pytest.raises(OSError, match="refused"):
+                link.put("c" * 32, 71, [bytes(71)])
+            link.put("d" * 32, 70, [bytes(70)])
+            assert host.used == 120 and link.free == 0
+            assert link.read(OID, 0, 50) == bytes(50)
+
+
+@pytest.mark.parametrize("during_open", [False, True])
+def test_replaced_folder_gets_no_payload_after_upload_admission(
+    host, client, tmp_path, monkeypatch, during_open
+):
+    original = tmp_path / FOLDER
+    saved = tmp_path / "original"
+    vault = host._vault
+    target, name = (peer, "_exclusive") if during_open else (vault, "_put")
+    operation = getattr(target, name)
+
+    def replace_folder(*args):
+        original.rename(saved)
+        original.mkdir(mode=0o700)
+        (original / "unrelated").write_bytes(b"keep")
+        return operation(*args)
+
+    monkeypatch.setattr(target, name, replace_folder)
+    with pytest.raises(OSError):
+        client.put(OID, 65536, [bytes(65536)])
+    wait_for(lambda: host.status == "Disconnected")
+    assert (original / "unrelated").read_bytes() == b"keep"
+    assert not any(p.stat().st_size for p in original.glob("*.partial"))
+    if not during_open:
+        assert not list(original.glob("*.partial"))
+    assert not list(original.glob("*.bsw"))
+    assert {p.name for p in saved.iterdir()} == {"vault-id"}
 
 
 def test_refuse_an_unmanaged_folder(tmp_path):
