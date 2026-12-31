@@ -314,8 +314,33 @@ def _stage(db, drives, ident, key, start, size, retired, chunks, tick):
 
 
 def _publish(db, drives, ident, name, size, secret, parts, old=None, start=0, end=None):
-    for disk in {p.disk for p in parts}:
-        drives[disk].check()
+    checks = {p.disk: p for p in parts}
+    if old and old.drives and any(d.wireless and d.id not in checks for d in drives.values()):
+        # An edit may only change the local tail of a file whose earlier
+        # blocks still depend on another computer.
+        for (disk,) in db.execute("SELECT disk FROM coverage WHERE file_id=?", (ident,)):
+            if drives[disk].wireless and disk not in checks:
+                row = db.execute(
+                    """SELECT number,disk,blob,length,digest FROM parts
+                       WHERE file_id=? AND disk=? ORDER BY number LIMIT 1""",
+                    (ident, disk),
+                ).fetchone()
+                if row is None:
+                    raise OSError("Incomplete block map. Check your recovery backup.")
+                checks[disk] = Part(*row)
+    for disk, part in checks.items():
+        drive = drives[disk]
+        drive.check()
+        if drive.wireless:
+            # A successful upload can precede a long write to another location.
+            # Check the end of one acknowledged object per host without fetching
+            # its contents before we retire the old revision or clear a checkpoint.
+            try:
+                drive.peer.read(part.blob, part.length + OVERHEAD, 0)
+            except OSError as exc:
+                raise OSError(
+                    "Reconnect the computer sharing this storage folder and retry."
+                ) from exc
     with db:
         if old is None:
             db.execute(
