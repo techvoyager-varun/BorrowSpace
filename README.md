@@ -3,23 +3,23 @@
 </p>
 
 <p align="center">
-  <strong>Borrow space from a spare drive or a second computer on your Wi-Fi.</strong><br>
+  <strong>Save one file across several drives, or borrow space from a computer on your Wi-Fi.</strong><br>
   Free and open source for Windows, macOS and Linux. Local moves work offline. No account required.
 </p>
 
 <p align="center">
   <a href="#downloads"><strong>Download</strong></a> &nbsp; / &nbsp;
-  <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo">Watch the 24-second demo</a> &nbsp; / &nbsp;
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive">Watch the new demo</a> &nbsp; / &nbsp;
   <a href="docs/INSTALL.md">Install</a> &nbsp; / &nbsp;
   <a href="docs/WIRELESS.md">Wireless</a> &nbsp; / &nbsp;
-  <a href="docs/VIRTUAL-DRIVE.md">Virtual drive preview</a> &nbsp; / &nbsp;
+  <a href="docs/VIRTUAL-DRIVE.md">Virtual drive</a> &nbsp; / &nbsp;
   <a href="docs/USING-FILES.md">Use a file</a> &nbsp; / &nbsp;
   <a href="docs/RECOVERY.md">Recover files</a>
 </p>
 
 ## Downloads
 
-**[Download Windows Setup ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64-setup.exe)** &nbsp; · &nbsp; [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
+**[Download Windows Setup ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/BorrowSpace-0.3.0-windows-x64-setup.exe)** &nbsp; · &nbsp; [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
 
 Open the EXE, click **Install**, then **Finish** to launch **Borrow Space**.
 Choose **Try a sample → Simulate move → Simulate restore** to see how it works
@@ -27,38 +27,57 @@ without touching your files. No commands or spare drives needed for the sample.
 
 | Platform | Processor | Download | First launch |
 | :--- | :--- | :--- | :--- |
-| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
-| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
-| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
-| **Ubuntu / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/BorrowSpace-0.2.0-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
+| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/BorrowSpace-0.3.0-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
+| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/BorrowSpace-0.3.0-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
+| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/BorrowSpace-0.3.0-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
+| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/BorrowSpace-0.3.0-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
 
-[Release 0.2.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.2.0) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.2.0/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
+[Release 0.3.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.3.0) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.3.0/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
 
-The published 0.2.0 downloads still use the one-word name `BorrowSpace`.
+Search for **Borrow Space** after installation.
 [Find the app on your computer](docs/INSTALL.md#open-the-app).
 Windows and Linux builds are unsigned. The Mac build is ad hoc signed and has no Apple notarization.
 
 ## One file on two drives
 
-**Development preview** · [Setup and recovery](docs/VIRTUAL-DRIVE.md) · [Run from source](docs/BUILD.md#run-from-source)
+**New in 0.3.0** · [Set up your drives](docs/VIRTUAL-DRIVE.md#set-up-the-drive) · [Recover a library](docs/VIRTUAL-DRIVE.md#recover-the-library)
 
-A 20 GB video can fit across a laptop and an external drive with 12 GB
-available on each. Add both in **Virtual drive → Storage**, then choose
-**Files → Download**. Keep both connected to play or seek through the
-video as one file. The published 0.2.0 downloads predate this feature.
+Have a 20 GB video to download, 6 GB free on the laptop and 18 GB
+on an external drive? You can play the video as one file while both
+drives are connected.
 
-![The Files tab shows an example trail log in three parts on two drives](docs/images/virtual-drive.png)
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive"><img src="docs/images/virtual-drive.gif" width="840" alt="Simulated walkthrough showing storage limits, a direct video download, browser playback and the recovery tab"></a>
+</p>
+
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive"><strong>Watch the 21-second walkthrough</strong></a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/virtual-drive.mp4">Open MP4</a> &nbsp; · &nbsp; <a href="docs/images/virtual-drive.png">View the Files tab</a>
+</p>
+
+1. **Choose the drives.** Open **Virtual drive → Storage → Add folder**.
+   Add a private folder on each volume.
+2. **Set the limits.** Try 5 GB on the laptop and 17 GB on the external
+   drive. The laptop takes about 5 GB, and the rest goes to the drive.
+   Leave room for encryption and filesystem overhead.
+3. **Download and play.** Choose **Files → Download**, paste a direct
+   HTTPS file link and enter a filename. Select the finished video, choose
+   **Verify**, then **Open in browser**.
+
+The 20 GB example is one possible size. Set a limit of **0** to use the
+available space after a 64 MiB reserve per drive. Extra drives can join
+the same library. Playback depends on the drives and your player.
 
 | What you want to do | Choose |
 | --- | --- |
 | Download straight to the drives | **Download** with a direct, public HTTPS file link |
 | Keep the original and import a copy | **Add files** |
 | Watch or read without restoring the entire file | **Open in browser** or **Open as folder** |
-| Use a compatible app to read and write | **Mount drive** with an [optional filesystem driver](docs/VIRTUAL-DRIVE.md#writable-mounts) |
+| Read and write individual files in a compatible app | **Mount drive** (experimental) with an [optional filesystem driver](docs/VIRTUAL-DRIVE.md#writable-mounts) |
 
 Keep independent copies of your files and a current **Recovery → Back up
 library** file. Losing one drive can make an entire virtual file unreadable.
-Wireless storage remains a separate mode.
+Wireless uses a separate library in 0.3.0. A second computer cannot
+hold part of a virtual file in this release.
 
 ## Watch Borrow Space in action
 
@@ -77,7 +96,7 @@ Wireless storage remains a separate mode.
 
 ## Borrow space from another computer
 
-**New in 0.2.0** · [Two-computer guide](docs/WIRELESS.md) · [Read a file directly](docs/WIRELESS.md#read-without-restoring) · [Reconnect](docs/WIRELESS.md#reconnect-or-change-computers)
+[Two-computer guide](docs/WIRELESS.md) · [Read a file directly](docs/WIRELESS.md#read-without-restoring) · [Reconnect](docs/WIRELESS.md#reconnect-or-change-computers)
 
 Your laptop is full, but your desktop has space. Open **Wireless** on both
 computers and keep them awake on your trusted private network.

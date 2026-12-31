@@ -7,7 +7,11 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
-## Unreleased
+## [0.3.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.3.0) · 31 December 2026
+
+**One file can now span several local drives.** A video larger than either
+drive can play as one file while both are connected. [Watch the new walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive)
+or [download the desktop app](README.md#downloads).
 
 | Feature | What you can do |
 | --- | --- |
@@ -22,6 +26,15 @@
   create a shortcut for your account. You can remove it from the same screen.
 - The [24-second demo](https://techvoyager-varun.github.io/BorrowSpace/#demo)
   shows both moving files across local drives and reading a file wirelessly.
+
+**Fixes** · Windows now waits for WinFsp to release closed handles before
+unmounting. Exports show the verification step and accept cancellation
+before publishing the saved copy. Resumed transfers count previously
+completed files in the progress bar.
+
+**Compatibility** · Wireless remains a separate library in this release.
+The experimental writable drive supports individual files at the root.
+Keep independent backups of your data and a current library backup.
 
 ## [0.2.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.2.0) · 29 December 2026
 
