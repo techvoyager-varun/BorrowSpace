@@ -127,6 +127,25 @@ def test_return_reports_all_bytes_only_after_verification(devices):
     assert steps == [(0, size), (size // 2, size), (size, size)]
 
 
+def test_failed_destination_read_never_reports_completion(devices, monkeypatch):
+    pool, _, source, target = devices
+    item = pool.write(pool.create("odd.txt"), 0, b"hello")
+    steps = []
+    read = relocate.read_block
+
+    def fail_at_destination(cipher, ident, part, drive):
+        if drive.id == target.id:
+            raise OSError("Destination read failed")
+        return read(cipher, ident, part, drive)
+
+    monkeypatch.setattr(relocate, "read_block", fail_at_destination)
+    with pytest.raises(OSError, match="Destination read failed"):
+        relocate.give_back(pool, source.id, {target.id}, tick=lambda a, b: steps.append((a, b)))
+    assert steps and all(done < total for done, total in steps)
+    assert pool.read(item, 0, item.size) == b"hello"
+    assert not pool.pending_cleanup()
+
+
 def test_publishing_removal_failure_holds_cleanup_and_preserves_old_member(devices, monkeypatch):
     pool, root, source, target = devices
     item = pool.write(pool.create("notes.txt"), 0, b"hello")
