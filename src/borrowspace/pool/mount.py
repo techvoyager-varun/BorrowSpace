@@ -1,8 +1,9 @@
 """A private, flat FUSE filesystem backed directly by the encrypted pool.
 
 Run the native driver in a separate process. Two anonymous pipes carry the
-startup parameters, readiness and shutdown signals. No network listener or
-plaintext working directory is necessary.
+startup parameters, readiness, shutdown signals and encrypted wireless
+blocks. The GUI keeps each authenticated connection. No network listener
+or plaintext working directory is necessary.
 """
 
 from __future__ import annotations
@@ -17,12 +18,15 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import OrderedDict
 from contextlib import suppress
 from functools import wraps
 from pathlib import Path
 from queue import Empty, Queue
-from threading import Condition, Lock, RLock, Thread
+from threading import Condition, Event, Lock, RLock, Thread
 from typing import TYPE_CHECKING
+
+from . import relay
 
 if TYPE_CHECKING:
     from .store import Item, Pool
@@ -37,6 +41,7 @@ _DRIVER = (
     else "FUSE 3 (libfuse3 and fusermount3)"
 )
 _RELEASE_GRACE = 2.5
+_MAX_STARTUP = 65536
 _HELP = f"Could not mount the drive. Check that {_DRIVER} is installed and enabled."
 _BUSY = "Close files and downloads on the virtual drive, then try again."
 
@@ -88,6 +93,8 @@ class _Files:
         self._lock = RLock()
         self._stopping = False
         self._handles: dict[int, tuple[str, int]] = {}
+        self._read_cache = OrderedDict()
+        self._cached_revision = None
         self._next = 0
         self._started = time.time_ns()
 
@@ -167,6 +174,14 @@ class _Files:
             raise ValueError
         if offset >= item.size or size == 0:
             return b""
+        if self.pool.peers:
+            # A single 1 MiB wireless block often arrives as several smaller
+            # kernel requests. Reuse only verified bytes of this open revision.
+            revision = (item.id, item.revision)
+            if self._cached_revision != revision:
+                self._read_cache.clear()
+                self._cached_revision = revision
+            return self.pool._read_range(item, offset, size, self._read_cache)
         return self.pool.read(item, offset, min(size, item.size - offset))
 
     @_callback
@@ -197,6 +212,7 @@ class _Files:
     @_callback
     def release(self, path, fh):
         self._handles.pop(fh, None)
+        self._read_cache.clear()
         return 0
 
     @_callback
@@ -225,23 +241,31 @@ class _Files:
         with self._lock:
             if self._handles and not force:
                 return False
+            self._read_cache.clear()
             self._stopping = True
             return True
 
 
 class _WorkerFiles(_Files):
-    def __init__(self, pool: Pool, path: Path):
+    def __init__(self, pool: Pool, path: Path, channel=None):
         super().__init__(pool)
         self.path = path
+        self._channel = channel
+
+    def _signal(self, code):
+        if self._channel:
+            self._channel.send(code)
+        else:
+            os.write(1, code)
 
     def init(self, path):
         Thread(target=self._watch, daemon=True).start()
-        os.write(1, b"R")
+        self._signal(b"R")
 
     def _watch(self):
         while True:
             try:
-                command = os.read(0, 1)
+                command = self._channel.wait_close() if self._channel else os.read(0, 1)
             except OSError:
                 command = b""
             # EOF means the parent is gone. Finish any in-flight transaction
@@ -249,11 +273,11 @@ class _WorkerFiles(_Files):
             if self.stop(force=not command):
                 break
             with suppress(OSError):
-                os.write(1, b"B")
+                self._signal(b"B")
         # No handles or in-flight transactions remain on a normal close. The
         # parent can now wait for the driver without interrupting a save.
         with suppress(OSError):
-            os.write(1, b"S")
+            self._signal(b"S")
         self._exit()
 
     def _exit(self):
@@ -264,8 +288,8 @@ class _WorkerFiles(_Files):
 class _WinFspFiles(_WorkerFiles):
     """WinFsp runs DeleteFile cleanup before releasing its internal handle."""
 
-    def __init__(self, pool: Pool, path: Path):
-        super().__init__(pool, path)
+    def __init__(self, pool: Pool, path: Path, channel=None):
+        super().__init__(pool, path, channel)
         self._cleaned: set[int] = set()
         self._released = Condition(self._lock)
 
@@ -362,13 +386,25 @@ def worker() -> int:
     from .store import Pool
 
     try:
-        with os.fdopen(0, "rb", closefd=False) as pipe:
-            database = Path(json.loads(pipe.readline(65536)))
+        if _WINDOWS:
+            import msvcrt
+
+            # The CRT's text mode can change line endings and treat 0x1a as EOF.
+            msvcrt.setmode(0, os.O_BINARY)
+            msvcrt.setmode(1, os.O_BINARY)
+        with os.fdopen(0, "rb", buffering=0, closefd=False) as pipe:
+            start = pipe.readline(_MAX_STARTUP)
+            if not start.endswith(b"\n"):
+                return 1
+            path, capacities = json.loads(start)
+            database = Path(path)
         mountpoint = Path.cwd() / "Borrow Space"
         if not database.is_absolute() or not database.is_file():
             return 1
         fuse, options = _binding()
-        fs = (_WinFspFiles if _WINDOWS else _WorkerFiles)(Pool(database), mountpoint)
+        channel = relay.stdio_channel() if capacities else None
+        pool = Pool(database, peers=channel.start(capacities)) if channel else Pool(database)
+        fs = (_WinFspFiles if _WINDOWS else _WorkerFiles)(pool, mountpoint, channel)
         try:
             fuse(
                 fs,
@@ -395,7 +431,14 @@ class DriveMount:
 
     def __init__(self, pool: Pool):
         self._db = pool.path.absolute()
+        self._peers = {
+            vault: peer
+            for vault, peer in getattr(pool, "peers", {}).items()
+            if not peer.closed and peer.vault_id == vault
+        }
         self._lock = Lock()
+        self._send_lock = Lock()
+        self._relaying = Event()
         self._process = None
         self._status = Queue()
         self._closed = False
@@ -404,17 +447,49 @@ class DriveMount:
     def running(self) -> bool:
         return self._process is not None and self._process.poll() is None
 
+    def _send(self, frame):
+        # Never insert a close command into the middle of a block response.
+        with self._send_lock:
+            pipe = self._process.stdin
+            if pipe.closed:
+                raise BrokenPipeError
+            relay.write_all(pipe.write, frame)
+
+    def _close_input(self):
+        with self._send_lock, suppress(OSError):
+            self._process.stdin.close()
+
     def _read_status(self):
-        with self._process.stdout as pipe:
-            while code := pipe.read(1):
-                if code in (b"R", b"S", b"B"):
-                    self._status.put(code)
-        self._status.put(b"")
+        try:
+            with self._process.stdout as pipe:
+                while code := pipe.read(1):
+                    if code in (b"R", b"S", b"B"):
+                        self._status.put(code)
+                    elif code == b"Q" and self._peers:
+                        self._relaying.set()
+                        try:
+                            self._send(relay.answer(self._peers, pipe.read))
+                        finally:
+                            self._relaying.clear()
+                    else:
+                        break
+        except (OSError, ValueError):
+            pass
+        finally:
+            # Wake the child on both EOF and malformed frames.
+            self._close_input()
+            self._status.put(b"")
 
     def start(self) -> DriveMount:
         with self._lock:
             if self._closed or self._process:
                 raise RuntimeError("This mount already started or closed.")
+            capacities = {
+                vault: peer.free for vault, peer in self._peers.items() if not peer.closed
+            }
+            start = json.dumps([str(self._db), capacities]).encode("ascii") + b"\n"
+            if len(start) > _MAX_STARTUP:
+                raise OSError(_HELP)
             env = os.environ.copy()
             env.pop("FUSE_LIBRARY_PATH", None)
             command = [sys.executable]
@@ -432,14 +507,15 @@ class DriveMount:
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.DEVNULL,
+                    bufsize=0,
+                    close_fds=True,
                     cwd=self.path.parent,
                     env=env,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                     start_new_session=not _WINDOWS,
                 )
                 Thread(target=self._read_status, daemon=True).start()
-                self._process.stdin.write(json.dumps(str(self._db)).encode("ascii") + b"\n")
-                self._process.stdin.flush()
+                self._send(start)
                 if self._status.get(timeout=12) != b"R" or not self.running:
                     raise OSError(_HELP)
                 # WinFsp can run init before the folder is visible to clients.
@@ -456,8 +532,7 @@ class DriveMount:
     def _cleanup(self):
         self._closed = True
         if self._process:
-            with suppress(OSError):
-                self._process.stdin.close()
+            self._close_input()
             try:
                 self._process.wait(timeout=4)
             except subprocess.TimeoutExpired:
@@ -474,9 +549,10 @@ class DriveMount:
             if self._closed:
                 return
             if self.running:
+                if self._relaying.is_set():
+                    raise OSError(errno.EBUSY, _BUSY)
                 try:
-                    self._process.stdin.write(b"C")
-                    self._process.stdin.flush()
+                    self._send(b"C")
                     if self._status.get(timeout=10) not in (b"S", b""):
                         raise OSError(errno.EBUSY, _BUSY)
                 except BrokenPipeError:

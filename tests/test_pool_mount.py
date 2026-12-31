@@ -14,6 +14,7 @@ from borrowspace import storage
 from borrowspace.pool import mount
 from borrowspace.pool.blocks import BLOCK
 from borrowspace.pool.store import Pool
+from borrowspace.wireless.peer import Host, Peer
 
 
 @pytest.fixture
@@ -212,6 +213,7 @@ def test_worker_failure_does_not_expose_database_or_delete_unexpected_files(tmp_
         assert str(pool.path) not in repr(command)
         assert "FUSE_LIBRARY_PATH" not in kwargs["env"]
         assert kwargs["stdin"] == kwargs["stdout"] == mount.subprocess.PIPE
+        assert kwargs["close_fds"] and kwargs["bufsize"] == 0
         assert kwargs["stderr"] == mount.subprocess.DEVNULL
         drive.path.mkdir(exist_ok=True)
         (drive.path / "unrelated.txt").write_bytes(b"keep")
@@ -265,3 +267,62 @@ def test_native_encrypted_mount_and_remount(tmp_path):
     finally:
         second.close()
     assert not pool.items()
+
+
+@pytest.mark.skipif(
+    os.getenv("BORROWSPACE_TEST_POOL_MOUNT") != "1",
+    reason="Requires a writable test volume and a native mount driver.",
+)
+def test_native_mixed_mount_over_parent_owned_tls(tmp_path):
+    root = tmp_path.resolve()
+    local = root / "laptop"
+    remote = root / "other-computer"
+    local.mkdir()
+    remote.mkdir()
+    pool = Pool(root / "pool.sqlite")
+    pool.add_drive(local, limit=3 * BLOCK)
+    note = pool.write(pool.create("Note.txt"), 0, b"available offline")
+    data = os.urandom(2 * BLOCK + 137)
+    host = Host(remote, "127.0.0.1", loopback=True, limit=12 * BLOCK).start()
+    try:
+        peer = Peer.connect(host.invite, loopback=True)
+        try:
+            computer = pool.add_wireless(peer)
+            mountpoint = mount.DriveMount(pool).start()
+            try:
+                partial = mountpoint.path / "Coast.mp4.part"
+                partial.write_bytes(data)
+                movie = partial.rename(mountpoint.path / "Coast.mp4")
+                with movie.open("r+b") as stream:
+                    stream.seek(BLOCK - 2)
+                    assert stream.read(16) == data[BLOCK - 2 : BLOCK + 14]
+                    stream.seek(BLOCK - 5)
+                    stream.write(b"both sides")
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                data = data[: BLOCK - 5] + b"both sides" + data[BLOCK + 5 :]
+            finally:
+                mountpoint.close()
+            assert not peer.closed
+            item = pool.lookup("Coast.mp4")
+            assert item.drives == 2 and pool.read(item, 0, item.size) == data
+            assert any(remote.rglob("*.bsw"))
+            again = mount.DriveMount(pool).start()
+            try:
+                assert (again.path / item.name).read_bytes() == data
+            finally:
+                again.close()
+            assert not peer.closed
+            pool.disconnect(computer.id)
+            offline = mount.DriveMount(pool).start()
+            try:
+                assert (offline.path / note.name).read_bytes() == b"available offline"
+                with pytest.raises(OSError):
+                    (offline.path / item.name).read_bytes()
+            finally:
+                offline.close()
+            assert pool.get(item.id).size == len(data)
+        finally:
+            peer.close()
+    finally:
+        host.close()
