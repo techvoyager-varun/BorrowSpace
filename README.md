@@ -115,6 +115,14 @@ extra space for encryption and the filesystem. Your plan depends on your drives.
 
 [What the status labels mean](docs/STORAGE-TOOLS.md#check-which-files-will-open) · [Release the extra copies after your trip](docs/STORAGE-TOOLS.md#keep-an-extra-copy)
 
+### What if Wi-Fi drops while a PDF is open?
+
+Borrow Space reads a verified local copy of a part first when one is
+available. If the only copy is on a computer that goes offline, the
+viewer may stop loading. Close the link, [reconnect the computer](docs/WIRELESS-DRIVE.md#reconnect-a-computer)
+and reopen the PDF. For travel, use **Take files offline** and **Test
+offline** before you disconnect.
+
 ### More storage tools
 
 | Task | How it works |

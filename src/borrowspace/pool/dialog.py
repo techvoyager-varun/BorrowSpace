@@ -1345,7 +1345,8 @@ class VirtualDrive(QDialog):
                 self.note.setText(f"{phase or self.operation}{position}{size}")
         elif self.bridge and self.read_error.is_set():
             self.note.setText(
-                "A read failed. Close access, reconnect all drives and verify the file."
+                "A read failed. Close access and check the required locations. "
+                "Reconnect any missing storage, then refresh and verify the file."
             )
         elif self.mount and not self.bridge and not self.mount.running:
             self.note.setText("Drive disconnected. Choose Unmount before reconnecting.")

@@ -155,6 +155,11 @@ the laptop's own space.
 | Edit a document or take it offline | Choose **Save a copy** and select a private folder with room for the whole file. | Open the verified copy. Changes to that copy stay separate. |
 | Leave the host behind | Choose **Files → Check access → Local only** and select the drives you will carry. | [Prepare and test](STORAGE-TOOLS.md#prepare-for-a-trip) the file before disconnecting. |
 
+**Which copy opens?** When a part is on both a local drive and a sharing
+computer, Borrow Space tries the local copy first. If it cannot read or
+verify that copy, it tries another available location. A PDF or video
+still needs one readable copy of every part.
+
 **Playback depends on your network, disks and player.** As you read a
 virtual file in sequence, Borrow Space can fetch up to six more blocks
 in advance. Jumping to a different part of the file resets that work.
@@ -199,10 +204,11 @@ Share again** on the host and **Virtual drive → Tools → Trusted computers
 | A paired host shows **Waiting** | [Connect again](TRUSTED.md#connect-again) or unlock [automatic reconnect](TRUSTED.md#automatic-reconnect) on the borrower. The host must continue trusted sharing. |
 | The computer shows **Connected** but seems unreachable | Choose **Refresh** to check its current capacity. A busy connection may need another check after the transfer finishes. |
 | Writing, deleting or downloading | The app does not replay writes or deletions automatically. Preserve the original, reconnect and verify completed files. [Resume a queued transfer](TRANSFERS.md#resume-after-a-restart) or restart a one-time download. |
-| The host stopped sharing or the window expired | Follow the reconnection steps above with a new invitation. **Stop sharing** ends the old session immediately. |
+| The host stopped sharing or the window expired | **Stop sharing** ends the session immediately. If you still need that computer, restart trusted sharing or use a new invitation from the original folder. |
 
-Close file access and unmount before reconnecting. Files whose parts are
-all on available storage stay accessible while another computer is offline.
+Close the viewer and choose **Close link** or **Unmount** before reconnecting.
+If you prepared the file for travel, try **Files → Check access → Local only**
+and **Test offline**. After a successful test, reopen it without the host.
 
 ### Return part of the borrowed space
 
@@ -267,7 +273,7 @@ contents.
 | --- | --- |
 | **Add computer** is missing or pairing fails | Check for [0.6.0](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
 | **Wrong shared folder** | Match the original **Storage ID**. A newly created folder with the same name has a different identity. |
-| Video pauses or seeking fails | Check that the host is awake. Try Ethernet or a stronger Wi-Fi signal. Reconnect and verify the file. For offline playback, save a copy first. |
+| Video pauses or seeking fails | If you need parts from the host, wake it and check the connection. For offline playback, use **Save a copy** or **Check access → Local only** to prepare and test a set of drives. |
 | A write or download stopped | Preserve the original. Reconnect and verify completed files. Check [Files → Transfers](TRANSFERS.md) before restarting a one-time download. |
 | Obsolete parts appear in **Storage** | Reconnect the original locations and choose **Retry cleanup**. Leave the encrypted folders intact. |
 | You want to stop using the host | Back up affected files. [Move eligible parts](STORAGE-TOOLS.md#return-space) to other storage, verify them and save a fresh kit. After cleanup select **Remove empty drive**. **Delete** removes a file across all locations. |
