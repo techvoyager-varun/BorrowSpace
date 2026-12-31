@@ -1,5 +1,6 @@
 """Check the links and download instructions that ship with the repository."""
 
+import json
 import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -28,21 +29,30 @@ def test_guides_link_to_existing_files_and_sections():
                 assert link.fragment in anchors, (page.name, href)
 
 
-def test_download_and_install_commands_match_this_version():
-    release = f"/releases/download/v{__version__}/"
+def test_downloads_match_published_site_and_build_outputs_match_source():
+    stable = json.loads((ROOT / "site/package.json").read_text(encoding="utf-8"))["version"]
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    # During preview development users must still be directed to real downloads.
+    assert re.search(r"^## \[([\d.]+)\]", changelog, re.M)[1] == stable
+    if stable != __version__:
+        assert changelog.split("## ", 2)[1].startswith(f"{__version__} · Unreleased\n")
+        assert tuple(map(int, stable.split("."))) < tuple(map(int, __version__.split(".")))
+    release = f"/releases/download/v{stable}/"
     for suffix in (
         "windows-x64-setup.exe",
         "windows-x64.zip",
         "linux-x64.tar.gz",
         "macos-universal2.zip",
     ):
-        name = f"BorrowSpace-{__version__}-{suffix}"
+        name = f"BorrowSpace-{stable}-{suffix}"
         for file in ("README.md", "docs/INSTALL.md", "site/index.html"):
             assert release + name in (ROOT / file).read_text(encoding="utf-8"), file
-        assert name in (ROOT / "docs/BUILD.md").read_text(encoding="utf-8")
+        build = (ROOT / "docs/BUILD.md").read_text(encoding="utf-8")
+        assert name in build
+        assert f"BorrowSpace-{__version__}-{suffix}" in build.split("## App names")[0]
     guide = (ROOT / "docs/INSTALL.md").read_text(encoding="utf-8")
     assert release + "SHA256SUMS.txt" in guide
     assert "#verify" in guide and "Check my download" in guide
     assert "powershell" not in guide.lower() and "```" not in guide
     assert guide.index("windows-x64-setup.exe") < guide.index("windows-x64.zip")
-    assert f"/releases/tag/v{__version__}" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert f"/releases/tag/v{stable}" in changelog

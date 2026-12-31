@@ -26,8 +26,9 @@ unreadable.** Keep a separate backup of the actual data.
 | Free room on a laptop before an update | **[Make space](../README.md#make-room-for-an-update)** | Each selected file moves intact to a spare. Restore returns it to its original path. |
 | Use space on another computer | **[Wireless](WIRELESS.md)** | The other computer stores encrypted files. You can read them while connected. |
 
-Only local volumes participate in a virtual drive. Wireless hosts, network
-mounts and synced folders cannot join one. Adding a drive does not increase
+In the **0.4.0 preview**, [add a wireless computer](WIRELESS-DRIVE.md)
+using a private invitation. Version **0.3.0** supports local volumes only.
+Network mounts and synced folders remain unsupported. Adding a drive does not increase
 the free space reported for your laptop’s normal Downloads folder.
 
 ## Set up the drive

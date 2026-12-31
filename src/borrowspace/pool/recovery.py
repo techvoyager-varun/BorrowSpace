@@ -13,10 +13,11 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from .. import storage, transfer
 from ..wireless.library import _backup_cipher, _write_file
-from .blocks import BLOCK, MAX_SIZE, OVERHEAD, Part, check_id, discover, read_block
+from .blocks import BLOCK, MAX_SIZE, OVERHEAD, WIRELESS, Part, check_id, discover, read_block
 from .store import fold_name
 
 MAGIC = b"Borrow Space pool v1\n"
+MIXED_MAGIC = b"Borrow Space pool v2\n"
 MAX_BACKUP = 64 * 1024**2
 _ENVELOPE = len(MAGIC) + 16 + 12 + 16  # Salt, nonce and authentication tag.
 _INVALID = "Invalid virtual drive backup. Check the password and recovery file."
@@ -58,7 +59,9 @@ def backup(db, target: Path, password: str):
         raise ValueError("Add a drive before backing up this library.")
     salt, nonce = secrets.token_bytes(16), secrets.token_bytes(12)
     cipher = _backup_cipher(password, salt)
-    encoded = MAGIC + salt + nonce + cipher.encrypt(nonce, _catalog(db), MAGIC)
+    mixed = db.execute("SELECT 1 FROM members WHERE volume LIKE 'wireless:%'").fetchone()
+    magic = MIXED_MAGIC if mixed else MAGIC
+    encoded = magic + salt + nonce + cipher.encrypt(nonce, _catalog(db), magic)
     if len(encoded) > MAX_BACKUP:
         raise ValueError("The virtual drive catalog exceeds the 64 MiB backup limit.")
     digest = hashlib.sha256(encoded).hexdigest()
@@ -68,13 +71,14 @@ def backup(db, target: Path, password: str):
 def _snapshot(path, password):
     _check_path(path)
     with transfer._read(path) as (stream, info):
-        if not _ENVELOPE < info.st_size <= MAX_BACKUP or stream.read(len(MAGIC)) != MAGIC:
+        magic = stream.read(len(MAGIC))
+        if not _ENVELOPE < info.st_size <= MAX_BACKUP or magic not in (MAGIC, MIXED_MAGIC):
             raise ValueError(_INVALID)
         salt, nonce = stream.read(16), stream.read(12)
         body = stream.read(info.st_size - len(MAGIC) - 28)
         transfer._unchanged(path, stream, info)
     try:
-        plain = _backup_cipher(password, salt).decrypt(nonce, body, MAGIC)
+        plain = _backup_cipher(password, salt).decrypt(nonce, body, magic)
         tables = json.loads(plain)
     except (InvalidTag, ValueError, RecursionError):
         raise ValueError(_INVALID) from None
@@ -85,7 +89,27 @@ def _snapshot(path, password):
             not isinstance(row, list) or len(row) != columns for row in rows
         ):
             raise ValueError(_INVALID)
+    if bool(_vaults(tables[0])) != (magic == MIXED_MAGIC):
+        raise ValueError(_INVALID)
     return tables
+
+
+def _vaults(members):
+    result = []
+    for _, folder, _, volume in members:
+        if not isinstance(volume, str):
+            raise ValueError(_INVALID)
+        if volume.startswith(WIRELESS):
+            if folder != "":
+                raise ValueError(_INVALID)
+            result.append(check_id(volume[len(WIRELESS) :]))
+    if len(set(result)) != len(result):
+        raise ValueError(_INVALID)
+    return result
+
+
+def required_vaults(path, password):
+    return _vaults(_snapshot(path, password)[0])
 
 
 def _integer(value, minimum=0):
@@ -96,7 +120,7 @@ def _digest(value):
     return isinstance(value, str) and re.fullmatch("[a-f0-9]{64}", value)
 
 
-def _drives(members):
+def _drives(members, peers):
     drives = {}
     volumes = set()
     for ident, folder, quota, volume in members:
@@ -109,9 +133,12 @@ def _drives(members):
             or volume in volumes
         ):
             raise ValueError(_INVALID)
-        storage.validate_path(Path(folder))
-        drive = discover(ident, folder, quota, volume, 0)
+        if not volume.startswith(WIRELESS):
+            storage.validate_path(Path(folder))
+        drive = discover(ident, folder, quota, volume, 0, peers=peers)
         if not drive.online:
+            if drive.wireless:
+                raise OSError("Reconnect the original wireless storage folder.")
             raise OSError("Reconnect every original drive at its original location.")
         drives[ident] = drive
         volumes.add(volume)
@@ -170,7 +197,7 @@ def _verify(drives, files, parts, tick):
         drive.check()
 
 
-def recover(db, path: Path, password: str, tick=None):
+def recover(db, path: Path, password: str, tick=None, *, peers=None):
     """Called in the writer transaction. Leave the database untouched on any failed check."""
     if not db.in_transaction:
         db.execute("BEGIN IMMEDIATE")
@@ -178,13 +205,17 @@ def recover(db, path: Path, password: str, tick=None):
                      UNION ALL SELECT 1 FROM parts UNION ALL SELECT 1 FROM garbage LIMIT 1""").fetchone():
         raise ValueError("Recover into an empty library with no drives or files.")
     members, rows, parts = _snapshot(path, password)
-    drives = _drives(members)
+    if set(_vaults(members)) != set(peers or {}):
+        raise ValueError("Provide an invitation for each original wireless storage folder.")
+    drives = _drives(members, peers)
     files = list(_files(rows))
     _verify(drives, files, parts, tick)
     try:
         db.executemany("INSERT INTO members VALUES(?,?,?,?)", members)
         db.executemany("INSERT INTO files VALUES(?,?,?,?,?,?,?)", files)
         db.executemany("INSERT INTO parts VALUES(?,?,?,?,?,?)", parts)
+        if peers:
+            db.execute("PRAGMA user_version=2")
     except sqlite3.IntegrityError:
         raise ValueError(_INVALID) from None
     return len(files)

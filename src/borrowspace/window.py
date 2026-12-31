@@ -913,13 +913,14 @@ class Window(QMainWindow):
             self.menu_shortcut()
         for title, copy in [
             (
-                "One file across multiple drives",
-                "Open Virtual drive and add folders on separate drives. Import a file or "
-                "download directly from an HTTPS link. The original stays in place when you "
-                "import. Keep all drives connected and back up the library and files separately.",
+                "One file across drives and computers",
+                "In Virtual drive → Storage, add local folders. For Wi-Fi, choose Wireless → "
+                "Share space on the other computer and Add computer here. Import a copy or "
+                "download from a direct HTTPS link. Keep all drives connected and back up the "
+                "library and files separately.",
             ),
             (
-                "Two computers on one private network",
+                "Whole files on a second computer",
                 "Open Wireless on both computers. Choose Share space on the host and enter "
                 "its private invitation on the borrower. Store files, back up your keys and "
                 "choose Free space only after making a separate backup. Use Read to open "

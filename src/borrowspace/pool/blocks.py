@@ -5,7 +5,7 @@ import hashlib
 import os
 import re
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
@@ -19,6 +19,7 @@ BLOCK = 1024 * 1024
 OVERHEAD = 12 + 16
 RESERVE = 64 * 1024**2
 MAX_SIZE = 2**63 - 1
+WIRELESS = "wireless:"
 
 
 def check_id(value):
@@ -36,18 +37,39 @@ def space_error():
 @dataclass(frozen=True)
 class Drive:
     id: str
-    folder: Path
+    folder: Path | None
     limit: int
     used: int
     free: int
     online: bool
     volume: str
+    peer: object | None = field(default=None, repr=False, compare=False)
+
+    @property
+    def wireless(self):
+        return self.volume.startswith(WIRELESS)
+
+    @property
+    def vault_id(self):
+        return check_id(self.volume[len(WIRELESS) :]) if self.wireless else ""
+
+    @property
+    def label(self):
+        if self.wireless:
+            return "Computer · " + self.vault_id[:8]
+        return str(self.folder)
 
     @property
     def root(self):
+        if self.wireless or self.folder is None:
+            raise ValueError("Wireless members have no local folder.")
         return self.folder / ("BorrowSpace-pool-" + check_id(self.id))
 
     def check(self):
+        if self.wireless:
+            if not self.peer or self.peer.closed or self.peer.vault_id != self.vault_id:
+                raise OSError("Reconnect the computer sharing this storage folder.")
+            return
         # Never use an empty mount point or a replacement drive at a reused letter.
         marker = self.root / "member.id"
         if storage.volume_key(self.root) != self.volume:
@@ -61,14 +83,28 @@ class Drive:
         return self.root / (check_id(blob) + ".bsc")
 
 
-def discover(ident, folder, limit, volume, used):
-    folder = Path(folder)
+def discover(ident, folder, limit, volume, used, *, peers=None, measure=True):
     check_id(ident)
-    if not folder.is_absolute() or storage.in_storage(folder) or not 0 <= limit <= MAX_SIZE:
+    if not isinstance(volume, str) or not 0 <= limit <= MAX_SIZE:
+        raise ValueError("Invalid drive record.")
+    if volume.startswith(WIRELESS):
+        if folder != "":
+            raise ValueError("Invalid wireless storage record.")
+        vault_id = check_id(volume[len(WIRELESS) :])
+        peer = (peers or {}).get(vault_id)
+        online = bool(peer and not peer.closed and peer.vault_id == vault_id)
+        free = min(MAX_SIZE, peer.free) if online and measure else 0
+        if limit:
+            free = min(free, limit - used)
+        return Drive(ident, None, limit, used, max(0, free), online, volume, peer)
+    folder = Path(folder)
+    if not folder.is_absolute() or storage.in_storage(folder):
         raise ValueError("Invalid drive record.")
     drive = Drive(ident, folder, limit, used, 0, False, volume)
     try:
         drive.check()
+        if not measure:
+            return Drive(ident, folder, limit, used, 0, True, volume)
         disk = storage.volume(drive.root)
         if disk.key != volume:
             return drive
@@ -120,16 +156,23 @@ def seal(cipher, file_id, number, drive, data):
 def read_block(cipher: AESGCM, file_id: str, part: Part, drive: Drive) -> bytes:
     if not drive.online or drive.id != part.disk:
         raise OSError("Reconnect the drive containing this file.")
-    path = drive.block_path(part.blob)
-    if storage.volume_key(drive.root) != drive.volume:
-        raise OSError("The storage volume changed.")
     try:
-        with transfer._read(path) as (stream, info):
-            if info.st_size != part.length + OVERHEAD or not 0 < part.length <= BLOCK:
-                raise ValueError("Unexpected block size.")
-            raw = stream.read(info.st_size + 1)
-            transfer._unchanged(path, stream, info)
-        if len(raw) != info.st_size or hashlib.sha256(raw).hexdigest() != part.digest:
+        if not 0 < part.length <= BLOCK:
+            raise ValueError("Unexpected block size.")
+        size = part.length + OVERHEAD
+        if drive.wireless:
+            drive.check()
+            raw = drive.peer.read(check_id(part.blob), 0, size)
+        else:
+            path = drive.block_path(part.blob)
+            if storage.volume_key(drive.root) != drive.volume:
+                raise OSError("The storage volume changed.")
+            with transfer._read(path) as (stream, info):
+                if info.st_size != size:
+                    raise ValueError("Unexpected block size.")
+                raw = stream.read(size + 1)
+                transfer._unchanged(path, stream, info)
+        if len(raw) != size or hashlib.sha256(raw).hexdigest() != part.digest:
             raise ValueError("Changed block.")
         return cipher.decrypt(raw[:12], raw[12:], part.header(file_id))
     except (InvalidTag, ValueError, FileNotFoundError) as exc:
@@ -138,6 +181,12 @@ def read_block(cipher: AESGCM, file_id: str, part: Part, drive: Drive) -> bytes:
 
 def write_block(drive, part, raw):
     drive.check()
+    if drive.wireless:
+        digest = drive.peer.put(check_id(part.blob), len(raw), [raw])
+        if digest != part.digest:
+            raise OSError("The computer could not verify this block.")
+        drive.check()
+        return
     target = drive.block_path(part.blob)
     storage.validate_path(target)
     volume = storage.volume(drive.root)
@@ -159,6 +208,9 @@ def write_block(drive, part, raw):
 def retire_block(drive, blob, digest):
     """Only retire known bytes in a validated pool folder. Preserve any changed file."""
     drive.check()
+    if drive.wireless:
+        drive.peer.remove(check_id(blob), digest)
+        return
     target = drive.block_path(blob)
     try:
         with transfer._read(target, retire=True) as (stream, info):

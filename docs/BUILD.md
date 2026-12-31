@@ -10,12 +10,16 @@ To build it yourself, install [CPython 3.12](https://www.python.org/downloads/)
 and [uv](https://docs.astral.sh/uv/getting-started/installation/) on the
 target operating system. Windows can produce both an installer and a portable ZIP.
 
+This branch builds the **0.4.0 preview**. The public downloads and the
+checksum examples below still refer to **0.3.0**. For a preview, compare
+the file with the checksum supplied by the same build.
+
 | Build target | CI runner | Files written to `dist/` |
 | --- | --- | --- |
-| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.3.0-windows-x64-setup.exe` |
-| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.3.0-windows-x64.zip` |
-| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.3.0-linux-x64.tar.gz` |
-| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.3.0-macos-universal2.zip` |
+| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.4.0-windows-x64-setup.exe` |
+| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.4.0-windows-x64.zip` |
+| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.4.0-linux-x64.tar.gz` |
+| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.4.0-macos-universal2.zip` |
 
 ## App names in current builds
 
@@ -116,8 +120,10 @@ uv run --frozen python -m borrowspace --wireless-smoke-test
 The wireless check starts a loopback-only host in a temporary directory,
 stores synthetic bytes through TLS, reads across a block boundary and
 returns the host space. It requires neither Wi-Fi nor a mount driver.
-The [optional mount test](../tests/test_wireless_mount.py) uses a locally
-installed rclone and driver when `BORROWSPACE_TEST_MOUNT=1`.
+The [read-only folder tests](../tests/test_wireless_mount.py) use a locally
+installed rclone and driver when `BORROWSPACE_TEST_MOUNT=1`. Ubuntu CI
+enables them for both a whole wireless file and a split virtual file.
+Use a [current build on WSL](WIRELESS.md#open-as-folder).
 
 The offline smoke test renders the sample screen and moves a generated
 file out and back in a temporary folder. It also imports the file into a

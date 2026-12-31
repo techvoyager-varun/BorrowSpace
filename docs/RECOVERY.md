@@ -13,6 +13,7 @@
 | Where the file was stored | Start here |
 | --- | --- |
 | **Virtual drive** | [Reconnect the original drives](#recover-a-virtual-file) and preserve `pool.sqlite`. Use a current `.bspool` backup if you lost the catalog. |
+| **Virtual drive with computers** (0.4.0 preview) | [Recover the mixed library](WIRELESS-DRIVE.md#recover-a-library) with the original folders and one fresh invitation per computer. Whole-file Wireless backups cannot open these parts. |
 | Local drive, same computer and account | [Resume or undo](#resume-or-undo-a-transfer) · [Resolve a conflict](#resolve-a-conflict) |
 | Local drive, original computer or journal unavailable | [Manual recovery from the maps](#manual-recovery) |
 | Another computer through **Wireless** | [Reconnect or recover keys](#recover-wireless-files) · [Check interrupted operations](#after-a-wireless-interruption) |

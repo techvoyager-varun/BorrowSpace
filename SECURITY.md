@@ -73,6 +73,12 @@ and [performance](docs/PERFORMANCE.md) for details.
 
 ## Virtual drive
 
+For the [0.4.0 wireless preview](docs/WIRELESS-DRIVE.md), use trusted
+computers and private storage. Compare the storage ID on both computers.
+Anyone holding the original invitation could try to connect before you.
+Stop sharing and create a new invitation if you suspect it was exposed.
+See [what each computer can see](docs/PRIVACY.md#wireless-locations-in-the-040-preview).
+
 - Each file can depend on several local volumes. Keep separate backups of
   both the data and the [library](docs/VIRTUAL-DRIVE.md#recover-the-library).
 - Protect the [local catalog](docs/PRIVACY.md#virtual-drive). It

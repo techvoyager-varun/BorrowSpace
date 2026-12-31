@@ -771,16 +771,22 @@ class Wireless(QDialog):
             if self.invite.text() and not self.host.invite:
                 self.invite.clear()
             self.invite.setVisible(bool(self.host.invite))
+            storage_id = f"Storage ID {self.host.vault_id[:8]}"
             if self.host.invite:
                 self.host_info.setText(
                     "Enter this single-use invitation on the borrowing computer within 10 minutes."
                 )
-                self.note.setText("Waiting for one borrower. Use a trusted private network.")
+                self.note.setText(f"{storage_id} · Waiting for one borrower on a private network.")
             elif self.host.status == "Connected":
                 self.host_info.setText(
                     "A borrower is connected. Keep this folder and computer available."
                 )
-                self.note.setText("Sharing now. Stop sharing ends the connection.")
+                self.note.setText(f"{storage_id} · Sharing now. Stop sharing ends the connection.")
+            elif self.host.status == "Reconnecting":
+                self.host_info.setText(
+                    "The virtual drive lost its connection. Waiting briefly for the same borrower."
+                )
+                self.note.setText(f"{storage_id} · Stop sharing prevents reconnection.")
             else:
                 self.host_info.setText(
                     "Sharing ended. Use the same folder and a new invitation to reconnect."

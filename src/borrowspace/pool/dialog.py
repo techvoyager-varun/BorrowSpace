@@ -1,5 +1,7 @@
-"""Manage a local virtual drive separately from ordinary move and restore sessions."""
+"""Manage local and wireless storage separately from ordinary move and restore sessions."""
 
+import errno
+from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
 from threading import Event
@@ -31,7 +33,7 @@ from ..wireless.access import _INLINE, Access
 from ..wireless.dialog import confirm
 from ..wireless.library import _safe_name
 from ..wireless.mount import Mount
-from .store import Pool
+from .store import Pool, file_capacity
 
 
 class _Rows(QAbstractTableModel):
@@ -146,6 +148,84 @@ class Download(QDialog):
         )
 
 
+class Invitation(QDialog):
+    """Collect one invitation without saving it or echoing it in the interface."""
+
+    def __init__(self, parent, *, vault="", limit=0, recovering=False):
+        super().__init__(parent)
+        title = "Reconnect computer" if vault else "Add computer"
+        self.setWindowTitle(title)
+        self.resize(508, 318)
+        form = QVBoxLayout(self)
+        form.setContentsMargins(24, 20, 24, 20)
+        form.setSpacing(12)
+        form.addWidget(row(text(title, "section"), None, text("Private Wi-Fi", "pill")))
+        form.addWidget(
+            text(
+                "On the other computer, open Wireless → Share space. "
+                + (
+                    "Choose the original folder, then check that its Storage ID matches."
+                    if vault
+                    else "Choose a private folder and keep both apps open on the same trusted network."
+                ),
+                "body",
+                True,
+            )
+        )
+        if vault:
+            form.addWidget(text(f"Storage ID {vault[:8]}", "strong"))
+        else:
+            cap = amount(limit) if limit else "All available"
+            form.addWidget(
+                text(f"Your limit  ·  {cap}   /   The host’s limit also applies.", "strong", True)
+            )
+        self.code = QLineEdit()
+        self.code.setEchoMode(QLineEdit.Password)
+        self.code.setMaxLength(160)
+        self.code.setAccessibleName("Private invitation")
+        self.code.setPlaceholderText("Paste a fresh BS1 invitation")
+        form.addWidget(self.code)
+        form.addWidget(
+            text(
+                "Use an invitation from the original computer for each shared folder. "
+                "Recovery checks every file before saving the library."
+                if recovering
+                else "The other computer stores encrypted parts. Closing Virtual drive ends "
+                "the connection. Reconnecting needs a new invitation.",
+                "muted",
+                True,
+            )
+        )
+        self.submit = button("Continue" if recovering else "Connect", self.accept, "dark", "lock")
+        self.submit.setEnabled(False)
+        self.submit.setAutoDefault(False)
+        cancel = button("Cancel", self.reject)
+        cancel.setAutoDefault(False)
+        form.addWidget(row(None, cancel, self.submit))
+        self.code.textChanged.connect(lambda value: self.submit.setEnabled(bool(value.strip())))
+        self.code.returnPressed.connect(self.submit.click)
+        self.code.setFocus()
+
+
+def _connect(code, vault):
+    """Called only on a worker after an explicit connection request."""
+    from ..wireless.peer import PoolPeer
+
+    try:
+        peer = PoolPeer.connect(code)
+    except Exception:
+        raise OSError(
+            "Could not connect. Check both computers are on the same private network, "
+            "then request a new invitation from the host."
+        ) from None
+    if vault and peer.vault_id != vault:
+        peer.close()
+        raise ValueError(
+            f"Wrong shared folder. Ask for a new invitation from Storage ID {vault[:8]}."
+        )
+    return peer
+
+
 class VirtualDrive(QDialog):
     """Drive management, encrypted imports and verified reads on the same library."""
 
@@ -164,7 +244,7 @@ class VirtualDrive(QDialog):
         self.resize(962, 676)
         self.setMinimumSize(802, 588)
         self.pool = Pool(parent.db.path.with_name("pool.sqlite"))
-        self.job = self.mount = self.bridge = None
+        self.job = self.mount = self.bridge = self.reader = None
         self.items = []
         self.drives = []
         self.clock = QTimer(self)
@@ -190,11 +270,13 @@ class VirtualDrive(QDialog):
         self.pages.currentChanged.connect(lambda i: self.tabs.button(i).setChecked(True))
         self.mount_button = button("Mount drive", self.mount_drive, "dark", "disk")
         self.mount_button.setToolTip("Open the virtual drive in your file manager")
+        self.refresh_button = button("Refresh", self.check_storage, "mini", "refresh")
+        self.refresh_button.setToolTip("Check drives and refresh connected computers’ free space")
         layout.addWidget(
             row(
                 *actions,
                 None,
-                button("Refresh", self.refresh, "mini", "refresh"),
+                self.refresh_button,
                 self.mount_button,
                 gap=6,
             )
@@ -262,10 +344,10 @@ class VirtualDrive(QDialog):
         page, layout = box(gap=12)
         self.pages.addWidget(page)
         panel, add = box(role="panel", gap=10, pad=18)
-        add.addWidget(text("Combine space from local drives", "section"))
+        add.addWidget(text("Combine drives and computers", "section"))
         add.addWidget(
             text(
-                "Choose one folder per drive. To open a split file, connect every drive holding a part.",
+                "Set a limit before adding storage. Keep every drive and computer holding part of a file connected.",
                 "muted",
                 True,
             )
@@ -280,6 +362,8 @@ class VirtualDrive(QDialog):
         self.limit.setValue(10)
         self.limit.setMinimumWidth(156)
         self.add = button("Add folder", self.add_drive, "dark", "plus")
+        self.computer = button("Add computer", self.add_computer, "outline", "lock")
+        self.computer.setToolTip("Use encrypted storage on a computer on your private network")
         add.addWidget(
             row(
                 text("Limit", "strong"),
@@ -287,29 +371,30 @@ class VirtualDrive(QDialog):
                 text("0 uses available space", "tiny"),
                 None,
                 self.add,
+                self.computer,
             )
         )
         layout.addWidget(panel)
         self.locations = _Table(
-            "Storage folders",
-            ["Folder", "Limit", "Used", "Available", "Status"],
+            "Storage locations",
+            ["Location", "Limit", "Used", "Available", "Status"],
             lambda d: (
-                str(d.folder),
+                d.label,
                 amount(d.limit) if d.limit else "All available",
                 amount(d.used),
                 amount(d.free) if d.online else "—",
-                "Online" if d.online else "Offline",
+                ("Connected" if d.wireless else "Online") if d.online else "Offline",
             ),
         )
         self.locations.selectionModel().selectionChanged.connect(self.select_drive)
         layout.addWidget(self.locations, 1)
         intro, content = box(gap=10)
         content.addStretch()
-        content.addWidget(text("Start with one folder", "section"))
+        content.addWidget(text("Choose where to store your files", "section"))
         content.addWidget(
             text(
-                "Choose a private folder on your computer or an external drive. Add another "
-                "drive to combine their space. A 15 GB file can use two drives with 10 GB available on each.",
+                "Add a folder on this computer or an external drive. To use another computer "
+                "over Wi-Fi, choose Wireless → Share space there and Add computer here.",
                 "body",
                 True,
             )
@@ -326,8 +411,11 @@ class VirtualDrive(QDialog):
         layout.addWidget(self.intro, 1)
         self.change_limit = button("Change limit", self.set_limit)
         self.detach = button("Remove empty drive", self.remove_drive)
+        self.connection = button("Reconnect", self.connection_action, "outline")
+        self.drive_hint = text("Select a drive to manage it.", "muted", True)
         self.manage = row(
-            (text("Select a drive to change its limit or remove it.", "muted", True), 1),
+            (self.drive_hint, 1),
+            self.connection,
             self.change_limit,
             self.detach,
         )
@@ -357,8 +445,8 @@ class VirtualDrive(QDialog):
         content.addWidget(text("Recover an empty library", "section"))
         content.addWidget(
             text(
-                "Reconnect the original drives and select a trusted .bspool backup. "
-                "The library must be empty before recovery.",
+                "Connect the original drives and select a trusted .bspool backup. "
+                "For wireless storage, get a fresh invitation from each original folder.",
                 "muted",
                 True,
             )
@@ -375,7 +463,35 @@ class VirtualDrive(QDialog):
             )
         )
 
-    def refresh(self, message="", *, initial=False, select_id=None):
+    def check_storage(self):
+        """Only an explicit refresh contacts idle peers, never opening the window."""
+        if not self.pool.peers:
+            self.refresh()
+            return
+
+        def check(tick):
+            peers = [peer for peer in self.pool.peers.values() if not peer.closed]
+            busy = False
+            for index, peer in enumerate(peers, 1):
+                tick(0, 0, index, len(peers))
+                try:
+                    peer.refresh()
+                except TimeoutError:
+                    # A timeout waiting behind an active transfer leaves the peer usable.
+                    if not peer.closed:
+                        busy = True
+                except OSError:
+                    # One unavailable host must not block access to the remaining drives.
+                    peer.close()
+            return "A computer is busy. Refresh again after the transfer ends." if busy else ""
+
+        self.work("Checking computers", check, self.refresh, cancellable=True)
+
+    def refresh(self, message="", *, initial=False, select_id=None, drive_id=None):
+        previous = self.locations.selected()
+        if drive_id is None and previous:
+            drive_id = previous.id
+
         def loaded(snapshot):
             self.drives, self.items, pending = snapshot
             self.pages.setEnabled(True)
@@ -386,15 +502,28 @@ class VirtualDrive(QDialog):
                 f"   ·   {offline} offline" if offline else f"   ·   {len(self.drives)} online"
             )
             self.capacity.setText(status)
-            self.mount_button.setEnabled(bool(self.drives) and not offline)
+            maximum = file_capacity(d.free for d in self.drives if d.online)
+            hint = (
+                f"One new file can use up to {maximum:,} bytes after encryption and block "
+                "overhead. Leave extra room for the filesystem."
+            )
+            self.capacity.setToolTip(hint)
+            self.capacity.setAccessibleDescription(hint)
+            self.mount_button.setEnabled(any(d.online for d in self.drives))
             self.back_up.setEnabled(bool(self.drives))
             self.restore.setEnabled(not self.drives and not self.items)
-            self.import_button.setEnabled(available > 0)
-            self.download_button.setEnabled(available > 0)
+            self.import_button.setEnabled(maximum > 0)
+            self.download_button.setEnabled(maximum > 0)
             self.summary.setText(
                 f"{len(self.items):,} file" + ("" if len(self.items) == 1 else "s")
             )
             self.locations.model().replace(self.drives)
+            for index, drive in enumerate(self.drives):
+                if drive.id == drive_id or (
+                    drive_id is None and drive.wireless and not drive.online
+                ):
+                    self.locations.selectRow(index)
+                    break
             self.locations.setVisible(bool(self.drives))
             self.manage.setVisible(bool(self.drives))
             self.intro.setVisible(not self.drives)
@@ -415,13 +544,18 @@ class VirtualDrive(QDialog):
                 self.tabs.button(self.pages.currentIndex()).setFocus()
             if select_id:
                 self.pages.setCurrentIndex(0)
-            self.note.setText(
-                message
-                or (
-                    "Some drives are offline. Reconnect them and choose Refresh."
-                    if offline
-                    else "Imports leave originals in place. Back up your files and library separately."
+            note = message
+            if not note and offline:
+                affected = sum(not item.online for item in self.items)
+                status = (
+                    f"{affected:,} file" + ("" if affected == 1 else "s") + " offline"
+                    if affected
+                    else "Storage offline"
                 )
+                note = f"{status}. Reconnect in Storage or attach the original drive and refresh."
+            self.note.setText(
+                note
+                or "Imports leave originals in place. Back up your files and library separately."
             )
 
         self.work(
@@ -452,7 +586,7 @@ class VirtualDrive(QDialog):
             b.setEnabled(ready)
         self.browser.setEnabled(ready and Path(item.name).suffix[1:].lower() in _INLINE)
         if not self.drives:
-            info = "Add a folder in Storage to get started."
+            info = "Add a folder or computer in Storage to get started."
         elif not self.items:
             info = "Choose Add files to import copies, or Download to store directly from an HTTPS link."
         elif not self.files.model().records:
@@ -460,13 +594,26 @@ class VirtualDrive(QDialog):
         elif not item:
             info = "Select a file to open, verify or save it."
         elif not ready:
-            info = "Part of this file is offline. Reconnect the original drives and choose Refresh."
+            info = "Part of this file is offline. Open Storage to reconnect the original drives or computers."
         else:
             info = short(item.name, 65) + "   ·   " + amount(item.size)
         self.detail.setText(info)
 
     def select_drive(self):
         drive = self.locations.selected()
+        wireless = bool(drive and drive.wireless)
+        self.connection.setVisible(wireless)
+        if wireless:
+            self.connection.setText("Disconnect" if drive.online else "Reconnect")
+            self.drive_hint.setText(f"Storage ID {drive.vault_id[:8]}")
+        elif drive:
+            self.drive_hint.setText(
+                "You can remove an empty drive."
+                if drive.online
+                else "Reconnect the original drive, then choose Refresh."
+            )
+        else:
+            self.drive_hint.setText("Select a drive to manage it.")
         self.change_limit.setEnabled(bool(drive and drive.online))
         self.detach.setEnabled(bool(drive and not drive.used))
 
@@ -511,10 +658,79 @@ class VirtualDrive(QDialog):
             self.work(
                 "Adding folder",
                 lambda tick: self.pool.add_drive(Path(path), limit),
-                lambda _: self.refresh(
-                    "Folder added. Add another drive or open Files to get started."
+                lambda drive: self.refresh(
+                    "Folder added. Add another drive or open Files to get started.",
+                    drive_id=drive.id,
                 ),
             )
+
+    def invitation(self, **options):
+        form = Invitation(self, **options)
+        try:
+            if form.exec() == QDialog.Accepted:
+                return form.code.text().strip()
+        finally:
+            form.code.clear()
+            form.deleteLater()
+
+    def add_computer(self, drive=None):
+        vault = drive.vault_id if drive else ""
+        limit = drive.limit if drive else round(self.limit.value() * GB)
+        code = self.invitation(vault=vault, limit=limit)
+        if not code:
+            return
+
+        def connect(tick):
+            tick(0, 0)
+            peer = _connect(code, vault)
+            try:
+                tick(0, 0)
+                if drive:
+                    return self.pool.reconnect(drive.id, peer)
+                return self.pool.add_wireless(peer, limit)
+            except Exception:
+                peer.close()
+                raise
+
+        self.work(
+            "Connecting to computer",
+            connect,
+            lambda member: self.refresh(
+                "Reconnected. Choose Verify to check any interrupted file."
+                if drive
+                else "Computer connected. Back up your updated library in Recovery.",
+                drive_id=member.id,
+            ),
+            cancellable=True,
+        )
+
+    def connection_action(self):
+        drive = self.locations.selected()
+        if not drive or not drive.wireless:
+            return
+        if not drive.online:
+            self.add_computer(drive)
+            return
+
+        def review(files):
+            count = f"{len(files):,} file" + ("" if len(files) == 1 else "s")
+            if not confirm(
+                self,
+                "Disconnect this computer?",
+                f"{count} will need this computer to open. Encrypted parts stay on the host. "
+                f"Ask for a new invitation from Storage ID {drive.vault_id[:8]} to reconnect.",
+            ):
+                self.note.setText("Still connected.")
+                return
+            self.work(
+                "Disconnecting",
+                lambda tick: self.pool.disconnect(drive.id),
+                lambda _: self.refresh(
+                    "Disconnected. Select Reconnect to use this computer again."
+                ),
+            )
+
+        self.work("Checking affected files", lambda tick: self.pool.affected(drive.id), review)
 
     def remove_drive(self):
         drive = self.locations.selected()
@@ -522,13 +738,13 @@ class VirtualDrive(QDialog):
             drive
             and not drive.used
             and confirm(
-                self, "Remove this drive?", f"Stop using this storage folder?\n\n{drive.folder}"
+                self, "Remove this drive?", f"Stop using this storage location?\n\n{drive.label}"
             )
         ):
             self.work(
-                "Removing folder",
+                "Removing storage",
                 lambda tick: self.pool.remove_drive(drive.id),
-                lambda _: self.refresh("Storage folder removed."),
+                lambda _: self.refresh("Storage location removed."),
             )
 
     def add_files(self):
@@ -668,17 +884,55 @@ class VirtualDrive(QDialog):
             "Virtual drive backup (*.bspool)",
             options=QFileDialog.DontResolveSymlinks,
         )
-        if path:
-            key, ok = QInputDialog.getText(
-                self, "Recover library", "Backup password", QLineEdit.Password
-            )
-            if ok:
-                self.work(
-                    "Recovering library",
-                    lambda tick: self.pool.recover(Path(path), key, tick=tick),
-                    lambda _: self.refresh("Library recovered.", initial=True),
-                    cancellable=True,
-                )
+        if not path:
+            return
+        key, ok = QInputDialog.getText(
+            self, "Recover library", "Backup password", QLineEdit.Password
+        )
+        if not ok:
+            return
+
+        def inspect(tick):
+            vaults = self.pool.recovery_vaults(Path(path), key)
+            tick(0, 0)
+            return vaults
+
+        self.work(
+            "Checking backup",
+            inspect,
+            lambda vaults: self.recover_vaults(Path(path), key, vaults),
+            cancellable=True,
+        )
+
+    def recover_vaults(self, path, key, vaults):
+        # Collect all invitations before spending any of these one-use codes.
+        codes = {}
+        for vault in vaults:
+            code = self.invitation(vault=vault, recovering=True)
+            if not code:
+                self.note.setText("Recovery cancelled. No connections started.")
+                return
+            codes[vault] = code
+
+        def recover(tick):
+            with ExitStack() as rollback:
+                peers = {}
+                for index, vault in enumerate(vaults, 1):
+                    tick(0, 0, index, len(vaults), phase="Connecting computers")
+                    peer = _connect(codes.pop(vault), vault)
+                    rollback.callback(peer.close)
+                    peers[vault] = peer
+                tick(0, 0)
+                count = self.pool.recover(path, key, tick=tick, peers=peers)
+                rollback.pop_all()
+                return count
+
+        self.work(
+            "Recovering library",
+            recover,
+            lambda _: self.refresh("Library recovered.", initial=True),
+            cancellable=True,
+        )
 
     def open_browser(self):
         if confirm(
@@ -698,21 +952,23 @@ class VirtualDrive(QDialog):
             return
         failed.clear()
 
-        def read(offset, length):
-            try:
-                return pool.read(item, offset, length)
-            except Exception:
-                failed.set()
-                raise
-
         def start(tick):
-            bridge = Access(item.name, item.size, read).start()
-            try:
+            with ExitStack() as rollback:
+                reader = pool.reader(item)
+                rollback.callback(reader.close)
+
+                def read(offset, length):
+                    try:
+                        return reader.read(offset, length)
+                    except Exception:
+                        failed.set()
+                        raise
+
+                bridge = Access(item.name, item.size, read).start()
+                rollback.callback(bridge.close)
                 mount = Mount(bridge.root_url).start() if as_folder else None
-                return bridge, mount
-            except Exception:
-                bridge.close()
-                raise
+                rollback.pop_all()
+                return bridge, mount, reader
 
         self.work(
             "Opening a read-only folder" if as_folder else "Opening a local link",
@@ -721,10 +977,17 @@ class VirtualDrive(QDialog):
         )
 
     def mount_drive(self):
+        warning = ""
+        if any(not d.online for d in self.drives):
+            warning = (
+                "Only online storage is available. Files marked Offline cannot be opened or "
+                "changed. Unmount before reconnecting.\n\n"
+            )
         if not confirm(
             self,
             "Mount for reading and writing?",
-            "Apps can change or permanently delete your files on this drive. Keep a separate "
+            warning
+            + "Apps can change or permanently delete your files on this drive. Keep a separate "
             "backup. It supports individual files only. Some apps need folders or replace files "
             "when saving and may fail. Close files before unmounting. Continue?",
         ):
@@ -733,12 +996,12 @@ class VirtualDrive(QDialog):
         def start(tick):
             from .mount import DriveMount
 
-            return None, DriveMount(self.pool).start()
+            return None, DriveMount(self.pool).start(), None
 
         self.work("Mounting drive", start, self.access_ready)
 
     def access_ready(self, access):
-        self.bridge, self.mount = access
+        self.bridge, self.mount, self.reader = access
         self.controls.setEnabled(False)
         self.stop.setText("Unmount" if self.mount else "Close link")
         self.clock.start()
@@ -755,16 +1018,20 @@ class VirtualDrive(QDialog):
             self.parent().warn("Could not start your default browser.")
 
     def end_access(self, result=None):
-        mount, bridge = self.mount, self.bridge
+        mount, bridge, reader = self.mount, self.bridge, self.reader
 
         def close(tick):
             if mount:
                 mount.close()
-            if bridge:
-                bridge.close()
+            try:
+                if bridge:
+                    bridge.close()
+            finally:
+                if reader:
+                    reader.close()
 
         def closed(_):
-            self.mount = self.bridge = None
+            self.mount = self.bridge = self.reader = None
             self.note.setTextInteractionFlags(Qt.NoTextInteraction)
             self.controls.setEnabled(True)
             self.stop.setText("Close")
@@ -811,10 +1078,11 @@ class VirtualDrive(QDialog):
         self.stop.setEnabled(True)
         self.stop.setText("Close")
         self.controls.setEnabled(True)
-        # Release closures that may contain a download link or backup password.
+        # Do not retain invitation, URL or password references in a worker traceback.
         job.work = None
+        error, job.error = job.error, None
         job.deleteLater()
-        if not job.error:
+        if not error:
             callback(job.result)
             return
         if self.mount or self.bridge:
@@ -824,17 +1092,22 @@ class VirtualDrive(QDialog):
             self.clock.start()
             self.parent().warn(self.note.text())
             return
-        stopped = isinstance(job.error, Halt)
+        stopped = isinstance(error, Halt)
         message = (
             "Stopped. " if stopped else "Could not finish. "
         ) + "Check completed files before continuing."
         if not stopped:
-            if self.private:
+            if self.private and getattr(error, "errno", None) == errno.ENOSPC:
+                detail = (
+                    "Not enough room for this download. Add storage or raise a limit. "
+                    "Leave extra space for encryption and the filesystem."
+                )
+            elif self.private:
                 detail = (
                     "Download failed. Check the direct HTTPS link, file name, size and free space."
                 )
-            elif isinstance(job.error, (OSError, ValueError)):
-                detail = str(job.error)
+            elif isinstance(error, (OSError, ValueError)):
+                detail = str(error)
             else:
                 detail = "Could not finish. Check your storage and try again."
             self.parent().warn(detail)
@@ -844,6 +1117,8 @@ class VirtualDrive(QDialog):
             self.pages.setEnabled(False)
             self.mount_button.setEnabled(False)
             self.capacity.setText("Storage unavailable")
+            self.capacity.setToolTip("")
+            self.capacity.setAccessibleDescription("")
             self.note.setText("Could not check storage. Reconnect the drives and choose Refresh.")
 
     def poll(self):
@@ -857,12 +1132,12 @@ class VirtualDrive(QDialog):
                 elif self.job.stop.is_set():
                     return
                 position = f"   ·   {index} of {count}" if count > 1 else ""
-                size = amount(done)
+                size = "   ·   " + amount(done) if done or total else ""
                 if total:
                     self.bar.setRange(0, 1000)
                     self.bar.setValue(min(1000, 1000 * done // total))
                     size += " of " + amount(total)
-                self.note.setText(f"{phase or self.operation}{position}   ·   {size}")
+                self.note.setText(f"{phase or self.operation}{position}{size}")
         elif self.bridge and self.read_error.is_set():
             self.note.setText(
                 "A read failed. Close access, reconnect all drives and verify the file."
@@ -886,6 +1161,12 @@ class VirtualDrive(QDialog):
             self.stop_or_close()
         elif self.mount or self.bridge:
             self.end_access(result)
+        elif self.pool.peers:
+            self.work(
+                "Disconnecting computers",
+                lambda tick: self.pool.close(),
+                lambda _: self.done(result),
+            )
         else:
             self.clock.stop()
             super().done(result)

@@ -52,7 +52,7 @@
 | A file shows **Offline** | Reconnect all original drives at their original locations. Choose **Refresh**, then **Verify**. |
 | **Mount drive** fails | Check the [filesystem driver](docs/VIRTUAL-DRIVE.md#writable-mounts). **Open in browser** and **Save a copy** work without it. |
 | An app cannot save an edit | Some editors require subfolders or replacement saves. Use **Save a copy** to edit a separate file outside the virtual drive. |
-| You want to split one file across two computers | In 0.3.0 the virtual drive uses local storage only. **Wireless** stores complete encrypted files on a second computer. |
+| You want to split one file across two computers | Follow the [0.4.0 preview guide](docs/WIRELESS-DRIVE.md). In 0.3.0 the virtual drive uses local storage only and **Wireless** stores whole files. |
 
 ### Wireless
 

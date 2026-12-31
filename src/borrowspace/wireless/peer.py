@@ -3,6 +3,11 @@
 The private invitation carries the certificate pin and a one-time bearer secret.
 Only send that secret after checking the pin. All wire fields are fixed-width
 except the explicitly sized upload and range response. No paths cross the wire.
+
+Only a virtual drive negotiates pool mode via TLS ALPN. Its authenticated V
+request exchanges the invitation for a rotating, memory-only reconnect token.
+A lost connection gives that borrower a short window to reconnect. Normal
+close (Q), Stop sharing and expiry end the session.
 """
 
 from __future__ import annotations
@@ -37,6 +42,10 @@ _RANGE = struct.Struct("!QI")
 _MAX_READ = 8 * 1024**2
 _RESERVE = 64 * 1024**2
 _LIFETIME = 600
+_POOL_ALPN = "borrowspace-pool/1"
+_RECONNECT_GRACE = 30
+_REFRESH_TIMEOUT = 8
+_UPGRADE = "Update Borrow Space on the sharing computer to use a wireless virtual drive."
 _TIMEOUT = 30
 _FOLDER = "BorrowSpace Wireless"
 
@@ -92,6 +101,8 @@ def _server_tls():
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_3
     context.num_tickets = 0
+    if ssl.HAS_ALPN:
+        context.set_alpn_protocols([_POOL_ALPN])
     # ssl requires a filename. Only an encrypted key briefly touches disk.
     password = secrets.token_hex(32).encode()
     with tempfile.TemporaryDirectory() as folder:
@@ -114,20 +125,62 @@ def _exclusive(path):
     return os.fdopen(os.open(path, flags, 0o600), "wb")
 
 
-def _recv(sock, size, *, deadline=None):
+def _remaining(deadline):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("Wireless request timed out.")
+    return remaining
+
+
+def _recv(sock, size, *, deadline=None, stopped=None):
+    # On Windows shutdown wakes the remote peer, but a local SSL read may
+    # otherwise remain blocked indefinitely. Poll only there, keeping the
+    # original idle timeout for each read and the hard pairing deadline.
+    poll = os.name == "nt" and stopped is not None
+    timeout = sock.gettimeout()
+    idle = timeout if poll and deadline is None else None
+    if poll:
+        sock.settimeout(min(0.25, timeout or 0.25))
+        if idle:
+            deadline = time.monotonic() + idle
     data = bytearray(size)
     view = memoryview(data)
-    while view:
-        if deadline is not None:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError
-            sock.settimeout(remaining)
-        n = sock.recv_into(view)
-        if not n:
-            raise OSError("Wireless connection closed.")
-        view = view[n:]
-    return bytes(data)
+    try:
+        while view:
+            if stopped is not None and stopped.is_set():
+                raise OSError("Wireless connection closed.")
+            if deadline is not None:
+                remaining = _remaining(deadline)
+                if not poll or remaining < 0.25:
+                    sock.settimeout(remaining)
+            try:
+                n = sock.recv_into(view)
+            except TimeoutError:
+                if poll:
+                    continue
+                raise
+            if not n:
+                raise OSError("Wireless connection closed.")
+            view = view[n:]
+            if idle and view:
+                deadline = time.monotonic() + idle
+        return bytes(data)
+    finally:
+        if poll:
+            sock.settimeout(timeout)
+
+
+def _pool_keepalive(sock):
+    # A borrower can vanish while the host is idle, without a TCP close.
+    # Ask the OS to detect this before the next block read times out. Some
+    # platforms only support the default SO_KEEPALIVE set at accept time.
+    idle = getattr(socket, "TCP_KEEPIDLE", getattr(socket, "TCP_KEEPALIVE", None))
+    interval = getattr(socket, "TCP_KEEPINTVL", None)
+    count = getattr(socket, "TCP_KEEPCNT", None)
+    for option, value in ((idle, 10), (interval, 3), (count, 3)):
+        if option is not None:
+            with suppress(OSError):
+                sock.setsockopt(socket.IPPROTO_TCP, option, value)
 
 
 def _interrupt(sock):
@@ -219,7 +272,7 @@ class _Vault:
                 created = os.fstat(out.fileno()).st_ino
                 remaining = size
                 while remaining:
-                    data = _recv(sock, min(remaining, transfer.CHUNK))
+                    data = _recv(sock, min(remaining, transfer.CHUNK), stopped=self.stopped)
                     if out.write(data) != len(data):
                         raise OSError("Incomplete wireless write.")
                     digest.update(data)
@@ -227,7 +280,9 @@ class _Vault:
                     if (size - remaining) % (16 * 1024**2) == 0:
                         self.free(remaining)
                 # Commit only once the sender finished iterating successfully.
-                if not secrets.compare_digest(_recv(sock, 32), digest.digest()):
+                if not secrets.compare_digest(
+                    _recv(sock, 32, stopped=self.stopped), digest.digest()
+                ):
                     raise OSError("Incomplete wireless transfer.")
                 transfer.sync_file(out)
             self.free()
@@ -256,16 +311,28 @@ class _Vault:
         self.used = max(0, self.used - info.st_size)
         transfer._sync_dir(self.root)
 
-    def serve(self, sock):
-        sock.sendall(b"+" + self.vault_id + _U64.pack(self.free()))
+    def serve(self, sock, resume=None):
+        sock.sendall(b"+" + self.vault_id + _U64.pack(self.free()) + (resume or b""))
         while not self.stopped.is_set():
             sock.settimeout(None)  # An authenticated peer may stay idle between operations.
-            op = _recv(sock, 1)
+            op = _recv(sock, 1, stopped=self.stopped)
             sock.settimeout(_TIMEOUT)
+            if resume is not None and op == b"Q":
+                with suppress(OSError):
+                    sock.sendall(b"+")
+                return
+            if resume is not None and op == b"F":
+                try:
+                    available = self.free()
+                except (OSError, ValueError):
+                    sock.sendall(b"-")
+                else:
+                    sock.sendall(b"+" + _U64.pack(available))
+                continue
             if op not in (b"P", b"R", b"D"):
                 return
-            path = self.root / (_recv(sock, 16).hex() + ".bsw")
-            args = _recv(sock, {b"P": 8, b"R": 12, b"D": 32}[op])
+            path = self.root / (_recv(sock, 16, stopped=self.stopped).hex() + ".bsw")
+            args = _recv(sock, {b"P": 8, b"R": 12, b"D": 32}[op], stopped=self.stopped)
             try:
                 if op == b"P":
                     (size,) = _U64.unpack(args)
@@ -286,7 +353,16 @@ class _Vault:
                             raise OSError
                 else:
                     self.free()
-                    self._remove(sock, path, args)
+                    # Pool publication tracks planned blocks before upload.
+                    # A lost acknowledgement may leave no object to retire.
+                    # Preserve the whole-file protocol's strict missing error.
+                    try:
+                        path.lstat()
+                    except FileNotFoundError:
+                        if resume is None:
+                            raise
+                    else:
+                        self._remove(sock, path, args)
                     data = _U64.pack(self.free())
             except (OSError, ValueError):
                 sock.sendall(b"-")
@@ -313,6 +389,7 @@ class Host:
         self._listener = self._active = None
         self.invite = ""
         self.port = 0
+        self.vault_id = ""
         self.status = "Stopped"
 
     def start(self):
@@ -328,6 +405,7 @@ class Host:
                 listener.listen(1)
                 listener.settimeout(0.25)
                 self.port = listener.getsockname()[1]
+                self.vault_id = vault.vault_id.hex()
                 self._listener = listener
                 self.invite = _invitation(self._ip, self.port, pin, token)
                 self.status = "Waiting"
@@ -343,16 +421,19 @@ class Host:
 
     def _run(self, vault, context, token):
         deadline = time.monotonic() + _LIFETIME
+        reconnecting = False
         final = "Disconnected"
         try:
             while not self._stopped.is_set():
                 if time.monotonic() >= deadline:
-                    final = "Expired"
+                    if not reconnecting:
+                        final = "Expired"
                     return
                 try:
                     raw, (address, _) = self._listener.accept()
                 except TimeoutError:
                     continue
+                authenticated = False
                 try:
                     with raw:
                         _address(address, self._loopback)
@@ -369,20 +450,47 @@ class Host:
                             until = min(deadline, time.monotonic() + 8)
                             conn.settimeout(max(0.01, until - time.monotonic()))
                             conn.do_handshake()
-                            if not secrets.compare_digest(_recv(conn, 16, deadline=until), token):
+                            pooled = conn.selected_alpn_protocol() == _POOL_ALPN
+                            if reconnecting and not pooled:
+                                continue
+                            if not secrets.compare_digest(
+                                _recv(conn, 16, deadline=until, stopped=self._stopped), token
+                            ):
                                 continue
                             with self._lock:
                                 if self._stopped.is_set() or time.monotonic() >= deadline:
                                     continue
-                                self._listener.close()
+                                if not pooled:
+                                    self._listener.close()
                                 self.invite = ""
                                 self.status = "Connected"
+                            authenticated = True
+                            token = None  # Never accept a previously used credential.
+                            if pooled:
+                                if _recv(conn, 1, deadline=until, stopped=self._stopped) != b"V":
+                                    return
+                                _pool_keepalive(conn)
+                                token = secrets.token_bytes(16)
                             conn.settimeout(_TIMEOUT)
-                            vault.serve(conn)
+                            vault.serve(conn, token)
                             return
                 except (OSError, ValueError):
-                    if self.status == "Connected":
+                    if not authenticated:
+                        continue
+                    if token is None:
                         return
+                    # Only a dropped pool connection may reconnect. Keep the
+                    # same listener, pin, vault and deadlines for failed attempts.
+                    vault.free()
+                    with self._lock:
+                        if self._stopped.is_set():
+                            return
+                        self.status = "Reconnecting"
+                        deadline = time.monotonic() + _RECONNECT_GRACE
+                        reconnecting = True
+                finally:
+                    with self._lock:
+                        self._active = None
         except (OSError, ValueError):
             pass
         finally:
@@ -407,8 +515,8 @@ class _Rejected(OSError):
     """Request declined before the next frame. The connection remains usable."""
 
 
-def _ack(sock):
-    while (code := _recv(sock, 1)) == b".":
+def _ack(sock, stopped=None, *, deadline=None):
+    while (code := _recv(sock, 1, stopped=stopped, deadline=deadline)) == b".":
         pass
     if code == b"-":
         raise _Rejected("Wireless storage refused this operation. Check the drive and free space.")
@@ -417,13 +525,13 @@ def _ack(sock):
 
 
 class Peer:
-    def __init__(self, sock):
+    def __init__(self, sock, *, stopped=None, deadline=None):
         self._lock = threading.Lock()
         self._closed = threading.Event()
         self._sock = sock
-        _ack(sock)
-        self.vault_id = _recv(sock, 16).hex()
-        (self.free,) = _U64.unpack(_recv(sock, 8))
+        _ack(sock, stopped, deadline=deadline)
+        self.vault_id = _recv(sock, 16, stopped=stopped, deadline=deadline).hex()
+        (self.free,) = _U64.unpack(_recv(sock, 8, stopped=stopped, deadline=deadline))
 
     @property
     def closed(self) -> bool:
@@ -432,21 +540,39 @@ class Peer:
 
     @classmethod
     def connect(cls, invite: str, *, loopback=False):
-        address, port, pin, token = _parse(invite, loopback)
+        return cls._dial(*_parse(invite, loopback))
+
+    @classmethod
+    def _dial(cls, address, port, pin, token, *, pool=None, deadline=None):
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         context.minimum_version = ssl.TLSVersion.TLSv1_3
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE  # The out-of-band pin is the trust anchor.
+        if pool is not None:
+            if not ssl.HAS_ALPN:
+                raise OSError("This installation needs TLS ALPN support for wireless drives.")
+            context.set_alpn_protocols([_POOL_ALPN])
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as raw:
-            raw.settimeout(8)
+            if pool is not None:
+                pool._track(raw)
+            raw.settimeout(8 if deadline is None else _remaining(deadline))
             raw.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             raw.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
             raw.connect((address, port))
             sock = context.wrap_socket(raw, do_handshake_on_connect=False)
         try:
+            if pool is not None:
+                pool._track(sock)
+                sock.settimeout(_remaining(deadline))
             sock.do_handshake()
             if not secrets.compare_digest(hashlib.sha256(sock.getpeercert(True)).digest(), pin):
                 raise OSError("The wireless host does not match this invitation.")
+            if pool is not None:
+                if sock.selected_alpn_protocol() != _POOL_ALPN:
+                    raise OSError(_UPGRADE)
+                sock.settimeout(_remaining(deadline))
+                sock.sendall(token + b"V")
+                return cls(sock, stopped=pool._closed, deadline=deadline)
             sock.settimeout(_TIMEOUT)
             sock.sendall(token)
             return cls(sock)
@@ -455,21 +581,25 @@ class Peer:
             raise
 
     @contextmanager
-    def _request(self, op, oid, args):
-        request = op + _hex(oid, 32) + args
+    def _request(self, request, *, deadline=None):
         try:
             with self._lock:
                 if self._closed.is_set():
                     raise OSError("Wireless connection closed.")
                 try:
+                    if deadline is not None:
+                        self._sock.settimeout(_remaining(deadline))
                     self._sock.sendall(request)
-                    _ack(self._sock)
+                    _ack(self._sock, self._closed, deadline=deadline)
                     yield self._sock
                 except _Rejected:
                     raise
                 except BaseException:
                     self._closed.set()
                     raise
+                finally:
+                    if deadline is not None and not self.closed:
+                        self._sock.settimeout(_TIMEOUT)
         finally:
             if self._closed.is_set():
                 self._sock.close()
@@ -477,7 +607,7 @@ class Peer:
     def put(self, oid: str, size: int, chunks: Iterable[bytes]) -> str:
         if type(size) is not int or not 0 <= size < 2**63:
             raise ValueError("Invalid wireless object size.")
-        with self._request(b"P", oid, _U64.pack(size)) as sock:
+        with self._request(b"P" + _hex(oid, 32) + _U64.pack(size)) as sock:
             digest = hashlib.sha256()
             for data in chunks:
                 if not isinstance(data, bytes) or len(data) > size:
@@ -488,9 +618,9 @@ class Peer:
             if size:
                 raise ValueError("Incomplete wireless upload.")
             sock.sendall(digest.digest())
-            _ack(sock)
-            (self.free,) = _U64.unpack(_recv(sock, 8))
-            verified = _recv(sock, 32)
+            _ack(sock, self._closed)
+            (self.free,) = _U64.unpack(_recv(sock, 8, stopped=self._closed))
+            verified = _recv(sock, 32, stopped=self._closed)
             if not secrets.compare_digest(verified, digest.digest()):
                 raise OSError("Wireless verification failed.")
             return verified.hex()
@@ -503,12 +633,17 @@ class Peer:
             or not 0 <= length <= _MAX_READ
         ):
             raise ValueError("Invalid wireless read range.")
-        with self._request(b"R", oid, _RANGE.pack(offset, length)) as sock:
-            return _recv(sock, length)
+        with self._request(b"R" + _hex(oid, 32) + _RANGE.pack(offset, length)) as sock:
+            return _recv(sock, length, stopped=self._closed)
 
     def remove(self, oid: str, digest: str):
-        with self._request(b"D", oid, _hex(digest, 64)) as sock:
-            (self.free,) = _U64.unpack(_recv(sock, 8))
+        with self._request(b"D" + _hex(oid, 32) + _hex(digest, 64)) as sock:
+            (self.free,) = _U64.unpack(_recv(sock, 8, stopped=self._closed))
+
+    def _refresh(self, deadline):
+        with self._request(b"F", deadline=deadline) as sock:
+            (self.free,) = _U64.unpack(_recv(sock, 8, stopped=self._closed, deadline=deadline))
+            return self.free
 
     def close(self):
         self._closed.set()
@@ -518,3 +653,134 @@ class Peer:
                 self._sock.close()
             finally:
                 self._lock.release()
+
+
+class PoolPeer:
+    """A single pool borrower, preserving the original host and vault on read retry.
+
+    One operation owns the connection across both attempts. A separate state
+    lock lets close() interrupt blocked I/O without waiting for that operation.
+    Neither the original invitation nor a resume credential is persisted.
+    """
+
+    def __init__(self, invite: str, *, loopback=False):
+        address, port, pin, token = _parse(invite, loopback)
+        self._endpoint = (address, port, pin)
+        self._operation = threading.Lock()
+        self._state = threading.Lock()
+        self._closed = threading.Event()
+        self._pending = None
+        self._resume = None
+        self._peer = None
+        self._pair(token)
+
+    @classmethod
+    def connect(cls, invite: str, *, loopback=False):
+        return cls(invite, loopback=loopback)
+
+    @property
+    def closed(self) -> bool:
+        return self._closed.is_set()
+
+    @property
+    def free(self) -> int:
+        return self._peer.free
+
+    @property
+    def vault_id(self) -> str:
+        return self._peer.vault_id
+
+    def _track(self, sock):
+        with self._state:
+            if self.closed:
+                raise OSError("Wireless connection closed.")
+            self._pending = sock
+
+    def _pair(self, token, *, deadline=None):
+        if deadline is None:
+            deadline = time.monotonic() + 8
+        candidate = None
+        try:
+            candidate = Peer._dial(*self._endpoint, token, pool=self, deadline=deadline)
+            if self._peer is not None and candidate.vault_id != self.vault_id:
+                raise OSError("Wireless storage changed. Reconnect the original folder.")
+            resume = _recv(candidate._sock, 16, stopped=self._closed, deadline=deadline)
+            candidate._sock.settimeout(_TIMEOUT)
+            with self._state:
+                if self.closed:
+                    raise OSError("Wireless connection closed.")
+                self._peer = candidate
+                self._pending = None
+                self._resume = resume
+        except BaseException:
+            if candidate is not None:
+                candidate.close()
+            with self._state:
+                self._pending = None
+            raise
+
+    @contextmanager
+    def _request(self, deadline=None):
+        if not self._operation.acquire(timeout=-1 if deadline is None else _remaining(deadline)):
+            raise TimeoutError("Another wireless operation is still running.")
+        try:
+            if self.closed:
+                raise OSError("Wireless connection closed.")
+            try:
+                yield self._peer
+            finally:
+                # A rejection leaves the protocol aligned. A failed write,
+                # failed reconnect or second failed read requires fresh pairing.
+                if self._peer.closed:
+                    self.close()
+        finally:
+            self._operation.release()
+
+    def _read_only(self, operation, *, deadline=None):
+        with self._request(deadline) as connection:
+            try:
+                return operation(connection)
+            except OSError:
+                if not connection.closed:
+                    raise
+            with self._state:
+                if self.closed or self._resume is None:
+                    raise OSError("Wireless connection closed.")
+                token, self._resume = self._resume, None
+            self._pair(token, deadline=deadline)
+            return operation(self._peer)
+
+    def read(self, oid: str, offset: int, length: int) -> bytes:
+        return self._read_only(lambda connection: connection.read(oid, offset, length))
+
+    def refresh(self) -> int:
+        """Explicitly check capacity, sharing one deadline across wait, retry and reply."""
+        deadline = time.monotonic() + _REFRESH_TIMEOUT
+        return self._read_only(lambda connection: connection._refresh(deadline), deadline=deadline)
+
+    def put(self, oid: str, size: int, chunks: Iterable[bytes]) -> str:
+        with self._request() as connection:
+            return connection.put(oid, size, chunks)
+
+    def remove(self, oid: str, digest: str):
+        with self._request() as connection:
+            connection.remove(oid, digest)
+
+    def close(self):
+        with self._state:
+            if self.closed:
+                return
+            self._closed.set()
+            self._resume = None
+            _interrupt(self._pending)
+            connection = self._peer
+        if self._operation.acquire(blocking=False):
+            try:
+                if not connection.closed:
+                    with suppress(OSError):
+                        connection._sock.settimeout(0.5)
+                        connection._sock.sendall(b"Q")
+                        _recv(connection._sock, 1)
+            finally:
+                self._operation.release()
+        connection.close()

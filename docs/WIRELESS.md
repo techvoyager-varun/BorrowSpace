@@ -14,6 +14,8 @@ computers and use the same trusted private network. Ethernet works too.
 can read only the sections it needs. To split a file across your laptop and
 an attached external drive, use [Virtual drive](VIRTUAL-DRIVE.md) instead.
 In 0.3.0, a wireless host cannot be part of a virtual drive.
+To split a file between computers in the 0.4.0 preview, follow the
+[wireless virtual drive guide](WIRELESS-DRIVE.md) instead.
 
 [Connect](#connect-the-computers) · [Store files](#store-files-and-free-space) · [Read directly](#read-without-restoring) · [Open as folder](#open-as-folder) · [Reconnect](#reconnect-or-change-computers) · [Recover](#when-something-goes-wrong)
 
@@ -129,8 +131,10 @@ reader and browser option work without these components.
 | Ubuntu | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` from the `fuse3` package |
 
 The folder uses rclone’s [read-only HTTP backend](https://rclone.org/http/)
-on this computer with disk caching disabled. We tested the complete mount
-on Ubuntu under WSL. These results cover the read-only rclone path.
+on this computer with disk caching disabled. On Ubuntu under WSL, use
+a current official rclone build. Earlier builds can fail while reading
+[WSL mount names containing spaces](https://forum.rclone.org/t/fatal-error-failed-to-mount-fuse-fs-cannot-read-proc-mounts-expected-integer/40034/).
+The 0.4.0 preview also accepts Ubuntu 24.04’s older command-line options.
 The [writable virtual drive](VIRTUAL-DRIVE.md#writable-mounts) uses
 a separate driver integration.
 
