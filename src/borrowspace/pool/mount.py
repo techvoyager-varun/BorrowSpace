@@ -251,6 +251,22 @@ class _WorkerFiles(_Files):
         super().__init__(pool)
         self.path = path
         self._channel = channel
+        self._released = Condition(self._lock)
+
+    @_callback
+    def release(self, path, fh):
+        super().release(path, fh)
+        if not self._handles:
+            self._released.notify_all()
+        return 0
+
+    def stop(self, *, force=False):
+        # FUSE and WinFsp may deliver release after close() returned to the app.
+        # Drop the lock while waiting and keep refusing an actual live handle.
+        with self._released:
+            if not force:
+                self._released.wait_for(lambda: not self._handles, timeout=_RELEASE_GRACE)
+            return super().stop(force=force)
 
     def _signal(self, code):
         if self._channel:
@@ -291,7 +307,6 @@ class _WinFspFiles(_WorkerFiles):
     def __init__(self, pool: Pool, path: Path, channel=None):
         super().__init__(pool, path, channel)
         self._cleaned: set[int] = set()
-        self._released = Condition(self._lock)
 
     def __call__(self, operation, *args):
         # refuse.high dispatches by name. mfusepy calls the methods directly.
@@ -312,18 +327,7 @@ class _WinFspFiles(_WorkerFiles):
     @_callback
     def release(self, path, fh):
         self._cleaned.discard(fh)
-        super().release(path, fh)
-        if not self._handles:
-            self._released.notify_all()
-        return 0
-
-    def stop(self, *, force=False):
-        # Windows can defer Close after the last user handle is gone, even
-        # for a stat call. Let the driver release it without holding our lock.
-        with self._released:
-            if not force:
-                self._released.wait_for(lambda: not self._handles, timeout=_RELEASE_GRACE)
-            return super().stop(force=force)
+        return super().release(path, fh)
 
     def _exit(self):
         # WinFsp's fuse_exit needs a callback context. Trigger a fresh lookup.

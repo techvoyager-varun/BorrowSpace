@@ -14,7 +14,7 @@ from borrowspace import storage
 from borrowspace.pool import mount
 from borrowspace.pool.blocks import BLOCK
 from borrowspace.pool.store import Pool
-from borrowspace.wireless.peer import Host, Peer
+from borrowspace.wireless.peer import Host, PoolPeer
 
 
 @pytest.fixture
@@ -164,8 +164,11 @@ def test_winfsp_delete_waits_for_cleanup_but_precedes_release(files, tmp_path, m
     assert fs.stop()
 
 
-def test_winfsp_waits_for_deferred_release_and_rejects_live_writer(files, tmp_path, monkeypatch):
-    fs = mount._WinFspFiles(files.pool, tmp_path)
+@pytest.mark.parametrize("driver", [mount._WorkerFiles, mount._WinFspFiles])
+def test_worker_waits_for_deferred_release_and_rejects_live_writer(
+    files, tmp_path, monkeypatch, driver
+):
+    fs = driver(files.pool, tmp_path)
     fh = fs.create("/save.txt", 0o600)
     with monkeypatch.context() as patch:
         patch.setattr(mount, "_RELEASE_GRACE", 0.01)
@@ -285,7 +288,7 @@ def test_native_mixed_mount_over_parent_owned_tls(tmp_path):
     data = os.urandom(2 * BLOCK + 137)
     host = Host(remote, "127.0.0.1", loopback=True, limit=12 * BLOCK).start()
     try:
-        peer = Peer.connect(host.invite, loopback=True)
+        peer = PoolPeer.connect(host.invite, loopback=True)
         try:
             computer = pool.add_wireless(peer)
             mountpoint = mount.DriveMount(pool).start()
