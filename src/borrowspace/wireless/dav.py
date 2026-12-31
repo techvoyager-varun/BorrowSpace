@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import errno
 import re
+import sys
 import time
 import uuid
-from contextlib import closing
+from contextlib import closing, nullcontext
 from datetime import UTC, datetime
 from email.utils import formatdate
 from threading import RLock, Thread
@@ -231,14 +232,20 @@ class _DAV(_Handler):
                 start, end = _range(self.headers["Range"], end)
             except ValueError:
                 return self._reply(416, **{"Content-Range": f"bytes */{end}"})
+            # Apple's webdavfs can return the requested byte count rather
+            # than the received count for an out-of-band seek while its
+            # cache is filling. Decline that optimization if a bounded
+            # request extends past EOF. The regular cache read clamps at
+            # EOF. Do not trim trailing zeroes from the user's actual data.
+            requested = re.fullmatch(r"bytes=[0-9]+-([0-9]+)", self.headers["Range"], re.I)
+            if self.server.apple_client and requested and int(requested[1]) >= item.size:
+                return self._reply(403)
             headers["Content-Range"] = f"bytes {start}-{end - 1}/{item.size}"
         code = 206 if "Content-Range" in headers else 200
         self.close_connection = True
         if self.command == "HEAD" or end == start:
             self.replied = True
             return self._headers(code, end - start, **headers)
-        from contextlib import nullcontext
-
         reader = (
             nullcontext(self.server.access)
             if self.server.read_only
@@ -435,6 +442,7 @@ class LocalDrive(_Server):
         self.operation = RLock()
         self.locks = {}
         self.collection = _item()
+        self.apple_client = sys.platform == "darwin"
         self.read_only = read_only
         self.single = _item(access.name, access.size) if read_only else None
         super().__init__(access)

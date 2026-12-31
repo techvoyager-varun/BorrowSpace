@@ -39,6 +39,9 @@ def test_single_read_only_system_folder(tmp_path):
         with (mount.path / view.name).open("rb") as stream:
             stream.seek(-91, os.SEEK_END)
             assert stream.read() == data[-91:]
+            assert stream.read(1) == b""
+            stream.seek(0)
+            assert stream.read() == data
         with pytest.raises(OSError):
             (mount.path / "cannot.txt").write_bytes(b"not writable")
     finally:
@@ -115,3 +118,33 @@ def test_busy_unmount_keeps_server_until_retry(monkeypatch):
     drive.close()
     assert not drive.running and drive._service.stopped
     assert calls == ["close", "close"]
+
+
+def test_external_eject_retires_local_address(monkeypatch):
+    from unittest.mock import Mock
+
+    from borrowspace import native_access
+
+    client = Mock(running=True, path=Path("test"))
+    client.start.return_value = client
+    monkeypatch.setattr(native_access, "NativeMount", lambda *args, **kwargs: client)
+    with closing(NativeFileMount(FileView("sample.txt", 0, lambda *a: b"")).start()) as drive:
+        client.running = False
+        drive._service.thread.join(timeout=5)
+        assert drive._service.stopped and not drive.running
+    client.close.assert_called_once()
+
+
+def test_legacy_auto_mount_requires_explicit_native_opt_in(tmp_path, monkeypatch):
+    from borrowspace.pool import mount_preferences as prefs
+
+    with closing(Pool(tmp_path / "pool.sqlite")) as pool:
+        monkeypatch.setattr(prefs, "native_client", lambda: False)
+        prefs.save_mode(pool, "auto")
+        assert prefs.reopening(pool.path)
+        monkeypatch.setattr(prefs, "native_client", lambda: True)
+        assert not prefs.reopening(pool.path)
+        prefs.save_mode(pool, "auto")
+        assert prefs.reopening(pool.path)
+        prefs.save_mode(pool, "")
+        assert not prefs.reopening(pool.path)
