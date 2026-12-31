@@ -5,7 +5,7 @@
 
 # One file across several drives
 
-[Download Borrow Space 0.6.1](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
+[Download Borrow Space 0.6.2](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
 
 **Watch** · [Local drives](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Wireless storage](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Prepare for offline use](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo)
 
@@ -43,7 +43,7 @@ The laptop’s normal Downloads folder still uses the laptop’s own disk.
 2. Choose where the other parts should go.
    - **External drive** — Connect the drive, set its limit and choose
      **Add folder** again. Select a folder on that drive.
-   - **Second computer** — [Install 0.6.1 on both computers](INSTALL.md#upgrade).
+   - **Second computer** — [Install 0.6.2 on both computers](INSTALL.md#upgrade).
      On the host, open **Wireless → Share space**. On the laptop, set a
      second limit and choose **Add computer**. Enter the invitation and
      choose **Connect**. [Check the Storage ID](WIRELESS-DRIVE.md#set-up-both-computers).

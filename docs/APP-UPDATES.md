@@ -5,47 +5,71 @@
 
 # Update Borrow Space
 
-**Coming from 0.5.0 or earlier?** [Install the current version](INSTALL.md#upgrade)
-once. Starting with 0.6.0, open **Guide → App updates** to check for the next
-stable release. To make room for a Windows or macOS update instead, see
-[Plan space for an operating system update](UPDATES.md).
+Check your version in **Guide**. Update each computer separately.
+
+| Your version | How to get an update |
+| --- | --- |
+| **0.6.2** | Look for the [update notice](#update-from-the-notice) when you open Borrow Space. You can also choose **Guide → App updates → Check now**. |
+| **0.6.0 or 0.6.1** | Open **Guide → App updates → Check now**. [Follow the steps below](#check-once). Automatic checks are off unless you enabled them. |
+| **0.5.0 or earlier** | [Install a newer version manually](INSTALL.md#upgrade) once to get the in-app updater. |
+
+**Before updating**, finish transfers, close file links, unmount the virtual
+drive and stop sharing. Back up your files and save a fresh recovery kit.
+Check the [library compatibility notes](INSTALL.md#what-changes-for-an-existing-library).
 
 ## Check once
 
-1. Choose **Check now**. Borrow Space contacts the public GitHub release
-   service. It shows the new version and package size when one is available.
-2. Choose **Download update**. Wait for the app to report that the package
-   is verified. Closing the update dialog lets the task continue. Closing
-   Borrow Space discards the temporary download.
-3. Finish transfers, close file links, unmount the virtual drive and stop
-   any background sharing. Back up your files and save a fresh recovery kit.
-   Check the [library compatibility notes](INSTALL.md#what-changes-for-an-existing-library).
-4. Choose **Install update**, read the prompt and confirm. Reopen the app
-   after installation. Check the version in **Guide** before reconnecting
+In **0.6.0 and 0.6.1**, open **Guide → App updates**.
+
+1. Choose **Check now** to see the latest stable version and package size.
+2. Choose **Download update** and wait for verification. If the app already
+   has a verified package, skip this step.
+3. Choose **Install update** and confirm. On Windows, complete Setup.
+4. Reopen Borrow Space and check the version in **Guide** before reconnecting
    storage.
+
+## Update from the notice
+
+Starting with **0.6.2**, Borrow Space checks GitHub in the background when
+you open the app and daily while it stays open. The notice shows the
+version and download size of a newer stable release.
+
+| Choose | What happens |
+| --- | --- |
+| **Update now** | Borrow Space downloads and verifies the package, then closes to install it. Your operating system may ask for permission. Reopen the app afterward and check the version in **Guide**. |
+| **Later** | Hide the notice for this version until you reopen the app. A dot next to **Guide** means the update is still available under **App updates**. |
+| **Cancel** | Stop a check or download before installation starts. Wait for any network request to finish. |
+
+**Windows portable** shows **Open Setup** for a separate installation.
+To stay portable, [get the ZIP manually](INSTALL.md#windows-portable).
+**Source checkouts** show **Install guide**.
 
 ## Automatic downloads
 
-Turn on **Check daily and download verified updates automatically** to check
-at launch and then when a day has elapsed while the app is running. The app
-checks whether an update is due once an hour. A dot beside **Guide** means
-a download is ready. You still choose when to install.
+Open **Guide → App updates** on each computer to choose how it checks
+for releases.
 
-| Preference | Default | What stays on the computer |
+| Setting in 0.6.2 | Default | Effect |
 | --- | --- | --- |
-| Daily checks | Off | A local setting and the time of the last scheduled check |
-| Download | On request | A temporary folder for this launch, removed on a normal exit |
-| Installation | Requires confirmation | Windows Setup or the previous Mac or Linux app folder, as described below |
+| **Check for updates automatically** | On | Clear this to stop startup and daily checks. You can still choose **Check now**. |
+| **Download verified updates automatically** | Off | Enable this to fetch a package automatically up to once a day. You still choose when to install. |
 
-Clear the checkbox to stop automatic checks. Use **Cancel** to interrupt
-an active download. A network request may need to finish before the app
-closes. There is no scheduled system task or separate updater service.
+**0.6.0 and 0.6.1** combine both options in **Check daily and download
+verified updates automatically**. If you enabled that setting, both options
+stay on after upgrading. An explicit opt-out stays off.
+
+If you choose **Update now** from **Guide → App updates**, keep the dialog
+open until installation starts. Closing it during that download cancels
+the request. An automatic download can continue in the background.
+Quitting Borrow Space discards temporary downloads. There is no scheduled
+system task or separate updater service.
 
 ## What installation changes
 
-| Platform | After you confirm |
+| Platform | What to expect |
 | --- | --- |
-| Windows x64 | The app checks the package again, places Setup in a new folder under Downloads and opens it. Complete Setup. A portable installation stays separate. To keep using a portable copy, [download the ZIP](INSTALL.md#windows-portable) manually. |
+| Windows x64, installed | In 0.6.0 and 0.6.1, follow the Setup prompts. Starting with 0.6.2, **Update now** runs Setup with a progress window. |
+| Windows x64, portable | Setup installs a separate copy. To stay portable, extract the [new ZIP](INSTALL.md#windows-portable) into a fresh folder. |
 | macOS · Intel or Apple silicon | Borrow Space checks the bundle identifier, version and ad hoc signature. On a writable, supported filesystem it exchanges the app with the extracted replacement. The previous bundle stays in an adjacent folder. |
 | Ubuntu x64 | The app checks the extracted folder and switches it into the same location. The old folder stays beside it. The Applications shortcut still points to the same path. |
 | Source checkout | Follow the [build guide](BUILD.md). The updater cannot replace a checkout or a Python installation. |
@@ -73,7 +97,8 @@ Apple notarization remain separate. Keep operating system protections on.
 The website also verifies the signature and package hashes before deployment.
 
 Update requests go to GitHub over HTTPS. GitHub can see the network address,
-time, client label and requested file, including its platform. The updater
+time, client label and requested release files. Downloading a package
+also reveals which platform it targets. The updater
 sends no library items, keys, filenames from your storage, device ID,
 account credentials or browser cookies. See [Privacy](PRIVACY.md).
 
@@ -81,7 +106,12 @@ account credentials or browser cookies. See [Privacy](PRIVACY.md).
 
 | Message or symptom | What to do |
 | --- | --- |
+| No notice at startup | Check **Guide → App updates**. If automatic checks are off, choose **Check now**. An unreadable or damaged preference file also turns off automatic checks. |
+| Finish transfers, unmount drives and stop sharing | Close open files and links, stop background sharing and finish the active operation. Choose **Update now** again when the app is idle. |
 | No newer stable version | Check the running version in Guide. Preview releases and older versions are ignored. |
-| Unable to verify the release | Keep using the installed app. Wait for publication to finish and retry. If the error continues, [report the version and platform](../SECURITY.md) without including private data. |
+| Couldn’t verify this release | Keep using the installed app. Wait for publication to finish and retry. If the error continues, [report the version and platform](../SECURITY.md) without including private data. |
 | Update unavailable | Check space for the archive and extracted app. Try again after reconnecting. Networks that require a proxy can use [manual downloads](INSTALL.md). |
-| Installation unavailable | Close the running app and use the official installer or archive. Retain your existing app data. Never bypass a system warning. |
+| Couldn’t install this update | Close the running app and use the official installer or archive. Retain your existing app data. Never bypass a system warning. |
+
+Need room for a Windows or macOS update? See
+[Plan space for an operating system update](UPDATES.md).

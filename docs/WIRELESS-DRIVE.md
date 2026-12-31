@@ -5,7 +5,7 @@
 
 # Split one file across two computers
 
-[Install 0.6.1](INSTALL.md) · [Watch the overview](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo) · [Watch the earlier Wi-Fi simulation](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Open the simulation (MP4)](https://techvoyager-varun.github.io/BorrowSpace/wireless-drive.mp4)
+[Install 0.6.2](INSTALL.md) · [Watch the overview](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo) · [Watch the earlier Wi-Fi simulation](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Open the simulation (MP4)](https://techvoyager-varun.github.io/BorrowSpace/wireless-drive.mp4)
 
 [Set up both computers](#set-up-both-computers) · [Use multiple hosts](#use-more-than-one-host) · [Open a file](#open-a-file) · [Reconnect](#reconnect-a-computer) · [Recover a library](#recover-a-library) · [Developer checks](#developer-checks)
 
@@ -27,7 +27,7 @@ download and playback speeds depend on both computers and the network.
 
 > [!IMPORTANT]
 > **Before upgrading**, back up your library and the original files.
-> [Install 0.6.1 on both computers](INSTALL.md#upgrade). A wireless
+> [Install 0.6.2 on both computers](INSTALL.md#upgrade). A wireless
 > location needs at least catalog format 2. Resumable jobs, folder imports
 > and extra block copies require format 3, which 0.4.0 cannot open.
 > Creating a folder in the [mounted drive](MOUNT.md) requires format 4.
@@ -271,7 +271,7 @@ contents.
 
 | Symptom | Next step |
 | --- | --- |
-| **Add computer** is missing or pairing fails | Check for [0.6.1](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
+| **Add computer** is missing or pairing fails | Check for [0.6.2](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
 | **Wrong shared folder** | Match the original **Storage ID**. A newly created folder with the same name has a different identity. |
 | Video pauses or seeking fails | If you need parts from the host, wake it and check the connection. For offline playback, use **Save a copy** or **Check access → Local only** to prepare and test a set of drives. |
 | A write or download stopped | Preserve the original. Reconnect and verify completed files. Check [Files → Transfers](TRANSFERS.md) before restarting a one-time download. |

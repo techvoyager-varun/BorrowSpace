@@ -51,7 +51,7 @@ function New-TestShortcut([string]$Path, [string]$Target) {
 }
 
 $quiet = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
-foreach ($step in @('Install', 'Upgrade', 'Reinstall')) {
+foreach ($step in @('Install', 'Upgrade', 'Reinstall', 'App update')) {
     if ($step -eq 'Upgrade') {
         # Recreate the old on-disk names and uninstall registration without a network download.
         Rename-Item -LiteralPath $exe -NewName 'BorrowSpace.exe'
@@ -60,7 +60,29 @@ foreach ($step in @('Install', 'Upgrade', 'Reinstall')) {
         Set-ItemProperty -LiteralPath $entry -Name DisplayName -Value 'BorrowSpace'
         Set-ItemProperty -LiteralPath $entry -Name DisplayIcon -Value $oldExe
     }
-    Invoke-BorrowSpaceCheck $setup[0].FullName $quiet
+    $options = $quiet
+    if ($step -eq 'App update') {
+        # Read the live registration produced by Setup. Exercise the same
+        # switches as the updater while retaining the exit-code check.
+        $probe = @'
+import sys
+from borrowspace import windows_update
+
+sys.frozen = True
+sys.executable = sys.argv[1]
+if not windows_update.installed():
+    raise SystemExit("Setup registration was not recognized.")
+sys.executable = sys.argv[2]
+if windows_update.installed():
+    raise SystemExit("The portable ZIP was treated as a registered installation.")
+print(*windows_update.UPDATE_ARGUMENTS, sep="\n")
+'@
+        $options = @(uv run --frozen python -c $probe $exe (Join-Path $payload 'Borrow Space.exe'))
+        if ($LASTEXITCODE -ne 0 -or $options -notcontains '/SILENT' -or $options -notcontains '/NORESTART') {
+            throw 'Could not verify app update mode.'
+        }
+    }
+    Invoke-BorrowSpaceCheck $setup[0].FullName $options
     $info = Get-ItemProperty -LiteralPath $entry
     $link = $shell.CreateShortcut($shortcut)
     $version = (Get-Item -LiteralPath $exe).VersionInfo

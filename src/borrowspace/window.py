@@ -137,12 +137,14 @@ class Window(QMainWindow):
         bar.addStretch()
         bar.addWidget(button("Virtual drive", self.virtual_drive, "outline"))
         bar.addWidget(button("Wireless", self.wireless, "outline"))
-        from .app_updates import Updates
+        from .app_updates import UpdateBanner, Updates
 
         self.guide_button = button("Guide", self.guide, "ghost", "help")
         bar.addWidget(self.guide_button)
         self.updates = Updates(self)
         self.layout_root.addWidget(self.nav)
+        self.update_banner = UpdateBanner(self.updates)
+        self.layout_root.addWidget(self.update_banner)
         if db.has_active():
             self.restore_page()
         else:
@@ -153,11 +155,11 @@ class Window(QMainWindow):
             t.setChecked(i == tab)
         self.tabs[1].setText("Restore  •" if self.db.has_active() else "Restore")
         self.current, self.body = box(gap=13, pad=(34, 18, 34, 16))
+        if hasattr(self, "viewport"):
+            self.layout_root.removeWidget(self.viewport)
+            self.viewport.hide()
+            self.viewport.deleteLater()
         self.viewport = scroll(self.current)
-        if self.layout_root.count() > 1:
-            former = self.layout_root.takeAt(1).widget()
-            former.hide()
-            former.deleteLater()
         self.layout_root.addWidget(self.viewport, 1)
         if self.animate and self.isVisible():
             fade = QGraphicsOpacityEffect(self.current)
@@ -1026,7 +1028,7 @@ class Window(QMainWindow):
         )
         self.body.addWidget(
             row(
-                text("Check for a new version or manage automatic downloads.", "muted", True),
+                text("Check for a new version or manage update settings.", "muted", True),
                 None,
                 button("App updates", self.updates.show),
             )

@@ -1,4 +1,4 @@
-"""Explicit GitHub release checks. This module is loaded only for an update request."""
+"""Verify stable GitHub releases before offering an update."""
 
 import hashlib
 import http.client
@@ -66,10 +66,12 @@ def verify_manifest(version, manifest, signature):
 
 
 @contextmanager
-def _response(url):
+def _response(url, *, timeout=15, cancel=None):
     # Only a fixed API endpoint and canonical public asset URLs are requested.
     # Do not use cookies, credentials, proxy environment settings or saved links.
     for _ in range(4):
+        if cancel and cancel():
+            raise InterruptedError
         parsed = urlsplit(url)
         if (
             parsed.scheme != "https"
@@ -83,7 +85,7 @@ def _response(url):
             or parsed.fragment
         ):
             raise ValueError("Unrecognized download destination.")
-        conn = http.client.HTTPSConnection(parsed.netloc, timeout=15, context=_tls())
+        conn = http.client.HTTPSConnection(parsed.netloc, timeout=timeout, context=_tls())
         try:
             target = parsed.path + ("?" + parsed.query if parsed.query else "")
             conn.request(
@@ -109,8 +111,8 @@ def _response(url):
     raise OSError("Too many redirects.")
 
 
-def _small(url, limit):
-    with _response(url) as response:
+def _small(url, limit, cancel):
+    with _response(url, timeout=5, cancel=cancel) as response:
         data = response.read(limit + 1)
         if not 0 < len(data) <= limit:
             raise ValueError("Invalid release response.")
@@ -129,8 +131,8 @@ class Release:
         return f"{RELEASES}/download/v{self.version}/{self.filename}"
 
 
-def latest():
-    release = json.loads(_small(LATEST, 512 * 1024))
+def latest(cancel=None):
+    release = json.loads(_small(LATEST, 512 * 1024, cancel))
     tag = release["tag_name"]
     if (
         release["draft"] is not False
@@ -143,7 +145,9 @@ def latest():
         return None
     base = f"{RELEASES}/download/{tag}/"
     hashes = verify_manifest(
-        version, _small(base + "SHA256SUMS.txt", 1024), _small(base + "SHA256SUMS.txt.sig", 64)
+        version,
+        _small(base + "SHA256SUMS.txt", 1024, cancel),
+        _small(base + "SHA256SUMS.txt.sig", 64, cancel),
     )
     name = f"BorrowSpace-{version}-{TARGETS[sys.platform]}"
     matches = [a for a in release["assets"] if a["name"] == name]
@@ -179,7 +183,7 @@ def download(release, cancel, progress):
     try:
         path = Path(work.name) / expected
         deadline = monotonic() + 900
-        with _response(release.url) as res, path.open("xb") as output:
+        with _response(release.url, cancel=cancel) as res, path.open("xb") as output:
             received = 0
             while True:
                 if cancel() or monotonic() >= deadline:

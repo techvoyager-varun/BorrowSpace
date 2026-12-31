@@ -7,8 +7,9 @@
 <a id="install-borrow-space-040"></a>
 <a id="install-borrow-space-050"></a>
 <a id="install-borrow-space-060"></a>
+<a id="install-borrow-space-061"></a>
 
-# Install Borrow Space 0.6.1
+# Install Borrow Space 0.6.2
 
 [Windows](#windows) · [Windows portable](#windows-portable) · [macOS](#macos) · [Ubuntu](#ubuntu) · [Verify](#verify-the-download) · [Upgrade](#upgrade) · [Uninstall](#remove-borrow-space)
 
@@ -17,22 +18,23 @@ try the sample without a terminal, Python or a Borrow Space account.
 
 | Computer | Download | How it opens |
 | :--- | :--- | :--- |
-| **Windows x64** | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-windows-x64-setup.exe) | Adds Borrow Space to Start for your account |
-| Windows x64 · portable | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-windows-x64.zip) | Run from an extracted folder |
-| **macOS** · Apple silicon or Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-macos-universal2.zip) | Drag the app into Applications |
-| **Ubuntu 24.04 x64** | [Linux TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-linux-x64.tar.gz) | Extract the folder in Home |
+| **Windows x64** | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-windows-x64-setup.exe) | Adds Borrow Space to Start for your account |
+| Windows x64 · portable | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-windows-x64.zip) | Run from an extracted folder |
+| **macOS** · Apple silicon or Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-macos-universal2.zip) | Drag the app into Applications |
+| **Ubuntu 24.04 x64** | [Linux TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-linux-x64.tar.gz) | Extract the folder in Home |
 
 Download from the [project website](https://techvoyager-varun.github.io/BorrowSpace/#downloads) or the
-[GitHub release](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.1). GitHub’s **Source code**
+[GitHub release](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.2). GitHub’s **Source code**
 links are for developers. [Check the download](#verify-the-download)
 before opening or extracting it.
 
 > [!IMPORTANT]
-> **Already using 0.5.0?** [Upgrade manually](#upgrade) on each computer.
+> **Using 0.6.0 or 0.6.1?** Open **Guide → App updates → Check now**.
+> **On 0.5.0 or earlier?** [Upgrade manually](#upgrade) on each computer.
 > Save a current recovery kit and a separate copy of the files first.
-> Installing 0.6.1 keeps the existing library format. Creating your first
+> Installing 0.6.2 keeps the existing library format. Creating your first
 > folder through a writable mount upgrades the library to format 4.
-> **Older versions cannot open that library.**
+> **Versions before 0.6.0 cannot open that library.**
 
 ## Choose what to try first
 
@@ -56,7 +58,7 @@ copies, returning space, swapping files and recovery.
 
 ## Two computers on Wi-Fi
 
-Install **0.6.1 on each computer**. Keep them awake on the same trusted
+Install **0.6.2 on each computer**. Keep them awake on the same trusted
 private Wi-Fi or Ethernet network. On the computer with spare space,
 open **Wireless → Share space**. Choose a private local folder and a limit.
 
@@ -99,7 +101,7 @@ system protection blocks the app, stop and leave the protection on.
 
 ### Windows
 
-1. Save [BorrowSpace-0.6.1-windows-x64-setup.exe](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-windows-x64-setup.exe)
+1. Save [BorrowSpace-0.6.2-windows-x64-setup.exe](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-windows-x64-setup.exe)
    in **Downloads**. Windows 10 or 11 on an Intel or AMD x64 PC is required.
 2. In **File Explorer → Downloads**, double-click the setup file. Choose
    **Install**. Setup installs for your account without administrator rights.
@@ -112,7 +114,7 @@ Your session records live in a [separate folder](#where-recovery-data-lives).
 
 ### Windows portable
 
-1. Save the [portable ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-windows-x64.zip).
+1. Save the [portable ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-windows-x64.zip).
    Right-click it in File Explorer and choose **Extract All → Extract**.
 2. Open the extracted **Borrow Space** folder and double-click `Borrow Space.exe`.
    If Windows hides extensions, look for the file with type **Application**.
@@ -126,7 +128,7 @@ original computer under your Windows account.
 
 ### macOS
 
-1. Save the [Mac Universal ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-macos-universal2.zip).
+1. Save the [Mac Universal ZIP](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-macos-universal2.zip).
    The same download contains code for Apple silicon and Intel.
 2. In **Finder → Downloads**, double-click the ZIP if your browser hasn’t
    already extracted it. Drag `Borrow Space.app` into **Applications**.
@@ -137,7 +139,7 @@ same archive on Intel and Apple silicon. Choose local APFS storage for transfers
 
 ### Ubuntu
 
-1. Save the [Linux archive](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-linux-x64.tar.gz).
+1. Save the [Linux archive](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-linux-x64.tar.gz).
    Use a desktop session with X11 or XWayland.
 2. In **Files → Downloads**, right-click the archive and choose **Extract** or
    **Extract Here**. Move the extracted folder to a location in **Home**
@@ -174,8 +176,8 @@ version’s release.
 
 | Release file | Purpose |
 | --- | --- |
-| [SHA256SUMS.txt](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/SHA256SUMS.txt) | Lists the SHA-256 value for each of the four 0.6.1 packages. [Check a download manually](BUILD.md#check-a-download-manually). |
-| [SHA256SUMS.txt.sig](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/SHA256SUMS.txt.sig) | Detached Ed25519 signature of that exact checksum file. [App updates](APP-UPDATES.md) verifies the signed list and checks the chosen package against it. |
+| [SHA256SUMS.txt](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/SHA256SUMS.txt) | Lists the SHA-256 value for each of the four 0.6.2 packages. [Check a download manually](BUILD.md#check-a-download-manually). |
+| [SHA256SUMS.txt.sig](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/SHA256SUMS.txt.sig) | Detached Ed25519 signature of that exact checksum file. [App updates](APP-UPDATES.md) verifies the signed list and checks the chosen package against it. |
 
 The app's release signature is separate from publisher signing on Windows
 and notarization on macOS. Keep your operating system's protections on.
@@ -252,13 +254,13 @@ See [recovery after a pause](RECOVERY.md).
 
 ## Upgrade
 
-**Already on 0.6.0?** You can use [Guide → App updates](#get-future-updates-from-the-app).
+**Already on 0.6.0 or 0.6.1?** Use [Guide → App updates](#get-future-updates-from-the-app).
 Finish active transfers and back up your data first. This patch uses the
 same library format. If a prior download is missing or cannot be verified,
 restart Borrow Space and choose **Check now** to get a fresh download.
 
 **Coming from 0.5.0 or earlier?** Download the new package at the
-[top of this page](#install-borrow-space-061) and follow the manual steps
+[top of this page](#install-borrow-space-062) and follow the manual steps
 below. In-app updates start with 0.6.0.
 
 1. **Finish active work.** Wait for downloads and writes to finish. For a
@@ -283,18 +285,23 @@ below. In-app updates start with 0.6.0.
 
 ### Get future updates from the app
 
-Open **Guide → App updates**. Choose **Check now**, then **Download update**
-if a newer stable release is available. The app verifies the signature of
-the checksum list before checking the downloaded package.
+**Using 0.6.0 or 0.6.1?** Open **Guide → App updates**
+on each computer. Choose **Check now**, then **Download update** if a
+newer release is available. After verification, finish transfers, unmount
+and stop sharing. Choose **Install update** and confirm. Automatic checks
+and downloads are optional in these versions.
 
-- **Daily checks are optional.** Enable **Check daily and download verified
-  updates automatically** to let the app contact GitHub while running.
-  Closing the app discards a pending temporary download.
-- **Installation needs your confirmation.** Finish transfers, close mounts
-  and stop sharing first. Choose **Install update** when ready.
-- **Windows** opens Setup from Downloads. To stay portable, download the
-  new ZIP manually. **macOS and Linux** keep the previous app in a folder
-  beside its replacement. Open Borrow Space again to use the new version.
+**Starting with 0.6.2**, the app checks GitHub at startup and daily while
+running unless you turned off automatic checks. When the notice shows a
+newer version, choose **Update now** to download, verify and start
+installation. Reopen the app to use the new version. Change check and
+download preferences separately in [Guide → App updates](APP-UPDATES.md#automatic-downloads).
+
+- **Windows Setup** shows a progress window for installed copies.
+- **Windows portable** offers **Open Setup** for a separate installation.
+  To stay portable, [download the new ZIP](#windows-portable) manually.
+- **macOS and Ubuntu** keep the previous app in a folder beside its
+  replacement.
 
 If installation cannot complete, keep the data folder in place and follow
 the manual steps above. [How app updates work](APP-UPDATES.md)
@@ -305,7 +312,7 @@ Open the existing library on the original computer. Check one familiar file
 with **Files → Verify** before making changes. Simply installing the app
 leaves the library format unchanged.
 
-| What you use | What to expect after installing 0.6.1 |
+| What you use | What to expect after installing 0.6.2 |
 | --- | --- |
 | Existing local or wireless **Virtual drive** | The app reads catalog formats 1 through 4. Adding a computer to a format 1 library switches it to format 2, which requires 0.4.0 or later. Reconnect the original storage folders. |
 | **[Transfers](TRANSFERS.md)** and **[Folders](FOLDERS.md)** | Saving a resumable job or folder checkpoint upgrades the catalog to format 3. Finishing or discarding the job leaves the catalog in format 3. |
@@ -317,7 +324,7 @@ leaves the library format unchanged.
 
 **Format 3 requires 0.5.0 or later. Format 4 requires 0.6.0 or later.**
 If an older version refuses to open your library, check the shortcut and
-launch 0.6.1 from the same account.
+launch 0.6.2 from the same account.
 Leave the storage folders and current catalog intact. Older kits can point
 to blocks that have since moved. Never replace a current library with an
 older snapshot to downgrade.

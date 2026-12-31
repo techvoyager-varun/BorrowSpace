@@ -25,12 +25,12 @@ Simulate restore** to explore the app before connecting a drive.
 
 | Platform | Processor | Download | First launch |
 | :--- | :--- | :--- | :--- |
-| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
-| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
-| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
-| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/BorrowSpace-0.6.1-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
+| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
+| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
+| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
+| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/BorrowSpace-0.6.2-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
 
-[Release 0.6.1](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.1) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
+[Release 0.6.2](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.2) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
 
 [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify) · [Find Borrow Space on my computer](docs/INSTALL.md#open-the-app) · [Signed updates](docs/APP-UPDATES.md)
 
@@ -39,10 +39,11 @@ The Mac build is ad hoc signed without Apple notarization. The app's
 update check verifies a separately signed list of package checksums.
 
 > [!IMPORTANT]
-> **Already on 0.6.0?** Open **Guide → App updates → Check now**.
-> The [0.6.1 fixes](CHANGELOG.md) cover PDF and media access, storage moves and recovery.
+> **Already on 0.6.0 or 0.6.1?** Open **Guide → App updates → Check now**.
+> Download and install 0.6.2 on each computer. Future releases appear in
+> the app at startup unless you turned off [automatic checks](docs/APP-UPDATES.md#automatic-downloads).
 >
-> **On 0.5.0 or earlier?** [Install 0.6.1 manually](docs/INSTALL.md#upgrade)
+> **On 0.5.0 or earlier?** [Install 0.6.2 manually](docs/INSTALL.md#upgrade)
 > on each computer. Back up your files and save a separate
 > [recovery kit](docs/VIRTUAL-DRIVE.md#recover-the-library). Creating the first
 > folder through a writable mount upgrades the library to format 4.
@@ -75,7 +76,7 @@ one if you've made an extra copy there.
 | Watch a video or skip to a scene | [Open in browser](docs/WIRELESS-DRIVE.md#open-a-file) reads ahead during playback and changes course when you seek. Speed still depends on the network and storage. |
 | Keep room on your laptop | [Balance storage](docs/BALANCE.md) moves eligible parts to destinations you select. Run it once or enable a rule for this session. |
 | Retire a drive or switch to another computer | [Replace device](docs/BALANCE.md#replace-a-device) verifies the new parts before switching. A missing device needs a surviving copy of every part. |
-| Get the next version | [Guide → App updates](docs/APP-UPDATES.md) checks for a signed release on request. Daily checks and downloads are optional. You choose when to install. |
+| Get the next version | Borrow Space [checks GitHub at startup](docs/APP-UPDATES.md#update-from-the-notice) by default. Review the version and size, then choose **Update now**. Automatic downloads are optional. |
 
 ### Choose the right workflow
 
@@ -159,7 +160,7 @@ to a scene without copying the whole video back.
 
 ### Try it over Wi-Fi
 
-Install **0.6.1 on both computers** and use a trusted private network.
+Install **0.6.2 on both computers** and use a trusted private network.
 Keep both computers awake. Start with a small, backed-up file.
 
 | Step | Where | What to do |

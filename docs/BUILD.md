@@ -10,24 +10,25 @@ To build it yourself, install [CPython 3.12](https://www.python.org/downloads/)
 and [uv](https://docs.astral.sh/uv/getting-started/installation/) on the
 target operating system. Windows can produce both an installer and a portable ZIP.
 
-**[Download 0.6.1](../README.md#downloads)** for the published app.
+**[Download 0.6.2](../README.md#downloads)** for the published app.
 Record the commit with `git rev-parse HEAD` when sharing test results.
 Keep local builds separate from downloaded packages.
 
 | Build target | CI runner | Files written to `dist/` |
 | --- | --- | --- |
-| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.6.1-windows-x64-setup.exe` |
-| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.6.1-windows-x64.zip` |
-| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.6.1-linux-x64.tar.gz` |
-| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.6.1-macos-universal2.zip` |
+| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.6.2-windows-x64-setup.exe` |
+| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.6.2-windows-x64.zip` |
+| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.6.2-linux-x64.tar.gz` |
+| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.6.2-macos-universal2.zip` |
 
-Use the [0.6.1 tag](https://github.com/techvoyager-varun/BorrowSpace/tree/v0.6.1)
+Use the [0.6.2 tag](https://github.com/techvoyager-varun/BorrowSpace/tree/v0.6.2)
 for the matching source. Independently built binaries may differ from the
 published downloads. The release checksums apply to GitHub's four packages.
 
 > [!IMPORTANT]
 > Test in a separate account with disposable files. A normal launch uses
-> your account's existing library. Starting a resumable transfer, importing a
+> your account's existing library and [checks GitHub for updates](APP-UPDATES.md#automatic-downloads)
+> unless automatic checks are off. Starting a resumable transfer, importing a
 > folder or storing extra copies upgrades the catalog to [format 3](INSTALL.md#what-changes-for-an-existing-library),
 > which 0.4.0 cannot open. Creating a directory in the writable mount
 > upgrades the catalog to format 4. This requires 0.6.0 or later.
@@ -216,7 +217,7 @@ assets, licenses and Qt plugins, then launches the extracted app.
 
 The [Windows installer](../packaging/BorrowSpace.iss) uses that same staged
 folder and reads its version from the executable. A clean Windows runner
-[runs Setup twice](../packaging/test_setup.ps1), compares the installed
+[tests installation, upgrades and reinstalls](../packaging/test_setup.ps1), compares the installed
 files with the ZIP, checks the Start shortcut and Installed apps version,
 launches the GUI and runs the uninstaller. It checks that a fixture in
 the separate app data folder survives. The test runs only on hosted CI.
@@ -247,7 +248,7 @@ Use a fresh output directory to avoid mixing builds.
 
 Prefer a graphical check? Use [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
 for the current release. To verify independently, save the package and its
-matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.1/SHA256SUMS.txt)
+matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.2/SHA256SUMS.txt)
 in one folder. Run the matching command from that folder. On a mismatch
 or error, stop. A hash match alone cannot identify the publisher.
 
@@ -255,11 +256,11 @@ or error, stop. A hash match alone cannot identify the publisher.
 <summary><strong>Windows · PowerShell</strong></summary>
 
 Choose the setup filename below, or set `$file` to
-`"BorrowSpace-0.6.1-windows-x64.zip"` for the portable build.
+`"BorrowSpace-0.6.2-windows-x64.zip"` for the portable build.
 
 ```powershell
 & {
-    $file = "BorrowSpace-0.6.1-windows-x64-setup.exe"
+    $file = "BorrowSpace-0.6.2-windows-x64-setup.exe"
     $lines = @(Get-Content -LiteralPath ".\SHA256SUMS.txt" -ErrorAction Stop |
         Where-Object { $_.EndsWith("  $file", [StringComparison]::Ordinal) })
     if ($lines.Count -ne 1) { throw "Expected exactly one checksum for $file." }
@@ -277,7 +278,7 @@ Choose the setup filename below, or set `$file` to
 **Ubuntu**
 
 ```sh
-archive=BorrowSpace-0.6.1-linux-x64.tar.gz
+archive=BorrowSpace-0.6.2-linux-x64.tar.gz
 awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
     END { if (n == 1) print line }' SHA256SUMS.txt | sha256sum -c -
 ```
@@ -285,7 +286,7 @@ awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
 **macOS**
 
 ```sh
-archive=BorrowSpace-0.6.1-macos-universal2.zip
+archive=BorrowSpace-0.6.2-macos-universal2.zip
 awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
     END { if (n == 1) print line }' SHA256SUMS.txt | shasum -a 256 -c -
 ```

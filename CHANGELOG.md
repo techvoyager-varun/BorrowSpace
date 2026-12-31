@@ -7,12 +7,22 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
-## Unreleased
+## [0.6.2](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.2) · 31 December 2026
 
-These fixes are in the source tree. The published 0.6.1 installers remain unchanged.
+**Get an update notice when you open Borrow Space.** Review the new version
+and download size, then choose **Update now** when you’re ready. This release
+also improves recovery after a drive disconnects or a transfer stops.
 
-| Area | Fix |
+[Download 0.6.2](README.md#downloads) · [Upgrade](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.6.1...v0.6.2)
+
+On 0.6.0 or 0.6.1, choose **Guide → App updates → Check now** to get this
+release. On older versions, [install manually](docs/INSTALL.md#upgrade).
+Back up your files, finish transfers, unmount and stop sharing first.
+
+| Area | Change |
 | --- | --- |
+| [Update preferences](docs/APP-UPDATES.md#automatic-downloads) | Check GitHub at startup and daily by default. Automatic downloads are optional. Existing settings carry over. Turn checks off in **Guide → App updates**. |
+| [Installation](docs/APP-UPDATES.md#what-installation-changes) | **Update now** downloads, verifies and starts the update. Windows Setup shows progress for an installed copy. Portable users can download the ZIP manually. macOS and Ubuntu keep the previous app beside its replacement. |
 | [Move and restore](docs/RECOVERY.md#after-a-crash-or-power-loss) | Check the recovery map again and flush a matching destination before removing the source. On Linux, detect an unplugged disk even when cached files still appear readable. |
 | [Attached drives](docs/INSTALL.md) | Recognize Btrfs subvolumes by their shared filesystem UUID. Distinguish XFS drives even if Linux reuses the same device number after a swap. |
 | [Virtual drive](docs/VIRTUAL-DRIVE.md#recover-the-library) | Persist catalog commits and block removals across volumes. If a versioned kit fails during a direct edit or deletion, keep the blocks needed by the previous kit. |
@@ -26,7 +36,7 @@ usable copy of a part, Borrow Space reads it before contacting a wireless
 computer. When the only copy is offline, [reconnect the computer](docs/WIRELESS-DRIVE.md#reconnect-a-computer)
 and reopen the file.
 
-[Download 0.6.1](README.md#downloads) · [Upgrade from 0.6.0](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.6.0...v0.6.1)
+[Download 0.6.1](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.1) · [Upgrade from 0.6.0](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.6.0...v0.6.1)
 
 The library and recovery kit formats are unchanged.
 
