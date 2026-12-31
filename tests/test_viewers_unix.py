@@ -131,9 +131,9 @@ def test_macos_native_content_type_lookup():
     assert viewers.default_handler("example.pdf") in dict(choices)
 
 
-def _check_viewer_read(path):
+def _check_viewer_read(path, *, receipt_dir=None):
     # Launch returns once the process starts. Wait for its actual read.
-    result = path.with_name("result")
+    result = (receipt_dir or path.parent) / "result"
     until = time.monotonic() + 12
     while not result.exists() and time.monotonic() < until:
         time.sleep(0.025)
@@ -202,8 +202,7 @@ int main(void) {
     _check_viewer_read(path)
 
 
-@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="GIO desktop app registry")
-def test_linux_native_lookup_and_launch(tmp_path):
+def _linux_registry(tmp_path):
     # GIO caches XDG paths, so isolate the test registry in a fresh process.
     apps = tmp_path / "applications"
     apps.mkdir()
@@ -227,6 +226,19 @@ def test_linux_native_lookup_and_launch(tmp_path):
     )
     (apps / "mimeinfo.cache").write_text(f"[MIME Cache]\ntext/plain={app.name};\n")
     (tmp_path / "mimeapps.list").write_text(f"[Default Applications]\ntext/plain={app.name};\n")
+    return app.name, {
+        **os.environ,
+        "PYTHONPATH": str(Path(viewers.__file__).resolve().parents[1]),
+        "XDG_DATA_HOME": str(tmp_path),
+        "XDG_CONFIG_HOME": str(tmp_path),
+        "XDG_CURRENT_DESKTOP": "",
+        "QT_QPA_PLATFORM": "offscreen",
+    }
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="GIO desktop app registry")
+def test_linux_native_lookup_and_launch(tmp_path):
+    name, env = _linux_registry(tmp_path)
     path = tmp_path / "quo'te & (七) 100%.txt"
     path.write_bytes(b"content-end")
     script = """
@@ -239,16 +251,80 @@ assert (name, "Sample Reader") in viewers.handlers(file.name)
 assert name == viewers.default_handler(file.name)
 viewers.launch(name, file)
 """
-    subprocess.run(
-        [sys.executable, "-c", script, app.name, str(path)],
-        env={
-            **os.environ,
-            "PYTHONPATH": str(Path(viewers.__file__).resolve().parents[1]),
-            "XDG_DATA_HOME": str(tmp_path),
-            "XDG_CONFIG_HOME": str(tmp_path),
-            "XDG_CURRENT_DESKTOP": "",
-        },
-        timeout=15,
-        check=True,
-    )
+    subprocess.run([sys.executable, "-c", script, name, str(path)], env=env, timeout=15, check=True)
     _check_viewer_read(path)
+
+
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux") or os.getenv("BORROWSPACE_TEST_POOL_MOUNT") != "1",
+    reason="Requires GIO and FUSE3 on Linux.",
+)
+def test_linux_qt_open_with_hands_the_mounted_file_to_the_viewer(tmp_path):
+    name, env = _linux_registry(tmp_path)
+    subprocess.run([sys.executable, __file__, tmp_path, name], env=env, check=True, timeout=60)
+
+
+def _qt_open_with(root, desktop):
+    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from borrowspace import open_with, viewers
+    from borrowspace.file_mount import FileMount
+    from borrowspace.journal import Journal
+    from borrowspace.pool.dialog import VirtualDrive
+    from borrowspace.window import Window
+
+    app = QApplication([])
+    window = Window(Journal(root / "sessions.sqlite"), animate=False)
+    errors = []
+    window.warn = errors.append
+    panel = VirtualDrive(window)
+    panel.show()
+
+    def finish():
+        until = time.monotonic() + 20
+        while panel.job and time.monotonic() < until:
+            QTest.qWait(20)
+        assert not panel.job and not errors, errors
+
+    def select_app():
+        picker = app.activeModalWidget()
+        if isinstance(picker, open_with.AppPicker):
+            item = picker.list.currentItem()
+            if item and item.data(Qt.UserRole).key == desktop:
+                picker.always.click()
+                picker.open.click()
+            else:
+                picker.reject()  # Never launch a different installed desktop app.
+
+    finish()
+    source = root / "quo'te & (七) 100%.txt"
+    with source.open("xb") as stream:
+        stream.write(b"x" * (8 * 1024 * 1024) + b"end")
+    panel.pool.add_drive(root)
+    item = panel.pool.store(source)
+    source.unlink()
+    panel.refresh(select_id=item.id)
+    finish()
+    panel.pool._read_range = Mock(wraps=panel.pool._read_range)
+    QTimer.singleShot(0, select_app)
+    panel.open_with_button.click()
+    finish()
+    try:
+        assert isinstance(panel.mount, FileMount) and panel.mount.running
+        assert panel.bridge._server is None
+        mounted = panel.mount.path / item.name
+        _check_viewer_read(mounted, receipt_dir=root)
+        assert 0 < sum(c.args[2] for c in panel.pool._read_range.call_args_list) < item.size
+        assert viewers.options(window.db, source.name).preferred.key == desktop
+    finally:
+        panel.stop.click()
+        finish()
+    assert panel.mount is None and not mounted.exists() and not source.exists()
+    panel.close()
+    window.close()
+
+
+if __name__ == "__main__":
+    _qt_open_with(Path(sys.argv[1]), sys.argv[2])
