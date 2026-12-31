@@ -132,6 +132,14 @@ queued transfer](docs/TRANSFERS.md#resume-after-a-restart).
 | **Virtual drive** with local or wireless storage | `pool.sqlite` holds file keys and the map of 1 MiB blocks. | A current `.bspool` recovery kit and independent copies of the files |
 | **Wireless** whole files | `wireless.sqlite` holds file keys and records for the separate library. | A current `.bskeys` key backup and independent copies of the files |
 
+## Updates
+
+Use the [official downloads](docs/INSTALL.md) or **Guide** in Borrow Space.
+The in-app updater checks an Ed25519 signature on the release manifest
+against the public key shipped with the app, then checks the package's
+SHA-256 digest. Stop if either check fails. [Update instructions](docs/APP-UPDATES.md)
+cover the separate steps for each platform.
+
 ## Wireless storage
 
 [Wireless](docs/WIRELESS.md) is optional. Use two trusted computers
@@ -141,6 +149,8 @@ files. The host can stop sharing, lose the drive or remove stored data.
 | Before you… | Check this |
 | --- | --- |
 | **Share space** | Choose the intended private IPv4 adapter, storage limit and a private local folder. Existing encrypted files count toward the limit. Keep firewall protections enabled. |
+| **Make visible** | [Nearby discovery](docs/SHARING.md) reveals your network address and a temporary label to others nearby. Approve only a request you expect after comparing all eight groups on both screens. |
+| **Keep sharing** | The current host stays accessible after the main window closes. Use the tray or small sharing window to stop it. Return to **Wireless** to revoke a saved pairing. |
 | **Connect** | Exchange the single-use invitation privately. Anyone with the code and network access could connect first. If the code reached the wrong person, choose **Stop sharing** and start again. |
 | **Free space** | Keep a separate file backup. Use **Back up keys** after adding files. Save the `.bskeys` file on a separate private drive. Choose a unique password of at least 12 characters and keep it elsewhere. |
 | Open a file in another app | Only use a trusted viewer. A temporary local link exposes the selected file to programs with that link on this computer. A viewer may save a full copy. |

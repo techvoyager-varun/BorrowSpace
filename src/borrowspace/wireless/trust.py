@@ -119,28 +119,35 @@ class Pairing:
         return hashlib.sha256(self.other).digest()
 
     def context(self, role):
-        from .peer import _TRUST_ALPN, _load_chain
+        from .peer import _TRUST_ALPN
 
         if self.role != role or not ssl.HAS_ALPN:
             raise ValueError("Trusted connection unavailable. Use a new invitation.")
         _check(role, self.vault_id)
-        own = _certificate(self.own, role)
-        other = _certificate(self.other, BORROWER if role == HOST else HOST)
-        if role == HOST:
-            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-            context.num_tickets = 0
-        else:
-            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-            # Identity is an exact certificate, independent of local network address.
-            context.check_hostname = False
-        context.minimum_version = ssl.TLSVersion.TLSv1_3
-        context.verify_mode = ssl.CERT_REQUIRED
-        context.load_verify_locations(
-            cadata=other.public_bytes(serialization.Encoding.PEM).decode()
-        )
-        context.set_alpn_protocols([_TRUST_ALPN])
-        _load_chain(context, self.key, own)
-        return context
+        return mutual_context(role, self.key, self.own, self.other, _TRUST_ALPN)
+
+
+def mutual_context(role, key, local_der, remote_der, protocol):
+    """Use the same certificate checks for saved identities and nearby approvals."""
+    from .peer import _load_chain
+
+    if role not in (HOST, BORROWER) or not ssl.HAS_ALPN:
+        raise ValueError("Mutual TLS unavailable.")
+    own = _certificate(local_der, role)
+    other = _certificate(remote_der, BORROWER if role == HOST else HOST)
+    if role == HOST:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.num_tickets = 0
+    else:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        # Identity is an exact certificate, independent of local network address.
+        context.check_hostname = False
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.load_verify_locations(cadata=other.public_bytes(serialization.Encoding.PEM).decode())
+    context.set_alpn_protocols([protocol])
+    _load_chain(context, key, own)
+    return context
 
 
 class TrustStore:

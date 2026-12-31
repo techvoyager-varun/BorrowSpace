@@ -58,9 +58,12 @@ Remembering a computer is optional and only available for virtual drives.
 
 The host listens only on the chosen private address, on TCP port 48620.
 It waits for the paired borrower until you stop sharing, including after a
-normal disconnect. Closing the host window ends the listener. There is no
-discovery service, automatic startup or unattended unlock. A one-time
-invitation uses a separate temporary port.
+normal disconnect. [Keep sharing](SHARING.md#keep-sharing) leaves the host
+running in the tray or a small window. Quitting stops the listener. A
+one-time invitation uses a separate temporary port.
+
+If the address changes, [find the trusted host nearby](SHARING.md#find-a-trusted-computer-after-its-address-changes).
+The saved certificates still have to match. No password leaves either device.
 
 ## Automatic reconnect
 

@@ -1,4 +1,4 @@
-"""Wireless storage is an explicit, modal task separate from local move sessions."""
+"""Explicit wireless sessions with optional nearby approval and background hosting."""
 
 from __future__ import annotations
 
@@ -31,7 +31,10 @@ from .. import APP_NAME
 from ..widgets import amount, box, button, line, row, text
 from ..window import Worker, short
 from .access import _INLINE, Access
+from .background import Background
+from .background import hide_while_sharing as hide_while_sharing
 from .library import Library, Reader
+from .nearby_ui import Visible, find_nearby
 from .peer import Host, Peer, _address
 from .reconnect import Reconnect as Reconnect
 from .trust import HOST, TrustStore
@@ -83,6 +86,18 @@ def password(owner, repeat=False):
             owner.parent().warn("Enter the same password twice, with at least 12 characters.")
             return None
     return value
+
+
+def show_wireless(window):
+    """Opening Wireless brings any background host back under foreground control."""
+    dialog = Wireless(window)
+    session = getattr(window, "background_sharing", None)
+    try:
+        if session and session.host:
+            session.resume(dialog)
+        dialog.exec()
+    finally:
+        dialog.deleteLater()
 
 
 class Wireless(QDialog):
@@ -137,7 +152,7 @@ class Wireless(QDialog):
         content.addWidget(
             text(
                 "Lend unused space on this computer or borrow space from another one. "
-                "Keep both apps open while connected.",
+                "Both computers must stay awake.",
                 "muted",
                 True,
             )
@@ -203,19 +218,25 @@ class Wireless(QDialog):
         self.join = button("Connect", self.connect_peer, "main")
         self.join.setEnabled(False)
         self.code.returnPressed.connect(self.join.click)
-        take.addWidget(self.join)
+        self.find = button("Find nearby", self.find_host)
+        take.addWidget(row(self.find, (self.join, 1)))
         content.addWidget(row((host, 1), (guest, 1), gap=16), 1)
         content.addWidget(
             text(
-                "No account or discovery service. Sharing starts only when you choose a folder. "
-                "Closing this window ends access.",
+                "Discovery is off by default. Closing Wireless ends access unless you choose Keep sharing.",
                 "tiny",
                 True,
             )
         )
 
+    def find_host(self):
+        invitation = find_nearby(self)
+        if invitation:
+            self.code.setText(invitation)
+            self.connect_peer()
+
     def host_page(self):
-        page, layout = box(role="panel", pad=24, gap=14)
+        page, layout = box(role="panel", pad=21, gap=9)
         self.pages.addWidget(page)
         layout.addWidget(text("Share space", "section"))
         self.host_folder = text("", "strong", True)
@@ -235,6 +256,9 @@ class Wireless(QDialog):
             True,
         )
         layout.addWidget(self.invite_note)
+        self.nearby = Visible(self, layout)
+        self.background = button("Keep sharing", self.keep_sharing)
+        layout.addWidget(row(self.nearby.toggle, None, self.background))
         self.trust_note = text("", "strong", True)
         self.approve = button("Approve pairing", lambda: approve_host(self), "dark")
         self.forget_host = button("Revoke pairing", self.revoke_host)
@@ -386,6 +410,28 @@ class Wireless(QDialog):
         self.stop.setText("Stop sharing")
         self.code.clear()
         self.poll()
+
+    def keep_sharing(self):
+        host = self.host
+        if self.job or not host or not (host.trusted or host.status == "Connected"):
+            return
+        if not confirm(
+            self,
+            "Keep sharing after closing the window?",
+            "Only this sharing session will stay open. Keep this computer awake. "
+            "Discovery will stop. To end access, choose Stop sharing from the Borrow Space "
+            "tray icon or the small sharing window. Open Wireless to manage the share. "
+            "Quitting the app stops sharing. Nothing starts automatically at login.",
+        ):
+            return
+        if host is not self.host or not (host.trusted or host.status == "Connected"):
+            return
+        if getattr(self.parent(), "background_sharing", None):
+            self.parent().warn("Open Wireless to manage the existing share first.")
+            return
+        self.nearby.reset()
+        Background(self)
+        self.accept()
 
     def revoke_host(self):
         if not self.host or not self.approved:
@@ -807,6 +853,8 @@ class Wireless(QDialog):
             )
         elif self.host:
             self.badge.setText(self.host.status)
+            self.nearby.update()
+            self.background.setVisible(self.host.trusted or self.host.status == "Connected")
             if self.invite.text() and not self.host.invite:
                 self.invite.clear()
             self.invite.setVisible(bool(self.host.invite))
@@ -846,7 +894,8 @@ class Wireless(QDialog):
             self.trust_note.setText("\n".join(detail))
             if self.host.invite:
                 self.host_info.setText(
-                    "Enter this single-use invitation on the borrowing computer within 10 minutes."
+                    "Choose Make visible to compare codes nearby, or share this invitation "
+                    "privately within 10 minutes."
                 )
                 self.note.setText(f"{storage_id} · Waiting for one borrower on a private network.")
             elif self.host.trusted and self.host.status == "Waiting":
@@ -883,6 +932,7 @@ class Wireless(QDialog):
             self.reject()
 
     def disconnect_peer(self):
+        self.nearby.reset()
         if self.host:
             self.host.close()
             self.host = None
