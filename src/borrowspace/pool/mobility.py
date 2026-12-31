@@ -5,7 +5,8 @@ from dataclasses import dataclass
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from . import layout
+from ..engine import _exclusive
+from . import availability, layout
 from .blocks import OVERHEAD, Part, read_block, seal, space_error, write_block
 from .store import _ignore, _members, _parts, _read_any, _require, _upgrade
 
@@ -120,6 +121,7 @@ def confirm_online(drive):
 
 
 def _check(db, drives, item, targets, cipher, protect, tick):
+    purpose = availability.begin_test(db, item, targets, protect)
     required = set(targets)
     done = 0
     tick(0, item.size)
@@ -142,10 +144,11 @@ def _check(db, drives, item, targets, cipher, protect, tick):
         tick(done, item.size)
     for disk in required:
         confirm_online(drives[disk])
+    availability.passed(db, item, purpose, required)
 
 
 def verify_set(pool, item, chosen, *, protect=False, tick=_ignore):
-    with pool._db() as db:
+    with pool._db() as db, _exclusive(pool.path):
         drives = _members(db, pool.peers)
         cipher = AESGCM(_require(db, drives, item))
         _check(db, drives, item, _online(drives, chosen), cipher, protect, tick)

@@ -715,6 +715,43 @@ def test_manual_refresh_detects_idle_host_loss_without_blocking_local_access(ui,
     ui.finish()
 
 
+def test_check_access_predicts_missing_tail_and_tests_chosen_only(ui, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QDialog
+
+    from borrowspace.pool import availability_ui, organize
+
+    ui.add()
+    ui.add(1)
+    file = ui.root / "tour.bin"
+    file.write_bytes(b"x" * (BLOCK + 17))
+    ui.store(file)
+    d = ui.panel
+    reviews = []
+
+    def choose(form):
+        form.devices.item(1).setCheckState(Qt.Unchecked)
+        reviews.append(form.action.text())
+        assert form.action.isEnabled()
+        if len(reviews) == 1:
+            assert "17 bytes missing" in form.detail.toPlainText()
+            assert str(ui.drives[1]) in form.detail.toPlainText()
+        else:
+            assert form.table.selected().online
+        return QDialog.Accepted
+
+    monkeypatch.setattr(availability_ui.CheckAccess, "exec", choose)
+    monkeypatch.setattr(organize.Form, "exec", lambda *_: QDialog.Accepted)
+    for _ in range(2):
+        d.access_check.click()
+        ui.finish()
+        assert "Verified offline" in d.note.text()
+        assert d.files.model().index(0, 4).data() == "Offline tested"
+    assert reviews == ["Prepare offline", "Test offline"]
+    assert not d.pool.affected(d.drives[1].id)
+    assert file.read_bytes() == b"x" * (BLOCK + 17)
+
+
 def test_tools_offline_review_and_protection(ui, monkeypatch):
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QDialog, QListWidget

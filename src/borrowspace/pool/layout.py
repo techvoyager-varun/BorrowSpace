@@ -14,6 +14,16 @@ CREATE TABLE IF NOT EXISTS copies (
 );
 CREATE INDEX IF NOT EXISTS replica_usage ON copies(disk,length);
 CREATE INDEX IF NOT EXISTS replica_file ON copies(file_id,disk,number);
+CREATE TABLE IF NOT EXISTS access_checks (
+    file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+    purpose TEXT NOT NULL, revision INTEGER NOT NULL,
+    devices TEXT NOT NULL, tested_at INTEGER NOT NULL,
+    PRIMARY KEY(file_id,purpose)
+);
+CREATE TRIGGER IF NOT EXISTS forget_released_copies AFTER DELETE ON copies
+BEGIN
+    UPDATE access_checks SET revision=-1 WHERE file_id=OLD.file_id AND revision!=-1;
+END;
 """ + "".join(
     f"""CREATE TRIGGER IF NOT EXISTS change_{table}_{event} AFTER {event} ON {table}
         BEGIN UPDATE layout SET generation=generation+1; END;"""

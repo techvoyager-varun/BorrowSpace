@@ -90,7 +90,7 @@ def _cancelled(parent):
     parent.note.setText("Cancelled. No changes made.")
 
 
-def offline(parent, protect=False):
+def offline(parent, protect=False, *, selection=None, destinations=None):
     if not parent.items:
         parent.parent().warn("Add a file to the virtual drive first.")
         return
@@ -102,12 +102,13 @@ def offline(parent, protect=False):
         if protect
         else "Choose the files you need and the devices you’ll carry with this laptop. Borrow Space can copy only the missing parts.",
     )
-    files = form.checklist("Files", parent.items, _file, lambda f: f == parent.files.selected())
+    selected = selection or parent.files.selected()
+    files = form.checklist("Files", parent.items, _file, lambda f: selected and f.id == selected.id)
     devices = form.checklist(
         "Copy destinations" if protect else "Devices to carry",
         [d for d in parent.drives if d.online and (protect or not d.wireless)],
         _describe,
-        lambda d: True,
+        lambda d: destinations is None or d.id in destinations,
     )
     form.finish("Review")
     form.resize(610, 515)
@@ -163,7 +164,11 @@ def offline(parent, protect=False):
         )
         release = button("Release copies", lambda: panel.done(2))
         release.setEnabled(any(p.copies for p in plans))
-        action = button("Prepare and test" if need else "Test now", panel.accept, "dark")
+        action = button(
+            "Prepare and test" if need else ("Test copies" if protect else "Test offline"),
+            panel.accept,
+            "dark",
+        )
         action.setEnabled(not short and all(f.online for f in items))
         panel.body.addWidget(row(button("Close", panel.reject), release, None, action))
         choice = panel.exec()
