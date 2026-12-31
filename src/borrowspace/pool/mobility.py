@@ -186,5 +186,9 @@ def release_copies(pool, item, tick=_ignore):
                 "INSERT INTO garbage SELECT disk,blob,digest FROM copies WHERE file_id=?",
                 (item.id,),
             )
-            db.execute("DELETE FROM copies WHERE file_id=?", (item.id,))
-            layout.dirty(db)
+            if db.execute("DELETE FROM copies WHERE file_id=?", (item.id,)).rowcount:
+                layout.dirty(db)
+                # Keep every replica referenced by the last kit if saving its
+                # replacement fails. Cleanup only runs after this transaction.
+                if pool.automatic:
+                    pool.automatic.save(db)

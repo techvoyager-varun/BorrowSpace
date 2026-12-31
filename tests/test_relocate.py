@@ -2,6 +2,7 @@
 
 import pytest
 
+from borrowspace.pool import mobility
 from borrowspace.pool import relocate as r
 from borrowspace.pool.blocks import BLOCK, OVERHEAD
 from borrowspace.pool.rescue import Rescue
@@ -50,6 +51,61 @@ def test_shrink_existing_and_empty_drive(disks):
     assert app.drives()[1].used == 0
     app.remove_drive(b.id)
     check(app, data, root)
+
+
+def test_return_all_eligible_preserves_protected_files(disks):
+    app, a, b, root = disks
+    protected = add(app, root, "protected.dat", 1, "local")
+    other = add(app, root, "eligible.dat", 1, "local")
+    mobility.prepare(app, protected, {b.id}, protect=True)
+    assert r.preview_return(app, a.id, {b.id}, 2 * UNIT).shortfall == UNIT
+    plan = r.preview_return(app, a.id, {b.id})
+    assert plan.blocked == plan.released == UNIT and plan.shortfall == 0
+    r.give_back(app, a.id, {b.id}, expected=plan)
+    assert app.drives()[0].used == UNIT
+    mobility.verify_set(app, protected, {b.id}, protect=True)
+    check(app, other, root)
+    with pytest.raises(ValueError, match="No eligible"):
+        r.preview_return(app, a.id, {b.id})
+
+
+def test_unrelated_offline_cleanup_does_not_block_swap(disks):
+    app, a, b, root = disks
+    left = add(app, root, "first.dat", 2, "local")
+    right = add(app, root, "second.dat", 2, "spare")
+    shared = root / "temporary"
+    shared.mkdir()
+    host = Host(shared, "127.0.0.1", loopback=True).start()
+    try:
+        third = app.add_wireless(PoolPeer.connect(host.invite, loopback=True))
+        mobility.prepare(app, left, {third.id}, protect=True)
+        app.disconnect(third.id)
+    finally:
+        host.close()
+    mobility.release_copies(app, left)
+    assert app.pending_cleanup() == 2
+    assert r.swap(app, left, right, a.id, b.id) == 4 * UNIT
+    assert app.pending_cleanup() == 2
+    check(app, left, root)
+    check(app, right, root)
+
+
+def test_return_reports_failed_cleanup_for_its_own_blocks(disks, monkeypatch):
+    from borrowspace.pool import store
+
+    app, a, b, root = disks
+    item = add(app, root, "picture.dat", 1, "local")
+
+    def unavailable(*args):
+        raise OSError("Cannot retire the old block")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "retire_block", unavailable)
+        with pytest.raises(OSError, match="retry cleanup"):
+            r.give_back(app, a.id, {b.id})
+    assert app.pending_cleanup() == 1
+    check(app, item, root)
+    assert app.cleanup() == 0
 
 
 def test_cancel_and_encrypted_checkpoint_failure_preserve_map(disks, monkeypatch):

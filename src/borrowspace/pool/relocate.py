@@ -52,6 +52,14 @@ def _plan(db, drives, source, destinations, requested):
         ids.add(ident)
         steps.append((ident, Part(n, disk, blob, length, digest), destination))
         released += size
+    # Zero means every eligible part. An explicit request must still be met
+    # in full, including when a host asks to reclaim a specific amount.
+    if not requested:
+        goal = total - blocked
+        if not goal:
+            raise ValueError(
+                "No eligible parts. Check paused transfers and files with extra copies."
+            )
     return ReturnPlan(
         released, len(ids), tuple(usage.items()), max(0, goal - released), blocked
     ), steps
@@ -97,7 +105,10 @@ def _commit(pool, db, drives, steps, tick, done, total):
         if pool.automatic:
             pool.automatic.save(db)
     _clean(db, pool.peers)
-    if db.execute("SELECT 1 FROM garbage LIMIT 1").fetchone():
+    # An unrelated offline drive may still have obsolete blocks. Only the
+    # parts retired in this batch affect the space we promised to return.
+    retired = {old.blob for _, old, _ in staged}
+    if any(blob in retired for (blob,) in db.execute("SELECT blob FROM garbage")):
         raise OSError(
             "New locations saved. Reconnect the drives and retry cleanup before claiming free space."
         )

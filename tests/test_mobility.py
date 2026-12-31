@@ -182,3 +182,32 @@ def test_destination_must_still_be_reachable_before_commit(library):
         give_back(pool, local.id, {remote.id}, tick=interrupt)
     assert pool.get(item.id) == item
     assert pool.read(item, 0, item.size) == sample.read_bytes()
+
+
+def test_releasing_copies_requires_the_enabled_checkpoint(library, tmp_path):
+    pool, local, remote, sample, _ = library
+    pool.set_policy("local")
+    item = pool.store(sample)
+    m.prepare(pool, item, {remote.id}, protect=True)
+    folder = tmp_path / "kits"
+    folder.mkdir()
+    kit = pool.enable_backups(folder, PASSWORD)
+    away = folder.rename(tmp_path / "unavailable")
+    with pytest.raises((OSError, ValueError)):
+        m.release_copies(pool, item)
+    away.rename(folder)
+    m.verify_set(pool, item, {remote.id}, protect=True)
+    assert not pool.pending_cleanup()
+    restored = Pool(tmp_path / "restored.sqlite")
+    assert restored.recover(kit, PASSWORD, peers={remote.vault_id: remote.peer}) == 1
+    m.verify_set(restored, item, {local.id})
+
+    m.release_copies(pool, item)
+    assert not m.preview(pool, item, {local.id}).copies
+    assert not pool.needs_backup()
+    assert len(list(folder.glob("*.bspool"))) == 2
+    # A stale snapshot still describes the old replicas. Rescue can extract
+    # the complete file from its primaries without claiming those copies exist.
+    output = tmp_path / "rescued"
+    output.mkdir()
+    assert Rescue(kit, PASSWORD).export(item.id, output).read_bytes() == sample.read_bytes()
