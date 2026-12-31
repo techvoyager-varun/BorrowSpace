@@ -149,6 +149,7 @@ the laptop's own space.
 
 | Goal | On the laptop | When finished |
 | --- | --- | --- |
+| Choose a viewer in the development build | Select [Open with…](USING-FILES.md#open-with) and choose an installed app. | Close the viewer, then choose **Unmount** or **Close link**. |
 | Play supported media or view a PDF | Select the file in **Files** and choose **Open in browser**. Try seeking near the end. | Close the tab and choose **Close link**. |
 | Read one file in a desktop app | Choose **Open as folder** and open the read-only file. This requires [rclone and a driver](WIRELESS.md#open-as-folder). | Close the file and choose **Unmount**. |
 | Save directly from another app | Choose **Mount drive** and save in the displayed folder. Review the [driver requirements and limits](VIRTUAL-DRIVE.md#writable-mounts) first. | Finish downloads, close all files, choose **Unmount** and update the library backup. |

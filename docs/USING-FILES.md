@@ -38,15 +38,62 @@ Choose **Refresh**, then **Files → Verify**. Leave encrypted `.bsc` and
 
 [Watch the local drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Watch the wireless walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Back up the library](VIRTUAL-DRIVE.md#recover-the-library)
 
+## Open with
+
+> [!NOTE]
+> This feature is in the development build after 0.6.2. On 0.6.2 use
+> **Open in browser** or [Open as folder](WIRELESS.md#open-as-folder).
+
+1. Connect the storage holding your file. Select one row in **Virtual drive → Files**
+   or in the **Wireless** library. You can also start from **Overview** or the
+   wireless **Read** screen.
+2. Choose **Open with…** or right-click the row and choose **Open with…**.
+   Select a viewer and click **Open**. If your app is missing, use
+   **Choose another app…** and select the installed program.
+3. Keep Borrow Space and the required drives or computers connected. When done,
+   close the file in the viewer. In Virtual drive choose **Unmount** or
+   **Close link**. In Wireless choose **Close file**.
+
+| What you want to do | Which app to choose | What to expect |
+| --- | --- | --- |
+| Watch a video or play music | VLC or mpv marked **Direct stream** | Seek through a private link on this computer. No filesystem driver is needed. |
+| Browse a ZIP and extract a single file | 7-Zip File Manager or another archive browser | Open the archive, select an entry and extract to a separate folder. Some utilities automatically expand entire archives. |
+| Read a PDF or open an image | An installed PDF reader or image viewer | The app sees a read-only file. It can request just the ranges it needs. |
+| Inspect a document or unfamiliar file type | A compatible viewer or trusted editor | Use **Save a copy** for edits, offline access or apps that need a writable folder. |
+
+**Double-click** opens common media and documents with your saved app or the
+system default when available. For archives, choose an app first. Tick
+**Always use this app** to remember it for the extension in Borrow Space.
+To forget it, select the saved app, clear the checkbox and open it once.
+For scripts and unfamiliar formats a saved suggestion still requires confirmation.
+File types without an extension have no saved preference.
+
+### Desktop app requirements
+
+For apps without **Direct stream**, Borrow Space mounts just the selected file
+read-only. This option works without rclone. Install the driver on the computer
+opening the file. The other computer only needs to keep sharing.
+
+| Windows | macOS | Ubuntu |
+| --- | --- | --- |
+| [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2) | [macFUSE](https://macfuse.github.io/) | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` and access to `/dev/fuse` |
+
+Borrow Space reads and verifies blocks on demand. The viewer can read the entire
+file, keep recent items, cache data or write extracted files. Some sandboxed
+apps cannot access a mounted path. Choose a different viewer if needed.
+If a required device goes offline, reads can pause or fail. Reconnect it,
+choose **Refresh** and verify the file before reopening. Keep a separate backup.
+
 ## Read a wireless file
 
 [Connect to the same host folder](WIRELESS.md). Select one file in **Wireless**
-on the borrowing computer and choose **Read** or double-click the row. Keep
+on the borrowing computer and choose **Read** to inspect its contents. Keep
 both computers awake and both apps open.
 
 | To… | Choose |
 | --- | --- |
 | Inspect text or bytes | **Show text** or **Show bytes**. Use **Previous** and **Next** for 4 KiB pages, or enter a decimal byte offset and choose **Go**. |
+| Choose an installed app | [Open with…](#open-with) gives the selected viewer read-only access in the development build. |
 | View a PDF, image or compatible video | **Open in browser**. Accept the temporary link on this computer. Examples include PDF, JPEG, PNG, MP4 and WebM. Playback depends on the browser. |
 | Use a desktop viewer | **Open as folder**. Open the single read-only file with your app. This optional feature requires rclone plus WinFsp on Windows, macFUSE on macOS or FUSE3 with `fusermount3` on Linux. |
 

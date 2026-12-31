@@ -212,6 +212,21 @@ download it or record its name and link. Close viewers, then choose **Close file
 to end access. Closing the file cannot erase a viewer’s history or copies.
 Clipboard managers and clipboard sync can also retain invitations.
 
+### Open with in the development build
+
+The app list comes from this computer. Borrow Space stores a remembered
+extension and app identifier or program path in the local session database.
+It leaves your system defaults unchanged. No viewer preferences are sent to
+the computer sharing space.
+
+Most apps receive a read-only path to one file. The mount worker asks for
+byte ranges over private pipes. No web server is needed for that path.
+**Direct stream** passes the selected player a temporary loopback URL as a
+launch argument. Other local processes may see that URL while it is active.
+Close the viewer, then choose **Close link**, **Unmount** or **Close file**
+in Borrow Space. This ends access through Borrow Space. Viewers can retain
+their own history, downloaded data or extracted files.
+
 ## Other apps and devices
 
 Choose private folders outside shared or synced locations. Borrow Space skips

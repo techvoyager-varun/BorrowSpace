@@ -7,6 +7,15 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
+## Unreleased
+
+- **[Open with](docs/USING-FILES.md#open-with)** lets you choose an installed
+  app for a file in Virtual drive or Wireless. Double-click to use a saved
+  viewer or a compatible system default. Preferences stay on this computer.
+- **Direct stream** opens supported media in VLC or mpv through a temporary
+  local link. Other viewers use a read-only mount containing just one file.
+  Borrow Space never exports a full working copy for either option.
+
 ## [0.6.2](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.2) · 31 December 2026
 
 **Get an update notice when you open Borrow Space.** Review the new version

@@ -112,6 +112,7 @@ A correct transfer cannot tell you whether a download is safe.
 
 | Action | Best for | What you need |
 | --- | --- | --- |
+| [Open with…](USING-FILES.md#open-with) · development build | Choose an app for a single file | VLC or mpv for direct streaming, or a filesystem driver for a read-only file path. |
 | **Open in browser** | Play supported media or view an image, PDF or plain text file | Your browser and its supported codecs. Keep this window open, then choose **Close link**. |
 | **Open as folder** | Open one file read-only in a desktop application | [rclone and a mount driver](WIRELESS.md#open-as-folder). Close the file before choosing **Unmount**. |
 | **Mount drive** | Read and write files directly in the library | A [filesystem driver](#writable-mounts). Any app with access can change or delete files. |

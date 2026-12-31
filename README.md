@@ -74,6 +74,7 @@ one if you've made an extra copy there.
 | Close the host window while the laptop is using it | [Keep sharing](docs/SHARING.md#keep-sharing) leaves a tray icon or a small status window. Keep the computer awake. |
 | Keep a familiar path for a project | [Mount settings](docs/MOUNT.md) can reuse the same mount location. Create and rename nested folders through the writable mount. |
 | Watch a video or skip to a scene | [Open in browser](docs/WIRELESS-DRIVE.md#open-a-file) reads ahead during playback and changes course when you seek. Speed still depends on the network and storage. |
+| Pick an installed player, PDF reader or archive manager | [Open with](docs/USING-FILES.md#open-with) opens one file read-only from Virtual drive or Wireless. Available in the development build after 0.6.2. |
 | Keep room on your laptop | [Balance storage](docs/BALANCE.md) moves eligible parts to destinations you select. Run it once or enable a rule for this session. |
 | Retire a drive or switch to another computer | [Replace device](docs/BALANCE.md#replace-a-device) verifies the new parts before switching. A missing device needs a surviving copy of every part. |
 | Get the next version | Borrow Space [checks GitHub at startup](docs/APP-UPDATES.md#update-from-the-notice) by default. Review the version and size, then choose **Update now**. Automatic downloads are optional. |

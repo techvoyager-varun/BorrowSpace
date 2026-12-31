@@ -105,6 +105,7 @@ See [how much data a seek uses](PERFORMANCE.md#wireless-reads-in-020).
 | I want to… | Choose | What to expect |
 | :--- | :--- | :--- |
 | Inspect any eligible file | **Read** | A 4 KiB page of text or bytes. Enter a byte offset and choose **Go** to jump. |
+| Choose an app in the development build | [Open with…](USING-FILES.md#open-with) | The viewer receives one read-only file or a temporary media link. Use **Close file** to end access. |
 | Check a text file | **Show text** | UTF-8 text. A character split across two pages may display as a replacement character. |
 | Play a video or audio file | **Open in browser** | The default browser can seek in supported formats. A player may buffer ahead. |
 | View a PDF or image | **Open in browser** | Browser support and preferences determine whether it opens or downloads. |
