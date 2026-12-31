@@ -13,6 +13,7 @@ what you noticed.
 [Run the app](#start-the-desktop-app) ·
 [Find the code](#find-the-relevant-code) ·
 [Test transfers](#test-file-transfers) ·
+[Virtual drive](#test-the-virtual-drive) ·
 [Wireless sharing](#test-wireless-sharing) ·
 [Packaging](#check-packaging-changes) ·
 [Website](#work-on-the-website) ·
@@ -32,7 +33,7 @@ what you noticed.
 | Get help with a move | [Common problems](SUPPORT.md) or [Discussions](https://github.com/techvoyager-varun/BorrowSpace/discussions) | The screen title, the last action and what you can still see on each drive. |
 | Report a reproducible bug | [Search issues](https://github.com/techvoyager-varun/BorrowSpace/issues), then choose [Bug report](https://github.com/techvoyager-varun/BorrowSpace/issues/new/choose) | App version, package, OS, filesystems, steps, expected result and what happened. |
 | Suggest a feature | Choose [Feature request](https://github.com/techvoyager-varun/BorrowSpace/issues/new/choose) | The task, where it gets difficult and what a successful result looks like. |
-| Improve a guide | [Installation](docs/INSTALL.md), [working copies](docs/USING-FILES.md) or [wireless sharing](docs/WIRELESS.md) | The step you followed, the exact button label and a clearer instruction. |
+| Improve a guide | [Installation](docs/INSTALL.md), [virtual drive](docs/VIRTUAL-DRIVE.md), [working copies](docs/USING-FILES.md) or [wireless sharing](docs/WIRELESS.md) | The step you followed, the exact button label and a clearer instruction. |
 | Fix a specific problem | [Find the code and tests](#find-the-relevant-code) | A small example that reproduces the problem and passes after the fix. |
 
 **Example report using invented details**
@@ -79,7 +80,9 @@ no spare drive.
 | :--- | :--- | :--- |
 | Explain a skipped file or missing drive | [Volume discovery and scanning](src/borrowspace/storage.py) | [File selection](tests/test_storage.py) · [Unix volumes](tests/test_unix_storage.py) |
 | Improve how whole files fit across drives | [Planner](src/borrowspace/planner.py) | [Exact fits, limits and repeated sizes](tests/test_planner.py) |
-| Change move order, pause or restore | [Engine](src/borrowspace/engine.py) · [File operations](src/borrowspace/transfer.py) | [Groups](tests/test_groups.py) · [Recovery](tests/test_recovery.py) |
+| Change move order, pause or restore | [Engine](src/borrowspace/engine.py) · [File operations](src/borrowspace/transfer.py) | [Groups](tests/test_groups.py) · [Parallel drives](tests/test_parallel_drives.py) · [Recovery](tests/test_recovery.py) |
+| Change virtual drive storage | [Catalog](src/borrowspace/pool/store.py) · [Blocks](src/borrowspace/pool/blocks.py) · [Recovery](src/borrowspace/pool/recovery.py) | [Writes and integrity](tests/test_pool_store.py) · [Catalog recovery](tests/test_pool_recovery.py) |
+| Change downloads or mounted access | [HTTPS importer](src/borrowspace/pool/download.py) · [Mount worker](src/borrowspace/pool/mount.py) · [UI](src/borrowspace/pool/dialog.py) | [HTTPS](tests/test_pool_download.py) · [Mounts](tests/test_pool_mount.py) · [UI](tests/test_pool_dialog.py) |
 | Change saved progress or history | [SQLite journal](src/borrowspace/journal.py) | [Migration and retention](tests/test_journal.py) · [Restart](tests/test_process_recovery.py) |
 | Fix a sorted selection or progress display | [Window](src/borrowspace/window.py) · [Tables](src/borrowspace/views.py) · [Widgets](src/borrowspace/widgets.py) | [Working copies](tests/test_access.py) · [Large lists](tests/test_large_ui.py) |
 | Test a wireless connection or a media seek | [Peer connection](src/borrowspace/wireless/peer.py) · [On-demand access](src/borrowspace/wireless/access.py) | [Pairing and storage](tests/test_wireless_peer.py) · [Reading ranges](tests/test_wireless_access.py) |
@@ -121,6 +124,25 @@ The process tests stop only their own child interpreter. They exercise
 recovery with the drives still powered. They cannot reproduce hardware
 failure or a power cut.
 
+### Test the virtual drive
+
+Use a disposable catalog and generated files. The [virtual drive
+guide](docs/VIRTUAL-DRIVE.md) explains the storage limits and three ways
+to add a file. The [design notes](docs/HOW-IT-WORKS.md#virtual-drive)
+describe when each revision becomes visible.
+
+```sh
+uv run --frozen pytest -q -rs -k pool
+```
+
+| If you change… | Check |
+| --- | --- |
+| Placement or file reads | Use unequal limits. Read across a 1 MiB boundary and check that disconnecting a drive stops access to affected files. |
+| Publishing and cleanup | Interrupt an edit before and after the catalog commit. Reopen the app and check that the previous or new revision is intact. |
+| Direct downloads | Use the local HTTPS fixtures. Check that a truncated body or cancellation leaves no published file. Keep private URLs and query strings out of logs. |
+| Catalog backups | Recover into a fresh empty library. Test a wrong password, missing drive and changed block. Verify that failed recovery leaves the library empty. |
+| A writable mount | Check the [native mount test](docs/BUILD.md#test-the-virtual-drive). Close active files before unmounting. Report the filesystem driver, version and platform. |
+
 ### Test wireless sharing
 
 [Wireless sharing](docs/WIRELESS.md) is optional. Local moves and restores
@@ -152,7 +174,7 @@ to the three paths separated by `;` on Windows or `:` on macOS and Linux.
 Leave it unset for normal runs.
 
 ```sh
-uv run --frozen pytest -q tests/test_sessions.py::test_temporary_volumes
+uv run --frozen pytest -q tests/test_sessions.py::test_temporary_volumes tests/test_pool_store.py::test_real_multi_volume_pool
 ```
 
 Use [compatible volumes](docs/INSTALL.md#choose-compatible-drives) with
@@ -170,9 +192,9 @@ native Qt. The [build guide](docs/BUILD.md) covers local builds.
 | Download | What CI checks |
 | :--- | :--- |
 | Windows x64 Setup | Installs and reinstalls for the runner account, checks the Start shortcut and version, launches the app, then checks uninstall and retention of a test file in app data. |
-| Windows x64 portable ZIP | Compares each extracted file with its installed counterpart by SHA-256. |
+| Windows x64 portable ZIP | Compares each extracted file with its installed counterpart by SHA-256. Tests the writable mount with WinFsp. |
 | macOS universal ZIP | Runs the same archive on Intel and Apple silicon. Checks both architectures, the signature, Cocoa and wireless transfers. Both runners also test 1,024 files on APFS. |
-| Ubuntu 24.04 x64 TAR.GZ | Uses Xvfb for X11 and moves 1,024 files out and back on a temporary ext4 volume. |
+| Ubuntu 24.04 x64 TAR.GZ | Uses Xvfb for X11, tests a writable FUSE 3 mount and moves 1,024 files out and back on a temporary ext4 volume. |
 
 The [installer test](packaging/test_setup.ps1) runs only on disposable
 GitHub-hosted Windows runners. The [Windows build](packaging/build.py)
@@ -198,7 +220,7 @@ npm run dev
 Stop the preview and run `npm run build` followed by `npm test` in `site/`.
 
 - [Browser tests](site/tests/landing.mjs) cover the demo, reduced motion,
-  fallback view, recording and four download links. They also check that
+  fallback view, walkthroughs and four download links. They also check that
   **Check my download** makes no network request after the page loads.
 - [Release tests](site/tests/verify-release.mjs) use generated files. They
   check that missing packages, changed bytes or malformed checksums leave

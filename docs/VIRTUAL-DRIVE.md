@@ -5,15 +5,16 @@
 
 # One file across several drives
 
-**Development preview** · [Run from source](BUILD.md#run-from-source) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
+[Download Borrow Space 0.3.0](INSTALL.md) · [Watch the 21-second walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
 
 Say you have 12 GB free on a laptop and 12 GB on a USB drive. A 20 GB
 video fits across them. Open **Virtual drive**, add both locations and
 download the video there. A player can read it as one file and jump to
 the middle while both drives stay connected.
 
-The [0.2.0 downloads](../README.md#downloads) predate this feature.
-Try the development build with replaceable data first.
+Start with a small, replaceable file. A virtual drive combines space
+without duplicating each part. **Losing a drive can make a whole file
+unreadable.** Keep a separate backup of the actual data.
 
 ![Virtual drive showing an example trail log stored in three parts across two drives](images/virtual-drive.png)
 
@@ -39,11 +40,26 @@ the free space reported for your laptop’s normal Downloads folder.
 4. Open **Files**. Use one of the methods below. Afterward select the file
    and choose **Verify**. Make a [library backup](#recover-the-library).
 
-**Leave extra headroom.** The default limit is 10 GB per drive. For a 20 GB
-file, raise both limits above 10 GB and check actual free space. Each
-volume keeps a 64 MiB reserve. Encryption, filesystem allocation, the
-catalog and temporary blocks during edits need additional room. Two
-folders on the same volume count as one drive.
+### Choose a limit for each drive
+
+The default is **10 GB per drive**. There is no 20 GB file-size limit.
+Borrow Space places alternating blocks of up to 1 MiB on available drives.
+When one reaches its limit, the remaining blocks go to the others. A
+small file can fit entirely on one drive.
+
+| Example file | Laptop limit | External drive limit | Approximate distribution |
+| --- | ---: | ---: | --- |
+| 20 GB video | 11 GB | 11 GB | 10 GB per drive |
+| 20 GB video | 5 GB | 16 GB | 5 GB on the laptop and 15 GB on the external drive |
+| 50 GB archive | 30 GB | 30 GB | 25 GB per drive |
+
+A limit caps usage. It does not reserve space or guarantee that a file
+will fit. Check **Available** on each drive. The app leaves 64 MiB free
+per volume. Encryption, filesystem allocation, the local catalog and
+replacement blocks during edits need additional room. Two folders on
+the same volume share capacity and cannot both be added.
+
+### Add or download a file
 
 | How to add a file | Steps | What stays on the laptop |
 | --- | --- | --- |
@@ -54,7 +70,8 @@ folders on the same volume count as one drive.
 Direct downloads need a public HTTPS address and a server that supplies
 a complete file with a known length. Sign-in pages, streaming sites,
 private network URLs and downloads that require browser cookies are
-unsupported. Check the source and the contents before opening anything.
+unsupported. Choose a filename unique within the library. Check the
+source and the contents before opening anything.
 A correct transfer cannot tell you whether a download is safe.
 
 ## Open a file
@@ -113,6 +130,13 @@ Space open while using it.
    Recover library**. Select your trusted backup and enter the password.
    Recovery verifies each part before saving the catalog. Use only one
    active catalog for the same drives.
+
+The encrypted backup can contain up to 64 MiB of catalog data including
+the encryption overhead. If the library outgrows this limit, preserve
+`pool.sqlite`, keep every storage folder intact and export verified file
+copies to separate storage. A failed backup does not update an earlier one.
+
+## Troubleshooting
 
 | What you see | What to do |
 | --- | --- |

@@ -12,10 +12,28 @@
 
 | Where the file was stored | Start here |
 | --- | --- |
-| Virtual drive in a development build | Preserve the original drives and `pool.sqlite`. [Recover the library](VIRTUAL-DRIVE.md#recover-the-library) from a current `.bspool` file if the catalog was lost. |
+| **Virtual drive** | [Reconnect the original drives](#recover-a-virtual-file) and preserve `pool.sqlite`. Use a current `.bspool` backup if you lost the catalog. |
 | Local drive, same computer and account | [Resume or undo](#resume-or-undo-a-transfer) · [Resolve a conflict](#resolve-a-conflict) |
 | Local drive, original computer or journal unavailable | [Manual recovery from the maps](#manual-recovery) |
 | Another computer through **Wireless** | [Reconnect or recover keys](#recover-wireless-files) · [Check interrupted operations](#after-a-wireless-interruption) |
+
+## Recover a virtual file
+
+Reconnect every drive at its original path or drive letter. Preserve each
+`BorrowSpace-pool-…` folder and the [local catalog](INSTALL.md#where-recovery-data-lives).
+Close any mounted files or viewers before retrying.
+
+| Situation | Next step |
+| --- | --- |
+| A file shows **Offline** | Use **Virtual drive → Refresh**. Once the file is ready, select it and choose **Verify**, then **Save a copy** on separate storage. |
+| A direct HTTPS download or import stopped | Check the list first. Completed files stay in the library. Unfinished direct imports must be restarted. For an existing file, the original stays in place. |
+| An app was writing through a mount | Check the file and any partial download in the application that created it. An interrupted save can leave earlier writes intact. A successful verification alone cannot establish that a download finished. |
+| **Storage** lists obsolete parts | Choose **Retry cleanup** after reconnecting. A changed part can remain in place. Preserve unexpected files while you investigate. |
+| The catalog is missing | Use [Recover library](VIRTUAL-DRIVE.md#recover-the-library) in an empty library with a current `.bspool` backup, its password and all original drives. |
+| A part is missing or damaged | Stop editing. Recover the file contents from an independent copy. An encrypted library backup holds the map and keys only. |
+
+The numbered folders and `RESTORE.json` instructions below apply to
+**Make space**. Virtual drive uses its own catalog.
 
 ## Resume or undo a transfer
 
@@ -55,8 +73,9 @@ when the process exits.
 
 ## After a crash or power loss
 
-Since 0.1.2, local transfers group up to eight small files. Several files
-can have two copies, a stale status or a `.bs-<id>.partial` file at once.
+**Make space** can transfer eight small files together, or two large files
+using different spare drives. Several files can have two copies, a stale
+status or a `.bs-<id>.partial` file at once.
 A partial file may contain incomplete data or part of a recovery map.
 
 On retry, Borrow Space uses saved checksums to compare copies or verify a

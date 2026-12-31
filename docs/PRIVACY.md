@@ -5,18 +5,20 @@
 
 # Privacy in Borrow Space
 
-**Borrow Space 0.2.0 works offline by default.** Scanning, planning and
-moving files between local drives need no network connection. The app has
-no sign-in, analytics or automatic crash reporting. [Wireless](WIRELESS.md)
-is an optional connection between two computers you choose.
+**Borrow Space 0.3.0 works offline by default.** Local moves and virtual
+drive imports work without a network connection. The app has no sign-in,
+analytics or automatic crash reporting. **Download** connects to the
+website you choose. [Wireless](WIRELESS.md) connects two computers on
+your private network.
 
 | Where you put a file | Who can read it |
 | --- | --- |
-| [Local spare drive](#what-stays-on-disk) | Anyone who can read that folder can see the files, their names and the recovery map. |
+| [Make space](#what-stays-on-disk) | Anyone who can read the spare folder can see the files, their names and the recovery map. |
+| [Virtual drive](#virtual-drive) | The local catalog holds names and keys. A storage folder exposes encrypted parts, their sizes and activity. |
 | [Wireless host](#wireless-storage) | The borrower keeps the names and keys. The host stores encrypted files and can see sizes, counts and access patterns. |
 | [Working copy or viewer](#opening-a-wireless-file) | Saved copies are ordinary files. A viewer can keep bytes it reads, even after you disconnect. |
 
-## Virtual drive preview
+## Virtual drive
 
 | Location | What it contains |
 | --- | --- |
@@ -125,8 +127,9 @@ to session history.
 
 The [website demo](https://techvoyager-varun.github.io/BorrowSpace/) uses
 fixed examples. It never opens your files. Reloading resets the simulation.
-Opening **Watch demo** or following a direct video link loads a silent MP4
-from the same site. The homepage does not preload the recording.
+The [original demo](https://techvoyager-varun.github.io/BorrowSpace/#demo)
+and [virtual drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo)
+are silent MP4 recordings served from the same site.
 The site serves its own assets and uses no analytics, tracking pixels or app
 cookies. Its production policy blocks script connections with `connect-src 'none'`.
 
@@ -148,6 +151,9 @@ and Python socket events during startup and a local file transfer.
 [Pairing tests](../tests/test_wireless_peer.py) use loopback connections.
 [Wireless file tests](../tests/test_wireless_library.py) exercise key recovery,
 changed files and on-demand reads.
+[Download tests](../tests/test_pool_download.py) exercise HTTPS with
+generated certificates and disposable data. [Virtual drive tests](../tests/test_pool_store.py)
+cover file verification, cleanup and withholding incomplete imports.
 [Browser tests](../site/tests/landing.mjs) inspect requests and browser
 storage. [Journal tests](../tests/test_journal.py) cover migration, record
 deletion and interrupted transactions. These checks cover specific behaviors

@@ -7,8 +7,9 @@
 
 | Storage | How it works | Where to look |
 | :--- | :--- | :--- |
-| Spare drive | Verified whole files and a local session journal | [Follow a local move](#1-find-a-fit) |
-| Another computer | Encrypted blocks and a private key library | [Wireless transfers](#wireless-transfers) |
+| **Make space** | Whole files, a local session journal and a map on each spare | [Follow a local move](#1-find-a-fit) |
+| **Virtual drive** | Encrypted parts and a catalog that maps each file across local drives | [Follow a virtual file](#virtual-drive) |
+| **Wireless** | Encrypted files on another computer and a private key library on the borrower | [Wireless transfers](#wireless-transfers) |
 
 Follow a single file, `Summer/Trip.mp4`, from the selected folder to a
 spare drive and back. The app can track one active session at a time.
@@ -60,7 +61,7 @@ at home. The local journal tracks progress and checksums.
 ## 3. Copy, verify and release
 
 The [transfer engine](../src/borrowspace/engine.py) handles up to eight files
-of 1 MiB or less together. The development build can process two consecutive
+of 1 MiB or less together. It can also process two consecutive
 larger files together when they use different spare drives. Each
 [file operation](../src/borrowspace/transfer.py) follows the same order.
 
@@ -104,7 +105,7 @@ keeps a limited summary and removes completed file records.
 The [virtual drive](VIRTUAL-DRIVE.md) has its own catalog and never removes
 the source of an import. It can store one logical file in multiple locations.
 
-| Operation | What the development build does |
+| Operation | How Virtual drive handles it |
 | --- | --- |
 | Place | Alternate 1 MiB blocks across available local volumes. Skip a volume when the next block exceeds its limit or free space after the reserve. |
 | Protect | Encrypt with a per-file AES-256-GCM key and a fresh nonce per block. Authenticate the file ID, position, storage ID, block ID and length. Each block adds 28 bytes before filesystem overhead. |

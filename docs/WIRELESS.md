@@ -7,8 +7,13 @@
 
 Use a second computer as temporary storage. Keep a video on the desktop
 in the next room and read it from your laptop, or open one document from
-a large collection. Both computers need [Borrow Space 0.2.0](INSTALL.md)
-and the same trusted private network. Ethernet works too.
+a large collection. Install [Borrow Space 0.3.0](INSTALL.md) on both
+computers and use the same trusted private network. Ethernet works too.
+
+**Wireless stores the complete encrypted file on the host.** The borrower
+can read only the sections it needs. To split a file across your laptop and
+an attached external drive, use [Virtual drive](VIRTUAL-DRIVE.md) instead.
+In 0.3.0, a wireless host cannot be part of a virtual drive.
 
 [Connect](#connect-the-computers) · [Store files](#store-files-and-free-space) · [Read directly](#read-without-restoring) · [Open as folder](#open-as-folder) · [Reconnect](#reconnect-or-change-computers) · [Recover](#when-something-goes-wrong)
 
@@ -121,11 +126,13 @@ reader and browser option work without these components.
 | :--- | :--- |
 | Windows | [WinFsp](https://winfsp.dev/rel/) and `rclone.exe` on PATH |
 | macOS | [macFUSE](https://macfuse.github.io/) and an rclone build that supports mounting |
-| Ubuntu | [FUSE3](https://packages.ubuntu.com/noble/fuse3) with `fusermount3` |
+| Ubuntu | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` from the `fuse3` package |
 
 The folder uses rclone’s [read-only HTTP backend](https://rclone.org/http/)
 on this computer with disk caching disabled. We tested the complete mount
-on Ubuntu under WSL. Native Windows and macOS drivers still need testing.
+on Ubuntu under WSL. These results cover the read-only rclone path.
+The [writable virtual drive](VIRTUAL-DRIVE.md#writable-mounts) uses
+a separate driver integration.
 
 ## Reconnect or change computers
 

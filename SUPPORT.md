@@ -6,12 +6,12 @@
 # Get help with Borrow Space
 
 > [!WARNING]
-> **A transfer stopped or a file appears missing?** Choose **Pause** for
-> a local transfer or **Stop** for a wireless operation. Keep both computers,
-> folders, maps, databases and key backups intact. Start with
-> [local recovery](docs/RECOVERY.md) or [wireless recovery](docs/RECOVERY.md#recover-wireless-files).
+> **A transfer stopped or a file appears missing?** Choose **Pause** or
+> **Stop** if available. Keep the drives, folders, maps, databases and key
+> backups intact. Follow the [recovery guide](docs/RECOVERY.md) for the
+> storage mode you used.
 
-[Installation](#installation) · [Local drives](#local-drives) · [Wireless](#wireless) · [Contact](#contact-the-project)
+[Installation](#installation) · [Make space](#local-drives) · [Virtual drive](#virtual-drive) · [Wireless](#wireless) · [Contact](#contact-the-project)
 
 ## Common problems
 
@@ -19,9 +19,9 @@
 
 | What you see | What to do |
 | --- | --- |
-| I downloaded source code or cannot find the EXE | Download [Windows Setup](docs/INSTALL.md#windows). After installation, search Start for **Borrow Space**. The published 0.2.0 installer uses `BorrowSpace`. |
+| I downloaded source code or cannot find the EXE | Download [Windows Setup](docs/INSTALL.md#windows). After installation, search Start for **Borrow Space**. |
 | Windows portable is missing from Start | [Extract the entire ZIP](docs/INSTALL.md#windows-portable). Right-click the app and choose **Pin to Start**. Leave its folder in place. |
-| Ubuntu has no Applications shortcut | [Launch the extracted app](docs/INSTALL.md#ubuntu). Current packages offer **Guide → Add to Applications**. In the published 0.2.0 archive, launch directly from Files. |
+| Ubuntu has no Applications shortcut | [Launch the extracted app](docs/INSTALL.md#ubuntu). Choose **Guide → Add to Applications**. Keep the extracted folder in place. |
 | Windows cannot start the app | [Check the download](docs/INSTALL.md#verify-the-download). If Windows blocks it, leave protections enabled. For the [portable ZIP](docs/INSTALL.md#windows-portable), extract the whole folder and keep `_internal` beside the executable. |
 | The Mac download will not open | The same ZIP contains code for both processors. The app is not notarized. Leave Gatekeeper on. See [Mac setup](docs/INSTALL.md#macos). |
 | **Checksum mismatch** | Do not open the file. Download the same version again from the [official release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest). If a fresh copy still fails, report the version and package name privately. |
@@ -35,10 +35,24 @@
 | A drive is missing | Reconnect it, open it in File Explorer and choose **Refresh**. A spare must be on a different local volume from the source. Two folders on C: share the same free space. |
 | **Preview moves** is disabled | Choose a source folder. Check the additional GB you entered against usable space on the selected drives. Each spare reserves 64 MiB. |
 | A folder has fewer eligible files than expected | Empty files, hidden items, links and many system or cloud files are skipped. Select a smaller folder if the scan limit was reached. [See limits](SECURITY.md#before-your-first-move). |
-| Files will not fit despite enough total space | A single file cannot span drives. A 13 GB file cannot fit on two drives with 8 GB free each. FAT32 has a per-file limit below 4 GiB. Try a different selection. |
+| Files will not fit despite enough total space | **Make space** moves whole files. Each one must fit on a single spare. To store one file across several drives, choose [Virtual drive](docs/VIRTUAL-DRIVE.md). Imports keep the original. |
 | Small files take longer than a video | Each file needs a flush and a full read-back. Compare the [two-volume measurements](docs/PERFORMANCE.md). |
 | **Resume to verify** or **Needs attention** | Reconnect the same drives and select the row for details. [Resolve the conflict](docs/RECOVERY.md#resolve-a-conflict) before resuming. |
 | **Nothing to restore** but files are still on a spare | Check that you are using the same computer and account. Follow [manual recovery](docs/RECOVERY.md#manual-recovery) if the original journal is unavailable. |
+
+### Virtual drive
+
+[Watch the 21-second example](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Setup and limits](docs/VIRTUAL-DRIVE.md#set-up-the-drive) · [Recover a virtual file](docs/RECOVERY.md#recover-a-virtual-file)
+
+| What you see | What to do |
+| --- | --- |
+| **Virtual drive** is missing | [Install 0.3.0](docs/INSTALL.md). Check that the shortcut points to the updated app. |
+| A download runs out of space | Check **Storage → Available**. **Change limit** can raise the 10 GB default per drive. Use **0** for all available space after the reserve. Leave room for overhead. |
+| The link fails | Choose a direct public HTTPS file link with a known size. Pages requiring sign-in or browser cookies are unsupported. Avoid sharing the URL in reports. |
+| A file shows **Offline** | Reconnect all original drives at their original locations. Choose **Refresh**, then **Verify**. |
+| **Mount drive** fails | Check the [filesystem driver](docs/VIRTUAL-DRIVE.md#writable-mounts). **Open in browser** and **Save a copy** work without it. |
+| An app cannot save an edit | Some editors require subfolders or replacement saves. Use **Save a copy** to edit a separate file outside the virtual drive. |
+| You want to split one file across two computers | In 0.3.0 the virtual drive uses local storage only. **Wireless** stores complete encrypted files on a second computer. |
 
 ### Wireless
 

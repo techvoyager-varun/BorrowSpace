@@ -7,10 +7,26 @@
 
 | Where is your file? | Quickest route |
 | --- | --- |
-| Virtual drive in a development build | [Virtual drive → Files](VIRTUAL-DRIVE.md#open-a-file) opens one file, even when several drives hold its parts. |
+| Virtual drive | [Virtual drive → Files](VIRTUAL-DRIVE.md#open-a-file) opens one file, even when several drives hold its parts. |
 | A local spare drive | [Restore → Save a copy](#find-the-file-in-restore) makes one verified working copy. |
 | Another computer paired through Wireless | [Wireless → Read](#read-a-wireless-file) opens one file on demand while connected. |
-| A drive you have, without the app | [Read the map](#read-the-map-on-each-drive) to find and copy the file manually. |
+| A drive used with Make space, without the app | [Read the map](#read-the-map-on-each-drive) to find and copy the file manually. |
+
+## Use a virtual file
+
+Connect the drives that hold the file and open **Virtual drive → Files**.
+Find the file by name. **Drives** shows how many locations the file needs.
+For **Offline**, reconnect all of them at the original paths and choose
+**Refresh**. Leave the encrypted `.bsc` files in their storage folders.
+
+| Task | What to do |
+| --- | --- |
+| Watch a video or view a PDF | Choose **Open in browser**. After viewing, close the browser tab and choose **Close link**. |
+| Read in a desktop app | Choose **Open as folder** to expose a single read-only file. This option requires [rclone and a driver](WIRELESS.md#open-as-folder). |
+| Keep an offline copy or edit a document | Choose **Save a copy** in a folder with room for the whole file. Changes to the saved copy stay separate. |
+| Save directly from a compatible app | Choose **Mount drive**. Check [writable mount requirements](VIRTUAL-DRIVE.md#writable-mounts) first. Close all files and choose **Unmount** when finished. |
+
+[Watch the virtual drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Back up the library](VIRTUAL-DRIVE.md#recover-the-library)
 
 ## Read a wireless file
 
@@ -189,12 +205,17 @@ opens the file with the matching keys. The host sees an encrypted file.
 
 ## Watch a movie
 
+**Split across local drives?** Open **Virtual drive → Files**. Select
+the movie and choose **Open in browser**. The app decrypts the parts the
+player requests. Seeking works across drive boundaries. Leave all the
+drives connected until you close the player and the link.
+
 **Stored wirelessly?** Try **Read → Open in browser** on the borrower.
 A compatible player can request parts of the video as you seek. For a
 desktop player, try **Open as folder**. If playback stalls or you need
 offline access, choose **Close file → Save a copy**.
 
-**On a local spare drive?** Follow these steps.
+**Moved with Make space?** Follow these steps.
 
 1. Find the video in **Restore** or the drive’s map. In the example above,
    `Summer/Trip.mp4` is in `00000/Trip.mp4` on the portable SSD.

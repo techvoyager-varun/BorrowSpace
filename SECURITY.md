@@ -10,24 +10,27 @@
 > wireless **Free space**, a different device may hold your only working
 > copy. A recovery map or key backup alone cannot replace a lost file.
 
-[Report privately](#report-a-problem-privately) · [Local drives](#before-your-first-move) · [Wireless storage](#wireless-storage) · [Recovery](docs/RECOVERY.md)
+[Report privately](#report-a-problem-privately) · [Make space](#before-your-first-move) · [Virtual drive](#virtual-drive) · [Wireless storage](#wireless-storage) · [Recovery](docs/RECOVERY.md)
 
 ## Report a problem privately
 
 If a file disappears unexpectedly, personal information is exposed or you
 suspect a security flaw, [send a private report on GitHub](https://github.com/techvoyager-varun/BorrowSpace/security/advisories/new).
-Choose **Pause** for a local transfer or **Stop** for a wireless operation.
+Choose **Pause** in Make space or **Stop** in Virtual drive or Wireless
+when available. Close any open files before unmounting.
 Preserve both ends and follow the [recovery guide](docs/RECOVERY.md).
 
 Include the app version, operating system, filesystem types and the last action
 you took. Use generated files to reproduce the problem. Leave out real files,
 personal paths, screenshots with private details, databases, maps and drive
-IDs. Never send an invitation, local viewer link, key backup or password.
+IDs. Never send an invitation, viewer link, private download URL, library
+backup, key backup or password.
 
 ## Before your first move
 
-Local moves work offline. Borrow Space adds no encryption to files on
-spare drives. Anyone with read access can see the files and maps.
+**Make space** works offline and keeps files readable on the spare
+drives. Anyone with read access can see the files and maps. See
+[Virtual drive](#virtual-drive) for encrypted local storage.
 
 1. [Install Borrow Space](docs/INSTALL.md) for your platform. Check the
    filesystem requirements and choose **Try a sample**.
@@ -51,8 +54,9 @@ another computer](docs/USING-FILES.md) for how to copy and edit it safely.
 
 ## How Borrow Space checks each copy
 
-Since 0.1.2, Borrow Space handles up to eight local files of 1 MiB or less
-together. Larger files move individually. Each copy goes through these steps.
+**Make space** handles up to eight files of 1 MiB or less together.
+It can also transfer two larger files together when they use different
+spare drives. Each copy goes through these steps.
 
 1. Write a temporary file, calculate its SHA-256 checksum and flush it to disk.
 2. Save all staged checksums for the group in one durable journal transaction
@@ -67,11 +71,11 @@ or partial files. Keep the local journal and every copy until you verify
 the restore. See [recovery](docs/RECOVERY.md), [privacy](docs/PRIVACY.md)
 and [performance](docs/PERFORMANCE.md) for details.
 
-## Virtual drive preview
+## Virtual drive
 
 - Each file can depend on several local volumes. Keep separate backups of
   both the data and the [library](docs/VIRTUAL-DRIVE.md#recover-the-library).
-- Protect the [local catalog](docs/PRIVACY.md#virtual-drive-preview). It
+- Protect the [local catalog](docs/PRIVACY.md#virtual-drive). It
   holds the keys. Encryption on a spare drive cannot protect a file from
   someone who controls the computer running Borrow Space.
 - Direct HTTPS downloads can contain unsafe content. Use trusted sources.
@@ -81,7 +85,7 @@ and [performance](docs/PERFORMANCE.md) for details.
 
 ## Wireless storage
 
-[Wireless](docs/WIRELESS.md) is optional in 0.2.0. Use two trusted computers
+[Wireless](docs/WIRELESS.md) is optional. Use two trusted computers
 on the same private network. Both machines must be available to read stored
 files. The host can stop sharing, lose the drive or remove stored data.
 

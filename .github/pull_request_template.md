@@ -13,8 +13,11 @@ For a speed claim, include the workload and before-and-after measurements. -->
 
 <!-- Remove this section if unrelated.
 For a transfer, describe which copies remain and how you checked resume or undo.
+For a virtual file, explain what a fresh process sees if the operation stops,
+how you verified the surviving blocks and which drivers you tested.
 For wireless sharing, describe what a receiver can read and what happens
 after stopping the share or losing the connection. -->
 
 - [ ] I checked the text and attachments for personal file names, paths,
-      drive IDs, journals, recovery maps and private sharing details.
+      drive IDs, journals, recovery maps, backup files, private download URLs
+      and sharing details.

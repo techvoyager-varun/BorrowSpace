@@ -1,12 +1,12 @@
 ---
 name: Feature request
-about: Suggest an improvement to planning, moving, sharing or restoring files
+about: Suggest an improvement to virtual drives, transfers, wireless storage or recovery
 title: ""
 ---
 
 <!-- This request is public. For possible data loss or private information
 exposure, use https://github.com/techvoyager-varun/BorrowSpace/security/advisories/new
-instead. Please leave out real paths, device addresses, sharing links and codes. -->
+instead. Leave out real paths, device addresses, backups, private URLs and codes. -->
 
 ## What are you trying to do?
 

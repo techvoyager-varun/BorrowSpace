@@ -5,7 +5,47 @@
 
 # Transfer performance
 
-[Wireless reads](#wireless-reads-in-020) · [Local drives](#local-drives-in-012) · [Recovery checks](#how-recovery-is-tested) · [Run the local benchmark](#reproduce-the-test)
+[Virtual drive](#virtual-drive-in-030) · [Wireless reads](#wireless-reads-in-020) · [Local drives](#local-drives-in-012) · [Recovery checks](#how-recovery-is-tested) · [Run the local benchmark](#reproduce-the-test)
+
+## Virtual drive in 0.3.0
+
+The [virtual drive](VIRTUAL-DRIVE.md) writes encrypted blocks on several
+local drives. A player seeking to the end of a movie can request just the
+blocks covering that range. A player may also read ahead or cache the
+entire file.
+
+### What we measured
+
+During development, a generated **20,000,000,000-byte** stream used
+**19,074 blocks** across two Windows NTFS volumes. The test reopened
+the catalog and read back the whole file. The SHA-256 matched the input.
+
+| Measurement | Result |
+| --- | ---: |
+| Encrypted bytes on the first volume | 10,000,536,348 |
+| Encrypted bytes on the second volume | 9,999,997,724 |
+| Total nonce and authentication tag overhead | 534,072 bytes |
+| Write, flush and read-back verification | 24.89 MiB/s |
+| Read and hash after reopening the catalog | 45.49 MiB/s |
+
+These figures come from one development run before the catalog lookup
+optimization, with other work running on the computer. The byte counts
+exclude filesystem allocation and the catalog. The stream came from
+memory. Use a separate test to measure a USB drive or network download.
+
+### Playback and recovery
+
+| Test | Result |
+| --- | --- |
+| Playback | A generated 12-second H.264 movie occupied nine blocks across two local volumes. After removing the generated source, all 288 decoded frames from the browser link matched the original. |
+| Seeking | A seek to 6.25 seconds returned 72 matching frames. A separate 128 KiB request across a drive boundary matched byte for byte. |
+| Catalog recovery | A fresh library on Ubuntu under WSL recovered 1,024 generated files. All decrypted contents matched the originals. |
+
+The [21-second walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo)
+simulates the controls. To measure your own drives, follow the
+[virtual drive benchmark instructions](BUILD.md#test-the-virtual-drive).
+For the 20 GB workload, append `--bytes 20000000000` and leave more than
+10 GB free on each of two volumes.
 
 ## Wireless reads in 0.2.0
 
@@ -90,6 +130,9 @@ after adding **Save a copy** took 37.972 s out and 32.751 s back.
 | Check | What must be true |
 | :--- | :--- |
 | [Process exits during a move or restore](../tests/test_process_recovery.py) | A fresh Python process can reopen the journal and recover the generated files. |
+| [Parallel transfers to two spares](../tests/test_parallel_drives.py) | Two large files can share a durable checkpoint. Pausing, an interrupted status update or a full destination preserves a complete copy of each. |
+| [Virtual file edit interrupted](../tests/test_pool_store.py) | A fresh process sees one committed revision. Cleanup removes obsolete blocks and preserves the active map. |
+| [Stale or damaged library backup](../tests/test_pool_recovery.py) | Recovery checks each block before committing a catalog. Failure leaves the destination library empty. |
 | [One file fails in a group](../tests/test_groups.py) | Other files can finish. The app keeps a complete copy of each file. |
 | [A user saves a working copy](../tests/test_access.py) | The app checks the staged and published copies. Edits stay separate after restore. |
 | [Desktop selection and progress](../tests/test_large_ui.py) | A 50,000-row synthetic list can be sorted and filtered. Progress updates stay bounded. |
@@ -102,7 +145,8 @@ or a drive losing power.
 
 - Files up to 1 MiB move in groups of at most eight. Workers overlap copy
   and verification while one coordinator commits the staged checksums
-  together. Larger files move individually.
+  together. In 0.1.2, larger files moved individually. Version 0.3.0
+  can pair two consecutive large files using different spare drives.
 - Each file still gets its own SHA-256, flush and read-back. Workers wait
   for a durable checkpoint before publishing new copies. See
   [the transfer sequence](HOW-IT-WORKS.md#3-copy-verify-and-release).
