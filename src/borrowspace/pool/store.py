@@ -19,7 +19,7 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from .. import storage, transfer
+from .. import _database, storage, transfer
 from ..engine import _exclusive
 from ..wireless.library import _check_source, _safe_name, _write_file
 from . import layout, tree
@@ -332,7 +332,19 @@ def _check_wireless_object(drive, blob, length):
 
 
 def _publish(
-    db, drives, ident, name, size, secret, parts, old=None, start=0, end=None, *, tick=_ignore
+    db,
+    drives,
+    ident,
+    name,
+    size,
+    secret,
+    parts,
+    old=None,
+    start=0,
+    end=None,
+    *,
+    tick=_ignore,
+    change=None,
 ):
     used = set()
     for part in parts:
@@ -360,7 +372,9 @@ def _publish(
                 used.add(disk)
     for disk in used:
         drives[disk].check()
-    with db:
+    # Edits retire blocks used by the previous recovery kit. Keep the
+    # transaction open until the new map has been staged successfully.
+    with change if change is not None else db:
         if old is None:
             db.execute(
                 "INSERT INTO files VALUES(?,?,?,?,?,?,1)",
@@ -497,6 +511,7 @@ class Pool:
 
             db.executescript(layout.SCHEMA + JOB_SCHEMA + tree.SCHEMA)
             self.kit_error = layout.cleanup_held(db)
+        _database.persist_directory(self.path)
 
     @property
     def policy(self):
@@ -520,9 +535,7 @@ class Pool:
     @contextmanager
     def _db(self):
         with self._guard, closing(sqlite3.connect(self.path)) as db:
-            db.execute("PRAGMA foreign_keys=ON")
-            db.execute("PRAGMA synchronous=FULL")
-            db.execute("PRAGMA secure_delete=ON")
+            _database.configure(db)
             yield db
 
     @contextmanager
@@ -910,7 +923,7 @@ class Pool:
         with self._writer() as db:
             for _ in self._chunks(db, item, _ignore):
                 pass
-            with db:
+            with self._verified_change(db):
                 _retire(db, item.id, 0, item.parts)
                 db.execute("DELETE FROM files WHERE id=?", (item.id,))
 
@@ -1001,7 +1014,19 @@ class Pool:
             parts = _stage(
                 db, drives, item.id, key, start, min(size, stop * BLOCK), retired, chunks(), _ignore
             )
-            return _publish(db, drives, item.id, item.name, size, key, parts, item, start, end)
+            return _publish(
+                db,
+                drives,
+                item.id,
+                item.name,
+                size,
+                key,
+                parts,
+                item,
+                start,
+                end,
+                change=self._verified_change(db),
+            )
 
     def backup(self, target, password):
         from .recovery import backup

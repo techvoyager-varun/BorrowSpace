@@ -17,7 +17,7 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from .. import storage
+from .. import _database, storage
 from ..transfer import (
     Conflict,
     _read,
@@ -299,12 +299,12 @@ class Library:
                 vault TEXT, oid TEXT PRIMARY KEY, name TEXT, size INTEGER, key BLOB,
                 digest TEXT, sealed TEXT, mtime INTEGER, source TEXT, inode TEXT,
                 volume TEXT, backed_up INTEGER)""")
+        _database.persist_directory(self.path)
 
     @contextmanager
     def db(self):
         with closing(sqlite3.connect(self.path)) as db:
-            db.execute("PRAGMA synchronous=FULL")
-            db.execute("PRAGMA secure_delete=ON")
+            _database.configure(db)
             with db:
                 yield db
 
@@ -413,6 +413,9 @@ class Library:
             for data in _verified_chunks(peer, item, tick):
                 if source.read(len(data)) != data:
                     raise Conflict("Local and wireless files differ. Both were kept.")
+            # The last read may have completed before a long progress
+            # callback or disconnect. Confirm the host still has this object.
+            peer.read(item.oid, wire_size(item.size), 0)
             if storage.volume_key(path) != item.volume:
                 raise Conflict("The source drive changed.")
             _unchanged(path, source, info)
@@ -439,12 +442,17 @@ class Library:
         self._require(peer, item)
         path = Path(local)
         _check_source(path)
-        with _read(path) as (stream, info):
+        volume = storage.volume_key(path)
+        with _read(path, durable=True) as (stream, info):
             if (
                 info.st_size != item.size
                 or hashlib.file_digest(stream, "sha256").hexdigest() != item.digest
             ):
                 raise Conflict("The local file does not match. The wireless copy was kept.")
+            sync_file(stream)
+            _sync_dir(path.parent)
+            if storage.volume_key(path) != volume:
+                raise Conflict("The local drive changed. The wireless copy was kept.")
             _unchanged(path, stream, info)
             peer.remove(item.oid, item.sealed)
         with self.db() as db:
