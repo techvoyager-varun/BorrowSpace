@@ -1,10 +1,12 @@
 """Render the simulated Virtual drive walkthrough using Borrow Space's Qt controls.
 
-Run on Windows with FFmpeg on PATH. Only the hidden Qt widgets are rendered.
+Run on Windows with FFmpeg on PATH. Pass --wireless-still for just the
+Storage screenshot without FFmpeg. Only the hidden Qt widgets are rendered.
 Drive paths, capacities, progress and file data are fictional. The example
 cannot download a file, start a browser, or read the desktop.
 """
 
+import argparse
 import math
 import os
 import subprocess
@@ -31,7 +33,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 from borrowspace import storage
 from borrowspace.journal import Journal
 from borrowspace.pool import dialog
-from borrowspace.pool.blocks import BLOCK, OVERHEAD
+from borrowspace.pool.blocks import BLOCK, OVERHEAD, WIRELESS, Drive
 from borrowspace.views import GB
 from borrowspace.widgets import ASSETS
 from borrowspace.window import Window
@@ -119,6 +121,7 @@ class ExamplePool:
     """Alternate blocks between the two sample drives. Round only the on-screen meters."""
 
     def __init__(self, path):
+        self.peers = {}
         self.folders = []
         self.ready = False
 
@@ -134,7 +137,15 @@ class ExamplePool:
             used = sizes[index] if self.ready else 0
             drives.append(
                 SimpleNamespace(
-                    id=index, folder=folder, online=True, limit=limit, used=used, free=limit - used
+                    id=index,
+                    folder=folder,
+                    online=True,
+                    limit=limit,
+                    used=used,
+                    free=limit - used,
+                    wireless=False,
+                    label=str(folder),
+                    vault_id="",
                 )
             )
         return drives
@@ -144,6 +155,15 @@ class ExamplePool:
 
     def pending_cleanup(self):
         return 0
+
+    def close(self):
+        pass
+
+    def reader(self, item):
+        return SimpleNamespace(read=lambda offset, length: b"", close=lambda: None)
+
+    def affected(self, drive_id):
+        return self.items()
 
     def add_drive(self, path, limit):
         self.folders.append((path, limit))
@@ -313,6 +333,24 @@ class Walkthrough:
     def change(self, t, duration=0.16, overlay=None):
         self.wait()
         self.shots.append((t, duration, image(self.drive), overlay))
+
+    def wireless_still(self):
+        """Show a fictional Storage panel without a real host, invitation or network."""
+        self.wait()
+        d = self.drive
+        d.resize(938, 656)
+        d.limit.setValue(15)
+        local = Drive("1" * 32, Path("C:/Laptop space"), 5 * GB, 0, 5 * GB, True, "local")
+        remote = Drive("2" * 32, None, 15 * GB, 0, 15 * GB, True, WIRELESS + "a1b2c3d4" * 4)
+        with patch.object(d.pool, "drives", return_value=[local, remote]):
+            d.refresh(
+                "Computer connected. Back up your updated library in Recovery.", drive_id=remote.id
+            )
+            self.wait()
+        d.tabs.button(1).clearFocus()
+        assert d.locations.selected() == remote and d.connection.isVisible()
+        if not image(d).save(str(PREVIEW.with_name("wireless-drive.png"))):
+            raise OSError("Failed to render wireless-drive.png")
 
     def move(self, start, end, point, click=False):
         self.moves.append((start, end, point))
@@ -515,6 +553,11 @@ def animated_preview(movie, preview):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--wireless-still", action="store_true", help="Only render wireless-drive.png"
+    )
+    args = parser.parse_args()
     if os.name != "nt" or os.environ.get("QT_QPA_PLATFORM") == "offscreen":
         raise SystemExit("Use Qt's Windows platform for system fonts.")
     app = QApplication([])
@@ -533,6 +576,12 @@ def main():
         drive.resize(880, 624)
         floating(drive)
         film = Walkthrough(drive)
+        if args.wireless_still:
+            film.wireless_still()
+            drive.reject()
+            window.close()
+            app.processEvents()
+            return
         film.scenes()
         film.wait()
         assert drive.pages.currentIndex() == 2
