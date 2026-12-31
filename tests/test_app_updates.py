@@ -184,9 +184,36 @@ def test_close_waits_for_worker_and_discards_late_results(qtbot, monkeypatch, tm
     monkeypatch.setattr(check, "latest", lambda cancel: hold.wait(3) and original())
     w.updates.check()
     assert not w.close()
+    assert not w.base.isEnabled() and not w.updates.daily.isActive()
     hold.set()
     qtbot.waitUntil(lambda: not w.isVisible())
     assert not w.updates.job and not w.updates.work and not w.updates.release
+
+
+def test_deferred_close_cannot_cancel_a_new_transfer(qtbot, tmp_path, monkeypatch, service):
+    from types import SimpleNamespace
+
+    w = Window(Journal(tmp_path / "sessions.sqlite"), animate=False)
+    qtbot.addWidget(w)
+    w.show()
+    waiting, resume = Event(), Event()
+
+    def stalled(cancel):
+        waiting.set()
+        resume.wait(5)
+
+    monkeypatch.setattr(check, "latest", stalled)
+    w.updates.start()
+    qtbot.waitUntil(waiting.is_set)
+    assert not w.close() and not w.base.isEnabled()
+    # Model a transfer already queued before the UI was disabled.
+    w.task_page("Copying files")
+    w.worker = SimpleNamespace(stop=Event())
+    resume.set()
+    qtbot.waitUntil(lambda: w.updates.job is None)
+    assert w.isVisible() and not w.worker.stop.is_set()
+    assert w.base.isEnabled() and w.updates.daily.isActive() and not w.updates.closing
+    w.busy, w.worker = False, None
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows uses the Setup program")

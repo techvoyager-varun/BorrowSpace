@@ -235,7 +235,17 @@ class Updates(QObject):
                 return
         self.changed.emit()
         if self.closing:
-            self.window.close()
+            # Do not route a deferred close through Window.closeEvent if a
+            # different task has started. That event also pauses transfers.
+            self.closing = False
+            self.window.base.setEnabled(True)
+            if (
+                self.window.busy
+                or getattr(self.window, "background_sharing", None) is not None
+                or QApplication.activeModalWidget() is not None
+                or not self.window.close()
+            ):
+                self.daily.start()
 
     def discard_download(self):
         work, self.work = self.work, None
@@ -248,11 +258,12 @@ class Updates(QObject):
     def request_close(self):
         if self.installing:
             return False
+        self.daily.stop()
         if not self.job:
-            self.daily.stop()
             self.discard_download()
             return True
         self.closing = True
+        self.window.base.setEnabled(False)
         self.cancel()
         return False
 
