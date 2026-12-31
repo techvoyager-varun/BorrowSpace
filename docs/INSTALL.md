@@ -57,10 +57,14 @@ before opening or extracting it.
 | Make room for an update | **[Update calculator](UPDATES.md)** estimates how much to [move](#make-room-for-an-update) and whether the files will fit afterward. |
 | Keep whole files on a second computer | **[Wireless](WIRELESS.md)** stores each complete encrypted file on the host. |
 
-**Open with… on Windows needs no separate WinFsp installation.** For an app
-that needs a file path, Windows can cache the entire file in a temporary
-folder on a local NTFS disk. Borrow Space uses WinFsp if already installed.
-On macOS and Linux, read-only paths require [macFUSE or FUSE 3](USING-FILES.md#desktop-app-requirements).
+**Open one file on Windows.** Choose **Open with…** and select an installed
+viewer. You can skip **Mount drive**. If the viewer needs a file path,
+Windows 10 and 11 can use built-in Cloud Files support. This requires a
+temporary folder on a local, fixed NTFS drive outside synced folders.
+Windows may cache the entire file there.
+
+On macOS and Linux, read-only paths require
+[macFUSE or FUSE 3](USING-FILES.md#desktop-app-requirements).
 
 **Direct stream** in a supported browser, VLC or mpv, **Open in browser**,
 downloads and imports work without a filesystem driver. On all platforms,

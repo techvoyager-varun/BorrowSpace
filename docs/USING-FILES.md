@@ -43,8 +43,8 @@ Choose **Refresh**, then **Files → Verify**. Leave encrypted `.bsc` and
 
 [Watch the 0.7.0 walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo) · [Download the MP4](https://techvoyager-varun.github.io/BorrowSpace/open-with.mp4) · [Still downloading?](TRANSFERS.md#already-downloading-in-another-app)
 
-Use an installed app to read one stored file. **On Windows you can use
-Open with… without installing WinFsp.** Check [temporary disk use](#desktop-app-requirements)
+Use an installed app to read one stored file. **Windows can open a file
+without a separate driver.** Check [temporary disk use](#desktop-app-requirements)
 before opening large files. For files moved with **Make space**, use
 [Restore → Save a copy](#find-the-file-in-restore).
 
@@ -87,9 +87,9 @@ media. If the chooser appears, review the access method before opening.
 - To switch once, use **Open with…** and leave the new app unchecked. To
   clear a preference, select the **Saved** app, clear its checkbox and
   open it once. Your system defaults stay the same.
-- Without WinFsp, Windows shows the picker before using a temporary file
-  unless you have already saved a viewer for that extension. **Save and
-  open…** keeps existing preferences and always asks for a destination.
+- For a temporary Windows file, Borrow Space asks you to choose a viewer
+  unless you saved one for that extension. **Save and open…** keeps existing
+  preferences and always asks for a destination.
 
 ### Desktop app requirements
 
@@ -100,17 +100,19 @@ file. A host only needs to keep sharing.
 
 | Platform | What to select manually | What provides a read-only path |
 | --- | --- | --- |
-| Windows x64 | The viewer’s `.exe`, such as `7zFM.exe` | Built-in Windows Cloud Files support and a local NTFS temporary folder. Borrow Space prefers [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2) if installed. |
+| Windows x64 | The viewer’s `.exe`, such as `7zFM.exe` | Built-in Windows Cloud Files support. The temporary folder must be on a fixed local NTFS drive outside synced folders. |
 | macOS | The `.app` bundle in Applications | [macFUSE](https://macfuse.github.io/) |
 | Ubuntu | The executable, often in `/usr/bin` | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` and access to `/dev/fuse` |
 
-**Windows without WinFsp.** Windows requests data as the viewer reads
-the file. This uses your local temporary folder and requires no cloud
-account or upload. Windows may cache **the entire file** there in readable
-form. Close the viewer and end access to remove the temporary file. A
-crash or a busy file can [leave cached data behind](PRIVACY.md#open-with).
-If local space is tight, look for **Direct stream** or use WinFsp for a
-read-only path without the Windows file cache. Viewers can still cache data.
+**Windows temporary files.** Windows requests data as the viewer reads
+the file. No cloud account or upload is involved. Allow room for **the
+entire file** in your temporary folder because Windows may cache it there
+in readable form. Close the viewer and end access to remove the temporary
+file. A crash or a busy file can [leave cached data behind](PRIVACY.md#open-with).
+
+If you already have a compatible Windows filesystem driver, Borrow Space
+uses it for a read-only mount instead. If local space is tight, look for
+**Direct stream**. Viewers can still cache data.
 
 **Open with…** works without rclone. [Open as folder](WIRELESS.md#open-as-folder)
 needs rclone and a driver. [Mount drive](VIRTUAL-DRIVE.md#writable-mounts)
