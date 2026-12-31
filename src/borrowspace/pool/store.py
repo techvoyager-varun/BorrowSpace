@@ -1,4 +1,4 @@
-"""Local catalog for a flat, seekable, encrypted multi-volume drive.
+"""Local catalog for a seekable, encrypted multi-volume drive.
 
 Only the catalog publishes writes. Until a transaction commits, new blocks are
 disposable and the previous revision remains intact. No source file is retired.
@@ -11,7 +11,6 @@ import secrets
 import sqlite3
 import threading
 import time
-import unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
@@ -23,7 +22,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from .. import storage, transfer
 from ..engine import _exclusive
 from ..wireless.library import _check_source, _safe_name, _write_file
-from . import layout
+from . import layout, tree
 from .blocks import (
     BLOCK,
     MAX_SIZE,
@@ -41,6 +40,7 @@ from .blocks import (
     space_error,
     write_block,
 )
+from .tree import fold_name
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS members (
@@ -80,18 +80,6 @@ CREATE TRIGGER IF NOT EXISTS retired AFTER DELETE ON parts BEGIN
     DELETE FROM coverage WHERE file_id=OLD.file_id AND disk=OLD.disk AND blocks=0;
 END;
 """
-_TEMP = {".partial", ".part", ".crdownload", ".download"}
-
-
-def fold_name(name):
-    # A browser can create a temporary download, but cannot disguise an executable.
-    if isinstance(name, str) and Path(name).suffix.lower() in _TEMP:
-        _safe_name(name[: -len(Path(name).suffix)])
-        if len(name.encode()) > 255:
-            raise ValueError("Choose a shorter name.")
-    else:
-        _safe_name(name)
-    return unicodedata.normalize("NFC", name).casefold()
 
 
 def _count(size):
@@ -221,8 +209,10 @@ def _parts(db, item, start=0, end=None):
         yield Part(*row)
 
 
-def _new_name(db, name, ident=None):
-    folded = fold_name(name)
+def _new_name(db, name, ident=None, *, nested=False):
+    folded = tree.key(name) if nested else fold_name(name)
+    if db.execute("SELECT 1 FROM directories WHERE folded=?", (folded,)).fetchone():
+        raise FileExistsError(errno.EEXIST, "A folder with this name already exists.")
     if db.execute("SELECT 1 FROM transfer_jobs WHERE folded=?", (folded,)).fetchone():
         raise FileExistsError(errno.EEXIST, "A transfer already uses this name.")
     row = db.execute("SELECT id FROM files WHERE folded=?", (folded,)).fetchone()
@@ -328,7 +318,7 @@ def _publish(db, drives, ident, name, size, secret, parts, old=None, start=0, en
         if old is None:
             db.execute(
                 "INSERT INTO files VALUES(?,?,?,?,?,?,1)",
-                (ident, name, fold_name(name), size, time.time_ns(), secret),
+                (ident, name, tree.key(name), size, time.time_ns(), secret),
             )
         else:
             _retire(db, ident, start, end)
@@ -425,7 +415,7 @@ class Pool:
                 os.close(fd)
         with self._db() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 3:
+            if version > tree.VERSION:
                 raise ValueError("Update Borrow Space before opening this virtual drive.")
             if not version:
                 db.executescript(
@@ -442,7 +432,7 @@ class Pool:
 
             from .jobs import SCHEMA as JOB_SCHEMA
 
-            db.executescript(layout.SCHEMA + JOB_SCHEMA)
+            db.executescript(layout.SCHEMA + JOB_SCHEMA + tree.SCHEMA)
             self.kit_error = layout.cleanup_held(db)
 
     @property
@@ -707,7 +697,7 @@ class Pool:
 
     def lookup(self, name):
         with self._db() as db:
-            row = db.execute("SELECT id FROM files WHERE folded=?", (fold_name(name),)).fetchone()
+            row = db.execute("SELECT id FROM files WHERE folded=?", (tree.key(name),)).fetchone()
             if not row:
                 raise FileNotFoundError(errno.ENOENT, "File not found.")
             return _get(db, _read_members(db, self.peers, row[0]), row[0], self._availability)
@@ -769,8 +759,9 @@ class Pool:
                 pass
 
     def save(self, item, directory, tick=_ignore, *, checking=None):
-        _safe_name(item.name)
-        target = Path(directory) / item.name
+        # Save a copy exports only this file, never an arbitrary parent path.
+        tree.key(item.name)
+        target = Path(directory) / _safe_name(item.name.rsplit("/", 1)[-1])
         digest = hashlib.sha256()
         with self._db() as db:
 
@@ -825,9 +816,11 @@ class Pool:
                 _retire(db, item.id, 0, item.parts)
                 db.execute("DELETE FROM files WHERE id=?", (item.id,))
 
-    def create(self, name):
+    def create(self, name, *, nested=False):
         with self._writer() as db:
-            _new_name(db, name)
+            if nested:
+                name = tree.destination(db, name)
+            _new_name(db, name, nested=nested)
             drives = _members(db, self.peers)
             if not any(d.online for d in drives.values()):
                 raise OSError("Add or reconnect a storage drive first.")
@@ -835,11 +828,17 @@ class Pool:
                 db, drives, secrets.token_hex(16), name, 0, AESGCM.generate_key(bit_length=256), []
             )
 
-    def rename(self, item, new_name):
+    def rename(self, item, new_name, *, nested=False):
         with self._writer() as db:
             drives = _members(db, self.peers)
             _require(db, drives, item)
-            folded = _new_name(db, new_name, item.id)
+            if nested:
+                new_name = tree.destination(db, new_name)
+            if item.name.lower().endswith(".bsfolder") and not new_name.lower().endswith(
+                ".bsfolder"
+            ):
+                raise ValueError("Keep the .bsfolder extension on folder snapshots.")
+            folded = _new_name(db, new_name, item.id, nested=nested)
             with db:
                 db.execute(
                     "UPDATE files SET name=?,folded=?,version=version+1 WHERE id=?",

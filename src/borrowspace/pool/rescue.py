@@ -7,7 +7,7 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from .. import transfer
+from .. import storage, transfer
 from ..wireless.library import _safe_name, _write_file
 from .blocks import BLOCK, Part, check_id, read_block
 from .recovery import _INVALID, _check_copies, _digest, _drives, _files, _integer, _snapshot
@@ -148,8 +148,21 @@ class Rescue:
 
     def export(self, ident, folder, tick=_ignore):
         name, size, _ = self.files[ident]
-        _safe_name(name)
-        target = Path(folder) / name
+        # Keep duplicate leaf names distinct. Only validated, portable catalog
+        # components may become directories inside the chosen export folder.
+        target = Path(folder)
+        storage.validate_path(target)
+        if not target.is_dir() or storage.in_storage(target):
+            raise ValueError("Choose an existing folder outside Borrow Space storage.")
+        *parents, leaf = name.split("/")
+        for component in parents:
+            target /= _safe_name(component)
+            storage.validate_path(target)
+            if storage.in_storage(target):
+                raise ValueError("Choose a folder outside Borrow Space storage.")
+            target.mkdir(mode=0o700, exist_ok=True)
+            storage.validate_path(target)
+        target /= _safe_name(leaf)
         digest = hashlib.sha256()
 
         def chunks():

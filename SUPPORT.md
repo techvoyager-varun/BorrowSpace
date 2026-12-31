@@ -53,7 +53,7 @@
 | The link fails | Choose a direct public HTTPS file link with a known size. Pages requiring sign-in or browser cookies are unsupported. Avoid sharing the URL in reports. |
 | A file shows **Offline** | Use **Files → Check access** to identify missing parts. Reconnect the required locations, choose **Refresh**, then **Verify**. |
 | **Mount drive** fails | Check the [filesystem driver](docs/VIRTUAL-DRIVE.md#writable-mounts). **Open in browser** and **Save a copy** work without it. |
-| An app cannot save an edit | Some editors require subfolders or replacement saves. Use **Save a copy** to edit a separate file outside the virtual drive. |
+| An app cannot save an edit | Some editors require hidden lock files or replacement saves. Use **Save a copy** to edit locally. See [mount troubleshooting](docs/MOUNT.md#when-something-gets-in-the-way). |
 | You want to split one file across two computers | Use **Wireless → Share space** on the host and **Virtual drive → Storage → Add computer** on the borrower. [Follow the setup guide](docs/WIRELESS-DRIVE.md). |
 | A shared computer went to sleep | Wake it and choose **Refresh**. If needed, share the original folder again and [reconnect the existing location](docs/WIRELESS-DRIVE.md#reconnect-a-computer). |
 | Exactly 5 GB plus 15 GB will not fit a 20 GB download | Encryption and block rounding use space too. Allow 16 GB on the second computer and leave extra free space on both drives. Hover over the available space for the maximum new file size. |

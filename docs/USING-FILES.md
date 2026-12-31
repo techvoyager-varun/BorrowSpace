@@ -261,8 +261,8 @@ playback.
 ## Games and saved progress
 
 A virtual drive can hold individual exports such as a replay or a screenshot.
-The writable mount supports files at the top level only. A game that needs
-subfolders, executable files or a launcher cannot run from it.
+The [writable mount](MOUNT.md) lets you organize them in folders. Games
+that need executables, live saves or a launcher require their normal storage.
 
 - **Installed game** — Use the launcher’s supported move, install or restore
   feature. Copying selected files can break an installation. Borrow Space

@@ -126,10 +126,18 @@ before reopening the file.
 
 ### Writable mounts
 
-The mounted folder is experimental. It supports regular files at the top
-level, random reads and writes, truncation, and renaming to an unused name.
-Choose **Mount drive** to open the folder in your file manager. Keep Borrow
-Space open while using it.
+Choose **Mount drive** to open the experimental writable drive in your
+file manager. Create nested folders, copy files, seek within them or move
+them to an unused path. Keep Borrow Space open while using the drive.
+
+Choose **Tools → Mount settings** to [keep the same folder path or mount
+at app launch](MOUNT.md). Automatic mounting waits for all storage.
+You still unlock trusted computers yourself.
+
+> [!IMPORTANT]
+> Creating the first folder upgrades the library to format 4. Versions
+> before 0.6.0 cannot reopen it. Save a recovery kit and an independent
+> backup before creating folders. Save a fresh kit after unmounting.
 
 | Operating system | Separate driver for **Mount drive** |
 | --- | --- |
@@ -140,9 +148,9 @@ Space open while using it.
 - Files with extra copies are read-only for content changes.
   [Release copies](STORAGE-TOOLS.md#keep-an-extra-copy) only after
   reconnecting the originals and checking your independent backup.
-- The library has a single namespace. Names that differ only in case can
-  conflict. Temporary download suffixes such as `.part` are supported.
-- Subfolders, links, executables and replacing an existing file by rename
+- Names that differ only in case conflict within the same folder.
+  Temporary download suffixes such as `.part` are supported.
+- Links, executables and replacing an existing file by rename
   are unsupported. Installed games and applications need their normal
   storage. An editor that saves via a replacement file may fail. Use
   **Save a copy** for that workflow.

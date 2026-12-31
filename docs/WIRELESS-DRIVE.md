@@ -53,6 +53,11 @@ free space. Leave extra room for the filesystem, catalog and other apps.
 | 4 | Laptop | Stay in **Virtual drive → Storage**. Set **Limit** to **16 GB** and choose **Add computer**. Paste the complete `BS1` invitation and choose **Connect**. |
 | 5 | Both | Check that the computer shows **Connected**. Select its row on the laptop and compare the **Storage ID** with the one on the sharing computer. |
 
+To skip copying the code in steps 3 and 4, choose **Make visible** on the
+other computer, then [Add computer → Find nearby](SHARING.md#connect-nearby)
+on the laptop. Check the full comparison code on both screens. Once
+connected, the other computer can [keep sharing in the background](SHARING.md#keep-sharing).
+
 **[Wireless → Connect](WIRELESS.md)** on the laptop opens the separate whole-file library.
 If you used it by mistake, disconnect, start sharing again from the same
 folder and use the fresh invitation in **Virtual drive → Storage**.
@@ -154,9 +159,9 @@ Anyone on the laptop with a working link can read the file until you close
 the link.
 
 The experimental writable mount gives apps permission to change or delete
-library files. It supports individual files at the top level. Installed
-games, subfolders and editors that replace files by renaming over them
-need a different location.
+library files. Use [nested folders and a saved path](MOUNT.md) for
+ordinary files. Keep installed games and editors that require replacement
+saves on their usual storage.
 
 ## Reconnect a computer
 

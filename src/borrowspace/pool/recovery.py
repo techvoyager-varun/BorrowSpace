@@ -13,13 +13,15 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from .. import storage, transfer
 from ..wireless.library import _backup_cipher, _write_file
+from . import tree
 from .blocks import BLOCK, MAX_SIZE, OVERHEAD, WIRELESS, Part, check_id, discover, read_block
 from .layout import mark_saved
-from .store import _upgrade, fold_name
+from .store import _upgrade
 
 MAGIC = b"Borrow Space pool v1\n"
 MIXED_MAGIC = b"Borrow Space pool v2\n"
 COPIES_MAGIC = b"Borrow Space pool v3\n"
+TREE_MAGIC = b"Borrow Space pool v4\n"
 MAX_BACKUP = 64 * 1024**2
 _ENVELOPE = len(MAGIC) + 16 + 12 + 16  # Salt, nonce and authentication tag.
 _INVALID = "Invalid virtual drive backup. Check the password and recovery file."
@@ -37,12 +39,18 @@ def _has_copies(db):
     return db.execute("SELECT 1 FROM copies LIMIT 1").fetchone() is not None
 
 
+def _has_directories(db):
+    return db.execute("SELECT 1 FROM directories LIMIT 1").fetchone() is not None
+
+
 def _catalog(db):
     """Bound the export while building the JSON tables, even on a huge drive."""
     data = bytearray(b"[")
     queries = _TABLES
-    if _has_copies(db):
+    if _has_copies(db) or _has_directories(db):
         queries += ("SELECT file_id,number,disk,blob,length,digest FROM copies ORDER BY rowid",)
+    if _has_directories(db):
+        queries += ("SELECT name,mtime FROM directories ORDER BY rowid",)
     for index, query in enumerate(queries):
         data.extend(b",[" if index else b"[")
         for n, row in enumerate(db.execute(query)):
@@ -72,6 +80,8 @@ def backup(db, target: Path, password: str, staged=False):
     cipher = _backup_cipher(password, salt)
     mixed = db.execute("SELECT 1 FROM members WHERE volume LIKE 'wireless:%'").fetchone()
     magic = COPIES_MAGIC if _has_copies(db) else MIXED_MAGIC if mixed else MAGIC
+    if _has_directories(db):
+        magic = TREE_MAGIC
     encoded = magic + salt + nonce + cipher.encrypt(nonce, _catalog(db), magic)
     if len(encoded) > MAX_BACKUP:
         raise ValueError("The virtual drive catalog exceeds the 64 MiB backup limit.")
@@ -88,6 +98,7 @@ def _snapshot(path, password):
             MAGIC,
             MIXED_MAGIC,
             COPIES_MAGIC,
+            TREE_MAGIC,
         ):
             raise ValueError(_INVALID)
         salt, nonce = stream.read(16), stream.read(12)
@@ -98,7 +109,11 @@ def _snapshot(path, password):
         tables = json.loads(plain)
     except (InvalidTag, ValueError, RecursionError):
         raise ValueError(_INVALID) from None
-    widths = (4, 6, 6, 6) if magic == COPIES_MAGIC else (4, 6, 6)
+    widths = (4, 6, 6)
+    if magic in (COPIES_MAGIC, TREE_MAGIC):
+        widths += (6,)
+    if magic == TREE_MAGIC:
+        widths += (2,)
     if not isinstance(tables, list) or len(tables) != len(widths) or not tables[0]:
         raise ValueError(_INVALID)
     for rows, columns in zip(tables, widths, strict=True):
@@ -106,8 +121,9 @@ def _snapshot(path, password):
             not isinstance(row, list) or len(row) != columns for row in rows
         ):
             raise ValueError(_INVALID)
-    if bool(_vaults(tables[0])) != (magic == MIXED_MAGIC) and magic != COPIES_MAGIC:
+    if bool(_vaults(tables[0])) != (magic == MIXED_MAGIC) and magic in (MAGIC, MIXED_MAGIC):
         raise ValueError(_INVALID)
+    tree.validate_snapshot(tables[1], tables[4] if magic == TREE_MAGIC else ())
     return tables
 
 
@@ -182,7 +198,7 @@ def _files(rows):
             or not isinstance(name, str)
         ):
             raise ValueError(_INVALID)
-        yield ident, name, fold_name(name), size, mtime, bytes.fromhex(key), version
+        yield ident, name, tree.key(name), size, mtime, bytes.fromhex(key), version
 
 
 def _check_copies(drives, parts, copies):
@@ -266,10 +282,12 @@ def recover(db, path: Path, password: str, tick=None, *, peers=None):
         db.execute("BEGIN IMMEDIATE")
     if db.execute("""SELECT 1 FROM members UNION ALL SELECT 1 FROM files
                      UNION ALL SELECT 1 FROM parts UNION ALL SELECT 1 FROM garbage
-                     UNION ALL SELECT 1 FROM transfer_jobs LIMIT 1""").fetchone():
+                     UNION ALL SELECT 1 FROM transfer_jobs UNION ALL
+                     SELECT 1 FROM directories LIMIT 1""").fetchone():
         raise ValueError("Recover into an empty library with no drives or files.")
     members, rows, parts, *extras = _snapshot(path, password)
     copies = extras[0] if extras else []
+    folders = extras[1] if len(extras) > 1 else []
     if set(_vaults(members)) != set(peers or {}):
         raise ValueError("Provide an invitation for each original wireless storage folder.")
     drives = _drives(members, peers)
@@ -284,6 +302,12 @@ def recover(db, path: Path, password: str, tick=None, *, peers=None):
             db.executemany("INSERT INTO copies VALUES(?,?,?,?,?,?)", copies)
         elif peers and db.execute("PRAGMA user_version").fetchone()[0] < 3:
             db.execute("PRAGMA user_version=2")
+        if folders:
+            db.executemany(
+                "INSERT INTO directories VALUES(?,?,?)",
+                ((tree.key(name, directory=True), name, mtime) for name, mtime in folders),
+            )
+            db.execute(f"PRAGMA user_version={tree.VERSION}")
         mark_saved(db)
     except sqlite3.IntegrityError:
         raise ValueError(_INVALID) from None
