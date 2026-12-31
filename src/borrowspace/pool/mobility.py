@@ -209,14 +209,10 @@ def release_copies(pool, item, tick=_ignore):
             tick(done, item.size)
         for disk in required:
             confirm_online(drives[disk])
-        with db:
+        with pool._verified_change(db):
             db.execute(
                 "INSERT INTO garbage SELECT disk,blob,digest FROM copies WHERE file_id=?",
                 (item.id,),
             )
             if db.execute("DELETE FROM copies WHERE file_id=?", (item.id,)).rowcount:
                 layout.dirty(db)
-                # Keep every replica referenced by the last kit if saving its
-                # replacement fails. Cleanup only runs after this transaction.
-                if pool.automatic:
-                    pool.automatic.save(db)

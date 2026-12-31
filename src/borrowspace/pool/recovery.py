@@ -61,9 +61,11 @@ def _check_path(path: Path):
         raise ValueError("Choose a .bspool file outside Borrow Space storage.")
 
 
-def backup(db, target: Path, password: str):
+def backup(db, target: Path, password: str, staged=False):
     """Publish only the encrypted snapshot, verifying both staging and destination."""
-    _check_path(target)
+    if staged and target.suffix != ".pending":
+        raise ValueError("Invalid pending recovery kit name.")
+    _check_path(target.with_suffix("") if staged else target)
     if not db.execute("SELECT 1 FROM members LIMIT 1").fetchone():
         raise ValueError("Add a drive before backing up this library.")
     salt, nonce = secrets.token_bytes(16), secrets.token_bytes(12)
@@ -75,6 +77,7 @@ def backup(db, target: Path, password: str):
         raise ValueError("The virtual drive catalog exceeds the 64 MiB backup limit.")
     digest = hashlib.sha256(encoded).hexdigest()
     _write_file(target, [encoded], lambda p: transfer.inspect_copy(p, digest))
+    return digest
 
 
 def _snapshot(path, password):

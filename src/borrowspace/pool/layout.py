@@ -40,6 +40,16 @@ def mark_saved(db):
     db.execute("UPDATE layout SET saved=generation")
 
 
+def hold_cleanup(db):
+    # -1 means never saved. -2 keeps the previous map's blocks alive
+    # from a relocation commit until the new kit is durable.
+    db.execute("UPDATE layout SET saved=-2")
+
+
+def cleanup_held(db):
+    return bool(db.execute("SELECT 1 FROM layout WHERE saved=-2").fetchone())
+
+
 def covers(db, ident, online):
     """Only used if a primary location is down. Never infer coverage from size alone."""
     if not online:

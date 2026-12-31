@@ -149,6 +149,7 @@ Verify both files and update your kit when the swap finishes.
 | You want a fresh kit after library changes | Choose **Versioned kits**, select a separate private folder and set a password of at least 12 characters. Keep the destination connected. |
 | You edited a mounted drive | Unmount it through Borrow Space. Check for a backup warning and confirm a fresh kit exists before closing the app. |
 | A backup failed | Reconnect the backup location, check free space and save a new kit through **Recovery**. Keep your last working kit. |
+| A swap, return or release stopped while saving a kit | Reopen the original library and keep all devices connected. If the app asks for a new kit, save one in **Recovery** before changing files or retrying cleanup. |
 | All original devices are available | Follow [full library recovery](VIRTUAL-DRIVE.md#recover-the-library) with the latest kit. |
 | A device or extra copy is missing | Choose **Rescue files**, unlock a trusted kit and connect available devices. Skip unavailable hosts. Select verified files, choose **Export selected** and pick an empty private folder. |
 
@@ -156,6 +157,12 @@ Versioned kits stay enabled until you stop them or close **Virtual drive**.
 Older kits remain on disk and can refer to blocks that have since moved.
 Protect the password separately and check free space regularly. Kits
 contain the map and keys. They do not contain file data or paused jobs.
+
+During a storage move with versioned kits enabled, a file ending in
+`.bspool.pending` is an unfinished encrypted snapshot. Leave it in place
+and use only a completed `.bspool` kit for recovery. Borrow Space publishes
+the new kit after saving the updated storage map. If the app stops between
+those steps, it keeps the old parts and pauses changes until a fresh kit is saved.
 
 Rescue leaves the active library unchanged. It can export a file only if
 every block is available and passes verification. Exported files are
