@@ -144,7 +144,7 @@
                 </svg>
                 Browse a ZIP
               </dt>
-              <dd>On compatible Windows 10 and 11 PCs, <strong>7-Zip File Manager</strong> can browse a ZIP without installing WinFsp. Extract the files you need to a separate folder.</dd>
+              <dd>Choose <strong>7-Zip File Manager</strong> to browse a ZIP. On Windows 10 and 11, Borrow Space can use built-in support to open it read-only. Extract files to a separate folder.</dd>
             </div>
             <div>
               <dt>
@@ -170,17 +170,17 @@
           </dl>
         </div>
         <details>
-          <summary>Can I open files without installing WinFsp?</summary>
-          <p>Yes. For PDFs, images, plain text and supported media, choose Edge, Chrome, Firefox, Brave or Safari when marked <strong>Direct stream</strong>. The browser receives a temporary link that works only on this computer. It may download the file depending on your settings.</p>
-          <p>For apps like 7-Zip, Windows 10 and 11 can use the built-in <strong>Windows Cloud Files</strong> feature. It needs a local NTFS temporary folder outside synced folders. No cloud account or upload is involved. If you already have <strong>WinFsp 2.2 or later</strong>, Borrow Space uses it.</p>
-          <p>Windows may cache unencrypted data on disk, including the entire file. Protect that disk and check the free space. Some archive apps also unpack the entire ZIP.</p>
+          <summary>Can I open a file without installing a driver?</summary>
+          <p>On Windows 10 and 11, <strong>Open with…</strong> can use the built-in <strong>Windows Cloud Files</strong> feature to give apps like 7-Zip a temporary read-only file. The temporary folder must be on a local NTFS drive outside synced folders. No cloud account or upload is involved.</p>
+          <p>Windows may cache part or all of the file as unencrypted data on disk. Protect that drive and check the free space. Some archive apps also unpack the entire ZIP.</p>
+          <p>For PDFs, images, plain text and supported media, choose Edge, Chrome, Firefox, Brave or Safari when marked <strong>Direct stream</strong>. The browser uses a temporary link that works only on this computer. It may download the file depending on your settings.</p>
         </details>
         <details>
           <summary>What if a read-only file path is unavailable?</summary>
           <p>For apps that require a file path on macOS, install <strong>macFUSE</strong>. On Linux use <strong>FUSE 3</strong> with <code>fusermount3</code> and access to <code>/dev/fuse</code>. Check the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md#desktop-app-requirements">desktop app requirements</a> for the computer opening the file.</p>
           <p>On any platform, select an app without the <strong>Direct stream</strong> label. Tick <strong>Save a full copy in a folder I choose</strong>. This box is already checked if a temporary path is unavailable.</p>
           <p>Choose <strong>Save and open…</strong> and pick a private folder with room for one full copy plus 64 MiB. Borrow Space saves a verified, unencrypted copy only after you choose the folder. The copy stays there and edits stay separate. To save without opening, use <strong>Save a copy</strong>.</p>
-          <p>The writable <strong>Mount drive</strong> option still requires a filesystem driver, including WinFsp on Windows. <strong>Open as folder</strong> also needs rclone.</p>
+          <p>On Windows, the optional writable <strong>Mount drive</strong> feature requires a compatible filesystem driver. <strong>Open as folder</strong> needs that driver and rclone.</p>
         </details>
         <details>
           <summary>How do I choose or remember a viewer?</summary>
@@ -364,7 +364,7 @@
           <section class="setup-note" id="file-downloads" aria-labelledby="file-downloads-title">
             <h3 id="file-downloads-title">When to use Borrow Space</h3>
             <p><strong>Before downloading.</strong> Choose <strong>Files → Transfers → Download</strong>. Paste a direct public HTTPS link that works without sign-in or cookies. The server must supply a file size and a strong version tag (ETag). <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/TRANSFERS.md#which-links-work">Resuming</a> also needs byte ranges. For a one-time download with a known size, use <strong>Files → Download</strong>.</p>
-            <p><strong>Need a browser?</strong> Install the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md#writable-mounts">filesystem driver</a> and choose <strong>Mount drive</strong> first. In the browser’s <strong>Save as</strong> dialog, select the mounted drive. Resume support depends on the browser. Wait for the download to finish and close the file before choosing <strong>Unmount</strong>.</p>
+            <p><strong>Saving from a browser?</strong> To download directly to the virtual drive, install a compatible <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md#writable-mounts">filesystem driver</a> and choose <strong>Mount drive</strong> first. In the browser’s <strong>Save as</strong> dialog, select the mounted drive. Resume support depends on the browser. Wait for the download to finish and close the file before choosing <strong>Unmount</strong>.</p>
             <p><strong>Already downloading elsewhere?</strong> Borrow Space can’t take over another app’s partial file. Leave it in place. If space is tight, pause the download and use <a href="#how">Make space</a> on a separate folder of <strong>other closed files</strong> you’ve backed up. Resume in the original app.</p>
             <p><strong>After downloading.</strong> If the file is in your usual Downloads folder, close it and choose <strong>Files → Add files</strong>. The original stays in place. Once the file is in Virtual drive, select it and choose <strong>Verify</strong>, then <a href="#open-with">Open with…</a> or <strong>Open in browser</strong> for supported media and PDFs.</p>
           </section>
@@ -406,7 +406,7 @@
           </details>
           <details>
             <summary>Can I mount the whole drive for editing?</summary>
-            <p>Choose <strong>Mount drive</strong> to let desktop apps read and write individual files. This experimental feature needs WinFsp 2.2 or later on Windows, macFUSE on macOS or FUSE 3 on Linux. <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md#writable-mounts">Check driver requirements</a>.</p>
+            <p>Choose <strong>Mount drive</strong> to let desktop apps read and write individual files. This optional, experimental feature requires a compatible filesystem driver on Windows, macFUSE on macOS or FUSE 3 on Linux. <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md#writable-mounts">Check driver requirements</a>.</p>
             <p>Apps can change or delete files. Create nested folders and <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/MOUNT.md">save a mount location</a> to reuse it. Executables and some replacement saves are unsupported. Use <strong>Save a copy</strong> to edit offline.</p>
           </details>
         </div>

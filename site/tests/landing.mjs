@@ -272,7 +272,8 @@ for (const mobile of [false, true]) {
       assert.ok(await viewers.getByText(label).first().isVisible(), label)
     }
     const examples = viewers.locator('dd')
-    assert.match(await examples.filter({ hasText: '7-Zip' }).innerText(), /without installing WinFsp/)
+    assert.doesNotMatch(await page.content(), /\bwin[-\s]*fsp\b/i, 'Keep Windows driver references generic in copy and links')
+    assert.match(await examples.filter({ hasText: '7-Zip' }).innerText(), /Windows 10 and 11.*built-in support.*read-only/)
     assert.match(await examples.filter({ hasText: 'PDF reader' }).innerText(), /browser marked Direct stream/)
     assert.match(await examples.filter({ hasText: 'VLC' }).innerText(), /mpv marked Direct stream/)
     for (const topic of await viewers.locator('details').all()) {
@@ -282,15 +283,17 @@ for (const mobile of [false, true]) {
     const requirements = viewers.getByRole('link', { name: 'desktop app requirements' })
     assert.equal(await requirements.getAttribute('href'), project + '/blob/main/docs/USING-FILES.md#desktop-app-requirements')
     const windowsHelp = await viewers.locator('details').filter({ hasText: 'Windows Cloud Files' }).innerText()
-    for (const text of ['Edge', 'Chrome', 'Firefox', 'Brave', 'Safari', 'local NTFS', 'unencrypted']) {
+    for (const text of ['Windows 10 and 11', 'built-in Windows Cloud Files', 'temporary read-only file',
+      'local NTFS drive outside synced folders', 'cache part or all of the file as unencrypted data',
+      'Edge', 'Chrome', 'Firefox', 'Brave', 'Safari', 'Direct stream', 'works only on this computer']) {
       assert.ok(windowsHelp.includes(text), text)
     }
     assert.match(windowsHelp, /no cloud account or upload/i)
     const copyOptions = await viewers.locator('details').filter({ hasText: 'Save and open…' }).innerText()
     assert.match(copyOptions, /one full copy plus 64 MiB/)
     assert.match(copyOptions, /unencrypted copy only after you choose the folder/)
-    assert.match(copyOptions, /Mount drive.*WinFsp.*Open as folder.*rclone/)
-    for (const label of ['WinFsp 2.2 or later', 'macFUSE', 'FUSE 3', 'Save a full copy in a folder I choose',
+    assert.match(copyOptions, /On Windows.*writable Mount drive.*compatible filesystem driver.*Open as folder.*driver and rclone/)
+    for (const label of ['Windows Cloud Files', 'macFUSE', 'FUSE 3', 'Save a full copy in a folder I choose',
       'Save a copy', 'Choose another app…',
       'Always use this app', 'Unmount', 'Close link', 'Close file']) {
       assert.ok(await viewers.getByText(label, { exact: true }).isVisible(), label)
@@ -313,6 +316,7 @@ for (const mobile of [false, true]) {
       assert.ok(await transfers.getByText(label, { exact: true }).isVisible(), label)
     }
     assert.match(await transfers.innerText(), /can’t take over another app’s partial file/)
+    assert.match(await transfers.innerText(), /compatible filesystem driver.*Mount drive.*Save as/)
     assert.deepEqual(await transfers.getByRole('link').evaluateAll(links => links.map(a => a.getAttribute('href'))), [
       project + '/blob/main/docs/TRANSFERS.md#which-links-work', virtualGuide + '#writable-mounts', '#how', '#open-with',
     ])
@@ -378,6 +382,7 @@ for (const mobile of [false, true]) {
       assert.ok(await virtual.getByText(label, { exact: true }).first().isVisible())
     }
     assert.equal(await virtual.getByRole('link', { name: 'Check driver requirements' }).getAttribute('href'), virtualGuide + '#writable-mounts')
+    assert.match(await virtual.innerText(), /compatible filesystem driver on Windows, macFUSE on macOS or FUSE 3 on Linux/)
     await checkWidth()
     await page.getByRole('navigation').getByRole('link', { name: 'Wireless' }).click()
     await page.waitForURL('**/BorrowSpace/#wireless')
@@ -395,6 +400,7 @@ for (const mobile of [false, true]) {
       assert.ok(await wireless.getByText(label, { exact: true }).isVisible())
     }
     assert.equal(await wireless.getByRole('link', { name: 'Open with…' }).getAttribute('href'), '#open-with')
+    assert.match(await wireless.innerText(), /Open as folder.*rclone and a filesystem driver/)
     await checkWidth()
 
     await page.getByRole('link', { name: 'All downloads' }).click()
