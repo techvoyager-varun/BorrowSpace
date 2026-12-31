@@ -257,18 +257,26 @@ def test_terminated_worker_reports_cache_without_removing_files(tmp_path):
     assert str(view.path) in view.cleanup_warning
 
 
-def test_stop_after_publish_keeps_verified_copy_and_skips_launch(tmp_path):
-    choice = open_with.Choice(VIEWER, copy_to=tmp_path)
-    source = Access("data.txt", 5, lambda off, length: b"hello")
-    target = tmp_path / source.name
+def test_stop_after_publish_keeps_verified_copy_and_skips_launch(library, monkeypatch, window):
+    panel = library.panel
+    target = library.source
+    choice = open_with.Choice(VIEWER, copy_to=target.parent)
+    monkeypatch.setattr(open_with, "choose", lambda *a, **kw: choice)
+    launch = Mock()
+    monkeypatch.setattr(viewers, "launch_copy", launch)
+    verify = open_with.transfer.inspect_copy
 
-    def tick(*args):
-        if target.exists():
-            raise InterruptedError
+    def cancel_during_readback(path, *args):
+        if path == target:
+            panel.job.stop.set()
+        return verify(path, *args)
 
-    with pytest.raises(InterruptedError):
-        choice.save(source, tick)
-    assert target.read_bytes() == b"hello"
+    monkeypatch.setattr(open_with.transfer, "inspect_copy", cancel_during_readback)
+    panel.open_with_button.click()
+    library.finish()
+    assert not window.errors
+    assert target.read_bytes() == library.data and str(target) in panel.note.text()
+    launch.assert_not_called()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows built-in file service")

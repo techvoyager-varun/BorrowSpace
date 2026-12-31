@@ -719,7 +719,11 @@ class Wireless(QDialog):
                     file = Access(item.name, item.size, source.read)
                     return choice.save(file, tick, expected=item.digest)
 
-            self.work("Saving a verified copy", save, lambda path: choice.open_saved(self, path))
+            def saved(path):
+                choice.open_saved(self, path, stopped=job.stop.is_set())
+
+            self.work("Saving a verified copy", save, saved)
+            job = self.job
             return
         if not reader:
             self.prepare_reader(item)

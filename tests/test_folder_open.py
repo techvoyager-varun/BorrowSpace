@@ -117,9 +117,12 @@ def test_save_and_open_checks_the_selected_files_checksum(pool, album, damaged):
         file = FileView(selected.name, selected.size, reader.read)
         if damaged:
             with pytest.raises(transfer.Conflict, match="verification"):
+                reader.verify(Mock())
+            with pytest.raises(transfer.Conflict, match="verification"):
                 choice.save(file, Mock(), expected=reader.expected)
             assert not list(dest.iterdir())
         else:
+            reader.verify(Mock())
             saved = choice.save(file, Mock(), expected=reader.expected)
             assert saved == dest / selected.name and saved.read_bytes() == b"Day 2 content"
 

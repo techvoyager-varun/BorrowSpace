@@ -90,7 +90,9 @@ the index first. Expand the arrows in the tree to see individual files.
 
 **To read one file**, select it and choose [Open with…](USING-FILES.md#open-with).
 For example, choose `Day 2/001.jpg` and your photo viewer. Borrow Space
-gives the viewer access to that photo alone. The folder browser closes
+checks the photo against its stored SHA-256 checksum before opening it.
+This reads the entire selected file in small blocks and can take time on
+Wi-Fi. It leaves the rest of the folder in place. The folder browser closes
 when you open the file. Keep Virtual drive open, then close the viewer
 and choose **Close link** or **Unmount**. Windows and viewers can cache
 the whole photo. To reopen the tree, select the snapshot again.

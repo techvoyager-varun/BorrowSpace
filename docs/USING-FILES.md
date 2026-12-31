@@ -133,7 +133,9 @@ steps on any platform without installing a filesystem driver.
 
 ### What the viewer can read
 
-Borrow Space verifies blocks on demand. Only the selected file is available
+Borrow Space verifies blocks on demand. For a file inside a folder snapshot,
+it also reads that entire entry to check its checksum before launching the
+viewer. You can stop the check. Only the selected file is available
 through the temporary link or path. For external subtitles, linked images or other
 companion files, save those separately. A viewer can read and cache the
 whole file, keep recent items or write extracted files. Other local programs

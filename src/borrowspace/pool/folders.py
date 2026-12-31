@@ -368,8 +368,21 @@ class _EntryReader:
 
     @property
     def expected(self):
-        """Only a full copy needs the checksum following the file payload."""
+        """Read the checksum immediately following this file's payload."""
         return self._exact(self._entry.offset + self._entry.size, 32).hex()
+
+    def verify(self, tick):
+        # Snapshots have a single checksum per entry. Verify this entry only,
+        # in bounded reads, before giving any unrelated app a handle or URL.
+        size = self._entry.size
+        digest = hashlib.sha256()
+        tick(0, size)
+        for offset in range(0, size, BLOCK):
+            data = self.read(offset, BLOCK)
+            digest.update(data)
+            tick(offset + len(data), size)
+        if digest.hexdigest() != self.expected:
+            raise transfer.Conflict("The selected file failed snapshot verification.")
 
     def read(self, offset, length):
         if type(offset) is not int or type(length) is not int or min(offset, length) < 0:

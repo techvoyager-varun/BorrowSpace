@@ -64,12 +64,14 @@ class Choice:
             transfer.inspect_copy(path, digest.hexdigest(), progress)
 
         _write_file(target, chunks(), verify)
-        # Always finish verifying the published copy. Honour Stop before
-        # launching the viewer, keeping the user's copy in place.
-        tick(file.size, file.size)
         return target
 
-    def open_saved(self, panel, path):
+    def open_saved(self, panel, path, *, stopped=False):
+        # A Stop during the final read-back comes too late to undo publication.
+        # Identify the saved copy and honour the request to skip the viewer.
+        if stopped:
+            panel.note.setText(f"Verified copy saved to {path}. The viewer was not opened.")
+            return
         panel.note.setText("Verified copy saved. Edits to this copy stay separate.")
         try:
             viewers.launch_copy(self.viewer, path)

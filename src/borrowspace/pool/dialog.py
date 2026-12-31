@@ -1184,6 +1184,8 @@ class VirtualDrive(QDialog):
             with ExitStack() as rollback:
                 reader = entry.reader(pool) if entry is not None else pool.reader(item)
                 rollback.callback(reader.close)
+                if entry and not copying:
+                    reader.verify(tick)
 
                 def read(offset, length):
                     try:
@@ -1207,7 +1209,7 @@ class VirtualDrive(QDialog):
         if copying:
 
             def saved(path):
-                choice.open_saved(self, path)
+                choice.open_saved(self, path, stopped=job.stop.is_set())
                 if entry:
                     self.refresh(self.note.text(), select_id=getattr(entry.source, "id", None))
 
@@ -1217,6 +1219,19 @@ class VirtualDrive(QDialog):
                 saved,
                 cancellable=True,
             )
+            job = self.job
+            return
+        if entry:
+
+            def checked(access):
+                if job.stop.is_set():
+                    self.bridge, self.mount, self.reader = access
+                    self.end_access()
+                else:
+                    self.access_ready(access, choice)
+
+            self.work("Verifying the selected file", start, checked, cancellable=True)
+            job = self.job
             return
         self.work(
             "Opening in app"
