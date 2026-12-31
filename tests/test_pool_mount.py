@@ -5,6 +5,7 @@ import os
 import stat
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 
 import pytest
@@ -133,6 +134,72 @@ def test_flat_namespace_refuses_invalid_names_and_links(files):
             operation("/invalid", 0o700)
         assert exc.value.errno == errno.ENOTSUP
     assert not files.pool.items()
+
+
+def test_winfsp_delete_waits_for_cleanup_but_precedes_release(files, tmp_path, monkeypatch):
+    monkeypatch.setattr(mount, "_RELEASE_GRACE", 0.01)
+    # WinFsp calls the refuse.high adapter by operation name. DeleteFile opens
+    # the file, then issues Cleanup with a delete flag before its own Close.
+    fs = mount._WinFspFiles(files.pool, tmp_path)
+    name = "/Notes.txt"
+    writer = fs("create", name, 0o600)
+    fs("write", name, b"keep", 0, writer)
+    fs("fsync", name, 0, writer)
+    with pytest.raises(OSError) as busy:
+        fs("unlink", name)
+    assert busy.value.errno == errno.EBUSY
+    delete = fs("open", name, os.O_RDONLY)
+    assert fs("flush", name, delete) == 0
+    with pytest.raises(OSError) as busy:
+        fs("unlink", name)
+    assert busy.value.errno == errno.EBUSY
+    assert fs("read", name, 4, 0, writer) == b"keep"
+    fs("flush", name, writer)
+    fs("release", name, writer)
+    assert fs("unlink", name) == 0
+    assert not files.pool.items()
+    assert not fs.stop()
+    fs("release", name, delete)
+    assert fs.stop()
+
+
+def test_winfsp_waits_for_deferred_release_and_rejects_live_writer(files, tmp_path, monkeypatch):
+    fs = mount._WinFspFiles(files.pool, tmp_path)
+    fh = fs.create("/save.txt", 0o600)
+    with monkeypatch.context() as patch:
+        patch.setattr(mount, "_RELEASE_GRACE", 0.01)
+        assert not fs.stop()
+    assert fs.write("/save.txt", b"finished", 0, fh) == 8
+    fs.flush("/save.txt", fh)
+    waiting = Event()
+    original = fs._released.wait_for
+
+    def observe(*args, **kwargs):
+        waiting.set()
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(fs._released, "wait_for", observe)
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        close = worker.submit(fs.stop)
+        assert waiting.wait(timeout=2)
+        fs.release("/save.txt", fh)
+        assert close.result(timeout=3)
+    assert files.pool.read(files.pool.lookup("save.txt"), 0, 8) == b"finished"
+
+
+def test_winfsp_cleanup_cannot_delete_a_new_file_at_the_old_path(files, tmp_path):
+    fs = mount._WinFspFiles(files.pool, tmp_path)
+    delete = fs.create("/old.txt", 0o600)
+    fs.flush("/old.txt", delete)
+    fs.rename("/old.txt", "/renamed.txt")
+    new = fs.create("/old.txt", 0o600)
+    fs.write("/old.txt", b"new", 0, new)
+    fs.release("/old.txt", new)
+    with pytest.raises(OSError) as busy:
+        fs.unlink("/old.txt")
+    assert busy.value.errno == errno.EBUSY
+    fs.release("/old.txt", delete)
+    assert files.pool.read(files.pool.lookup("old.txt"), 0, 3) == b"new"
 
 
 def test_worker_failure_does_not_expose_database_or_delete_unexpected_files(tmp_path, monkeypatch):

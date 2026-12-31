@@ -21,7 +21,7 @@ from contextlib import suppress
 from functools import wraps
 from pathlib import Path
 from queue import Empty, Queue
-from threading import Lock, RLock, Thread
+from threading import Condition, Lock, RLock, Thread
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -29,7 +29,14 @@ if TYPE_CHECKING:
 
 _WINDOWS = sys.platform == "win32"
 _MAC = sys.platform == "darwin"
-_DRIVER = "WinFsp" if _WINDOWS else "macFUSE" if _MAC else "FUSE 3 (libfuse3 and fusermount3)"
+_DRIVER = (
+    "WinFsp 2.2 or newer"
+    if _WINDOWS
+    else "macFUSE"
+    if _MAC
+    else "FUSE 3 (libfuse3 and fusermount3)"
+)
+_RELEASE_GRACE = 2.5
 _HELP = f"Could not mount the drive. Check that {_DRIVER} is installed and enabled."
 _BUSY = "Close files and downloads on the virtual drive, then try again."
 
@@ -83,11 +90,6 @@ class _Files:
         self._handles: dict[int, tuple[str, int]] = {}
         self._next = 0
         self._started = time.time_ns()
-
-    if _WINDOWS:
-        # refuse.high dispatches by name. mfusepy calls the methods directly.
-        def __call__(self, operation, *args):
-            return getattr(self, operation)(*args)
 
     def _lookup(self, path: str) -> Item:
         return self.pool.lookup(_name(path))
@@ -189,7 +191,8 @@ class _Files:
         return 0
 
     def fsync(self, path, datasync, fh):
-        return self.flush(path, fh)
+        # An explicit fsync is never a WinFsp handle cleanup.
+        return _Files.flush(self, path, fh)
 
     @_callback
     def release(self, path, fh):
@@ -201,10 +204,14 @@ class _Files:
         self.pool.rename(self._lookup(old), _name(new))
         return 0
 
+    def _can_unlink(self, handles: set[int]) -> bool:
+        return not handles
+
     @_callback
     def unlink(self, path):
         item = self._lookup(path)
-        if any(key == item.id for key, _ in self._handles.values()):
+        handles = {fh for fh, (key, _) in self._handles.items() if key == item.id}
+        if not self._can_unlink(handles):
             raise OSError(errno.EBUSY, _BUSY)
         self.pool.delete(item)
         return 0
@@ -247,16 +254,60 @@ class _WorkerFiles(_Files):
         # parent can now wait for the driver without interrupting a save.
         with suppress(OSError):
             os.write(1, b"S")
-        if _WINDOWS:
-            # WinFsp's fuse_exit needs a callback context. Trigger a fresh lookup.
-            with suppress(OSError):
-                (self.path / ".shutdown").stat()
-        else:
-            # libfuse installs its clean shutdown handler for SIGTERM.
-            os.kill(os.getpid(), signal.SIGTERM)
+        self._exit()
+
+    def _exit(self):
+        # libfuse installs its clean shutdown handler for SIGTERM.
+        os.kill(os.getpid(), signal.SIGTERM)
+
+
+class _WinFspFiles(_WorkerFiles):
+    """WinFsp runs DeleteFile cleanup before releasing its internal handle."""
+
+    def __init__(self, pool: Pool, path: Path):
+        super().__init__(pool, path)
+        self._cleaned: set[int] = set()
+        self._released = Condition(self._lock)
+
+    def __call__(self, operation, *args):
+        # refuse.high dispatches by name. mfusepy calls the methods directly.
+        return getattr(self, operation)(*args)
+
+    @_callback
+    def flush(self, path, fh):
+        # With FlushOnCleanup WinFsp sends flush when the user handle is
+        # closed, then unlink (if deleting), then release. Keep the handle
+        # until release so the parent cannot unmount midway through delete.
+        super().flush(path, fh)
+        self._cleaned.add(fh)
+        return 0
+
+    def _can_unlink(self, handles: set[int]) -> bool:
+        return bool(handles) and handles <= self._cleaned
+
+    @_callback
+    def release(self, path, fh):
+        self._cleaned.discard(fh)
+        super().release(path, fh)
+        if not self._handles:
+            self._released.notify_all()
+        return 0
+
+    def stop(self, *, force=False):
+        # Windows can defer Close after the last user handle is gone, even
+        # for a stat call. Let the driver release it without holding our lock.
+        with self._released:
+            if not force:
+                self._released.wait_for(lambda: not self._handles, timeout=_RELEASE_GRACE)
+            return super().stop(force=force)
+
+    def _exit(self):
+        # WinFsp's fuse_exit needs a callback context. Trigger a fresh lookup.
+        with suppress(OSError):
+            (self.path / ".shutdown").stat()
 
     def getattr(self, path, fh=None):
-        if _WINDOWS and self._stopping:
+        if self._stopping:
             from refuse.high import fuse_exit
 
             fuse_exit()
@@ -278,7 +329,16 @@ def _binding():
         os.environ["FUSE_LIBRARY_PATH"] = str(dll)
         from refuse.high import FUSE
 
-        return FUSE, dict(uid=-1, gid=-1, umask="077", volname="Borrow Space", attr_timeout=0)
+        # Preserve the distinct 0700/0600 modes from getattr. A global
+        # WinFsp umask would also set the executable bit on ordinary files.
+        return FUSE, dict(
+            uid=-1,
+            gid=-1,
+            volname="Borrow Space",
+            attr_timeout=0,
+            LegacyUnlinkRename=1,
+            FlushOnCleanup=1,
+        )
 
     from mfusepy import FUSE
 
@@ -308,7 +368,7 @@ def worker() -> int:
         if not database.is_absolute() or not database.is_file():
             return 1
         fuse, options = _binding()
-        fs = _WorkerFiles(Pool(database), mountpoint)
+        fs = (_WinFspFiles if _WINDOWS else _WorkerFiles)(Pool(database), mountpoint)
         try:
             fuse(
                 fs,
