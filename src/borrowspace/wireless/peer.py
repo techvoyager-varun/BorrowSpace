@@ -52,6 +52,11 @@ _EXTENDED = (_POOL_V2, _TRUST_ALPN)
 _U16 = struct.Struct("!H")
 _RECONNECT_GRACE = 30
 _REFRESH_TIMEOUT = 8
+_PAIR_TIMEOUT = 8
+# A silent host must leave time for reconnect and a healthy replica before
+# the browser bridge drops the request. This is an idle limit, not a cap on
+# a transfer that keeps making progress.
+_READ_IDLE = 8
 _DIAL_DELAYS = (0.2, 0.5, 1.0, 2.0, 2.0)
 _UPGRADE = "Update Borrow Space on the sharing computer to use a wireless virtual drive."
 _TIMEOUT = 30
@@ -650,6 +655,8 @@ class Peer:
         self._lock = threading.Lock()
         self._closed = threading.Event()
         self._sock = sock
+        protocol = sock.selected_alpn_protocol()
+        self._pooled = protocol in _POOLS or protocol == _TRUST_ALPN
         self.requested_bytes = 0
         _ack(sock, stopped, deadline=deadline)
         self.vault_id = _recv(sock, 16, stopped=stopped, deadline=deadline).hex()
@@ -724,7 +731,7 @@ class Peer:
             raise
 
     @contextmanager
-    def _request(self, request, *, deadline=None):
+    def _request(self, request, *, deadline=None, idle=None):
         try:
             with self._lock:
                 if self._closed.is_set():
@@ -732,6 +739,8 @@ class Peer:
                 try:
                     if deadline is not None:
                         self._sock.settimeout(_remaining(deadline))
+                    elif idle is not None:
+                        self._sock.settimeout(idle)
                     self._sock.sendall(request)
                     _ack(self._sock, self._closed, deadline=deadline)
                     yield self._sock
@@ -741,7 +750,7 @@ class Peer:
                     self._closed.set()
                     raise
                 finally:
-                    if deadline is not None and not self.closed:
+                    if (deadline is not None or idle is not None) and not self.closed:
                         self._sock.settimeout(_TIMEOUT)
         finally:
             if self._closed.is_set():
@@ -776,7 +785,8 @@ class Peer:
             or not 0 <= length <= _MAX_READ
         ):
             raise ValueError("Invalid wireless read range.")
-        with self._request(b"R" + _hex(oid, 32) + _RANGE.pack(offset, length)) as sock:
+        request = b"R" + _hex(oid, 32) + _RANGE.pack(offset, length)
+        with self._request(request, idle=_READ_IDLE if self._pooled else None) as sock:
             return _recv(sock, length, stopped=self._closed)
 
     def remove(self, oid: str, digest: str):
@@ -891,7 +901,7 @@ class PoolPeer:
 
     def _pair(self, token, *, deadline=None):
         if deadline is None:
-            deadline = time.monotonic() + 8
+            deadline = time.monotonic() + _PAIR_TIMEOUT
         candidate = None
         try:
             candidate = Peer._dial(*self._endpoint, token, pool=self, deadline=deadline)

@@ -57,13 +57,10 @@ class Reader:
                 return result
             end = offset + len(result)
             self._last_end = end
-            if (
-                result
-                and self.pool.peers
-                and end < self.item.size
-                and (sequential or length >= BLOCK)
-            ):
-                self._run += len(result)
+            # A tiny HTTP seek can arrive in two contiguous calls when it
+            # crosses a block boundary. Count requested bytes, not calls.
+            self._run += len(result)
+            if result and self.pool.peers and end < self.item.size and self._run >= BLOCK:
                 # Grow only after sustained reads. Slow block fetches get a
                 # deeper cushion. Leave at least two of eight slots for seeks.
                 self._latency = max(elapsed, self._latency * 0.85)

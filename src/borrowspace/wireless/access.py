@@ -212,7 +212,10 @@ class _Handler(BaseHTTPRequestHandler):
         # connection early so the client receives an incomplete response.
         offset = start
         while offset < stop and server.active(self.connection):
-            count = min(_CHUNK, stop - offset)
+            # A seek can land just before a virtual-drive block boundary.
+            # Send verified bytes and renew the timeout before waiting for
+            # the next block, which may need a different host to reconnect.
+            count = min(_CHUNK - offset % _CHUNK, stop - offset)
             try:
                 chunk = file.read(offset, count)
                 if not isinstance(chunk, bytes) or len(chunk) != count:

@@ -62,9 +62,14 @@ class _Attempt:
                 candidate = PoolPeer.connect_trusted(
                     grant.identity, grant.address, watch=self.watch
                 )
-        except OSError:
-            # Offline hosts are expected. A busy peer can still be usable.
+        except TimeoutError:
+            # Waiting behind an active transfer can time out on a healthy peer.
             pass
+        except OSError:
+            # A host can refuse the probe after its drive is unplugged while
+            # the socket is still alive. Match the manual Refresh behavior.
+            if self.peer:
+                self.peer.close()
         except Exception:
             # Malformed addresses, expired credentials and unexpected failures
             # need user intervention. Never log credentials or retry an unsafe fallback.
