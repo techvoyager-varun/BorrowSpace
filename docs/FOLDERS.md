@@ -43,6 +43,10 @@ index and contents travel with the item. The library also keeps its
 display name locally. Later edits to the original folder stay separate.
 Import again under a new name to capture them.
 
+**Stop** cancels a folder import. Your original files stay in place.
+To try again, choose **Import folder** and start from the beginning.
+Folder imports cannot resume from a checkpoint.
+
 ## Browse and save
 
 Choose a snapshot from the list in **Tools → Folders**. Expand the
@@ -59,11 +63,13 @@ Choose a private destination with ample room on one drive. Leave
 at least 64 MiB extra plus filesystem overhead. Existing names are
 never replaced. Use another destination if a file or folder already exists.
 
+**Save all** uses the original folder name. If you imported `Trip` under
+the label `Summer.bsfolder`, the exported folder is still `Trip/`.
+
 The app checks the stored data, writes and rereads each exported file,
-then publishes the completed folder under its original name. A stopped or
-failed export can leave a folder headed **Incomplete folder**. Preserve
-the snapshot and treat any partial output as incomplete. Retry to a new
-destination after correcting the problem.
+then publishes the completed folder. A stopped or failed export can
+leave a folder whose name begins with **Incomplete folder**. Preserve
+the snapshot. After correcting the problem, retry in a new destination.
 
 ## Open an exported snapshot
 
@@ -89,9 +95,12 @@ works without the original library or its storage devices.
 | The source changes or storage disconnects | Preserve your originals. Close other apps, reconnect the same locations, check the library and retry any incomplete import. |
 | You want to edit the project | Export the tree first, edit normally and import a new snapshot. Opening a writable mount exposes the snapshot as a single file. Avoid modifying its raw bytes. |
 
+To browse or export a snapshot in the virtual drive, keep at least one
+copy of **every part** available. Copies prepared for offline use or
+created with protection count too. If a computer disconnects, you can
+still use the snapshot when the remaining locations cover every part.
+
 The snapshot stores file bytes, names and folder hierarchy. Permissions,
-timestamps, ownership and application metadata can change. One snapshot
-is a single unit for storage availability. Keep all locations used by the
-item accessible to browse and export it.
+timestamps, ownership and application metadata can change.
 
 [Storage implementation](../src/borrowspace/pool/folders.py) · [Round-trip and interruption tests](../tests/test_pool_folders.py) · [Privacy](PRIVACY.md)
