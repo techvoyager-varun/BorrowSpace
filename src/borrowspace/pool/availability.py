@@ -32,8 +32,8 @@ def begin_test(db, item, targets, protect):
     # A cancelled or failed re-test must never leave a current-looking success.
     with db:
         db.execute(
-            "UPDATE access_checks SET revision=-1 WHERE file_id=? AND purpose=?",
-            (item.id, purpose),
+            "INSERT OR REPLACE INTO access_checks VALUES(?,?,-1,?,?)",
+            (item.id, purpose, " ".join(sorted(targets)), int(time.time())),
         )
     return purpose
 
@@ -50,15 +50,15 @@ def passed(db, item, purpose, devices):
 def status(item, tests, connected):
     if not item.online:
         return "Offline"
-    if any(t.revision != item.revision for t in tests):
-        return "Test again"
-    tested = {t.purpose for t in tests if t.devices <= connected}
+    tested = {t.purpose for t in tests if t.revision == item.revision and t.devices <= connected}
     if len(tested) == 2:
         return "Both tested"
     if "protection" in tested:
         return "Protection tested"
     if "offline" in tested:
         return "Offline tested"
+    if any(t.revision != item.revision for t in tests):
+        return "Test again"
     return "Set disconnected" if tests else "Available"
 
 

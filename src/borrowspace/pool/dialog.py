@@ -328,12 +328,21 @@ class VirtualDrive(QDialog):
         self.query.setPlaceholderText("Find a file")
         self.query.setAccessibleName("Find a file")
         self.query.textChanged.connect(self.display_files)
+        self.transfers = button("Transfers", lambda: self.jobs_action.click())
+        self.transfers.setToolTip("Start a resumable import or download. Manage paused transfers.")
         self.download_button = button("Download", self.download, "outline")
         self.import_button = button("Add files", self.add_files, "main", "plus")
         for control in (self.import_button, self.download_button):
             control.setToolTip("Use Tools → Transfers to pause a file or resume after a restart.")
         layout.addWidget(
-            row((self.summary, 1), self.query, self.download_button, self.import_button)
+            row(
+                (self.summary, 1),
+                self.query,
+                self.transfers,
+                self.download_button,
+                self.import_button,
+                gap=7,
+            )
         )
         self.files = _Table(
             "Virtual drive files",
@@ -565,7 +574,7 @@ class VirtualDrive(QDialog):
         )
 
     def check_storage(self):
-        """Only an explicit refresh contacts idle peers, never opening the window."""
+        """Request a capacity update from every connected computer."""
         if not self.pool.peers:
             self.refresh()
             return
@@ -599,6 +608,7 @@ class VirtualDrive(QDialog):
             self.reconnect.update(self.drives)
             self.access_check.setEnabled(bool(self.items))
             self.tabs.button(3).setText(f"Tools · {paused:,}" if paused else "Tools")
+            self.transfers.setText(f"Transfers · {paused:,}" if paused else "Transfers")
             self.jobs_action.setText(f"Transfers · {paused:,} paused" if paused else "Transfers")
             self.placement.setCurrentIndex(self.placement.findData(policy))
             first = short(self.drives[0].label, 40) if self.drives else "the first location added"
@@ -737,8 +747,9 @@ class VirtualDrive(QDialog):
         else:
             info = short(item.name, 65) + "   ·   " + amount(item.size)
             tests = self.history.get(item.id, ())
-            if any(test.revision != item.revision for test in tests):
-                info = "File or copy set changed, or a test stopped. Test access again before disconnecting."
+            stale = [test.purpose for test in tests if test.revision != item.revision]
+            if stale:
+                info = f"File or copies changed, or a test stopped. Repeat the {' and '.join(stale)} test before disconnecting."
             elif tests:
                 from datetime import datetime
 

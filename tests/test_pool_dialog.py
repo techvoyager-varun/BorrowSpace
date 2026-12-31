@@ -715,6 +715,32 @@ def test_manual_refresh_detects_idle_host_loss_without_blocking_local_access(ui,
     ui.finish()
 
 
+def test_files_transfer_shortcut_shows_and_opens_the_paused_queue(ui, monkeypatch):
+    from borrowspace.pool import jobs_dialog
+    from borrowspace.transfer import Halt
+
+    ui.add()
+    d = ui.panel
+    source = ui.root / "batch.bin"
+    source.write_bytes(b"x" * (BLOCK + 1))
+
+    def stop(done, total):
+        if done:
+            raise Halt
+
+    with pytest.raises(Halt):
+        dialog.jobs.start_file(d.pool, source, stop)
+    d.refresh()
+    ui.finish()
+    opened = []
+    monkeypatch.setattr(jobs_dialog.Transfers, "exec", lambda f: opened.append(len(f.rows)))
+    d.tabs.button(0).click()
+    assert "1" in d.transfers.text() and "1" in d.tabs.button(3).text()
+    d.transfers.click()
+    ui.finish()
+    assert opened == [1]
+
+
 def test_rescue_filter_never_exports_hidden_or_damaged_files(ui, monkeypatch):
     from PySide6.QtWidgets import QComboBox, QDialog, QPlainTextEdit
 
