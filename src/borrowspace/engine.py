@@ -346,8 +346,7 @@ class Engine:
         return result
 
 
-# Never queue a whole directory. One small group bounds open handles, queued
-# bytes, and the number of files to reconcile after an interruption.
+# Bound open handles and the number of files to reconcile after an interruption.
 WORKERS = 8
 SMALL = 1024 * 1024
 
@@ -403,7 +402,12 @@ class _Transfer:
         self.cancel = cancel
         self.progress = progress
         self.total = job.size
-        self.done = 0
+        self.finished = {"home", "untouched"}
+        if not restore:
+            self.finished.add("parked")
+        # Include trailing completed files even when the last live pair fills a
+        # group and reports progress before the iterator reaches the end.
+        self.done = sum(m.size for m in job.moves if m.state in self.finished)
         self.reported = 0
         self.last = 0.0
         self.partial = {}
@@ -420,19 +424,22 @@ class _Transfer:
         return False
 
     def groups(self):
+        """Keep plan order. Share the source drive between at most two large files."""
         pending = []
         for i, m in enumerate(self.job.moves):
-            if m.state in {"home", "untouched"} or (not self.restore and m.state == "parked"):
-                self.done += m.size
+            if m.state in self.finished:
                 continue
-            if m.size > SMALL:
-                if pending:
+            large = m.size > SMALL
+            if pending:
+                previous = self.job.moves[pending[-1]]
+                # On restore the two spares are the readers. The destination
+                # still uses the shared free-space budget in _claim.
+                if large != (previous.size > SMALL) or (large and previous.volume == m.volume):
                     yield pending
                     pending = []
-                yield [i]
-                continue
             pending.append(i)
-            if len(pending) == WORKERS:
+            limit = min(2, WORKERS) if large else WORKERS
+            if len(pending) == limit:
                 yield pending
                 pending = []
         if pending:
@@ -452,6 +459,7 @@ class _Transfer:
         _check(self.cancelled)
         with self.lock:
             now = time.monotonic()
+            n = min(n, m.size)  # A source growing mid-copy still fails verification.
             fraction = n // 2 if stage in ("Copying", "Comparing") else (m.size + n) // 2
             self.partial[i] = max(self.partial.get(i, 0), fraction)
             if now - self.last > 0.075 or n == m.size:
