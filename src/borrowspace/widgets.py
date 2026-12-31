@@ -146,7 +146,7 @@ class FolderBox(QPushButton):
 
 
 STYLE = """
-QMainWindow,QWidget#base {background:#f6f6f2;}
+QMainWindow,QWidget#base,QDialog {background:#f6f6f2;}
 QWidget {color:#20221f;font-size:14px;}
 QLabel {background:transparent;border:none;}
 QLabel#brand {font-size:20px;font-weight:750;letter-spacing:-0.75px;}
@@ -162,6 +162,7 @@ QLabel#success {color:#116b50;font-weight:600;}
 QLabel#notice {color:#843a21;background:#fff0e9;border-radius:9px;padding:10px 14px;font-size:13px;}
 QLabel#pill {color:#9d310f;background:#ffe8dc;padding:5px 10px;border-radius:10px;font-weight:600;font-size:12px;}
 QFrame#nav {background:#fff;border-bottom:1px solid #e2e4df;}
+QFrame#updateBanner {background:#fff3ea;border-bottom:1px solid #f1d9c8;}
 QFrame#line {background:#e2e4df;}
 QFrame#panel {background:#fff;border:1px solid #dfe1dc;border-radius:17px;}
 QFrame#art {background:#edeee7;border-radius:17px;}
