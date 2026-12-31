@@ -238,8 +238,8 @@ the filename alone. Sibling files and the folder hierarchy stay private.
 | Viewer | What Borrow Space provides |
 | --- | --- |
 | Browser or player marked **Direct stream** | A [temporary local link](../src/borrowspace/wireless/access.py) that accepts HTTP byte ranges for one file. |
-| Windows app without WinFsp | A [worker](../src/borrowspace/windows_worker.py) registers a [temporary Cloud Files placeholder](../src/borrowspace/windows_file.py) on local NTFS storage. Windows requests ranges over the lifetime of the file and may cache the full contents on disk. There is no cloud upload. |
-| App using WinFsp, macFUSE or FUSE 3 | A [read-only mount](../src/borrowspace/file_mount.py) with one file. The worker requests ranges over a pipe. Borrow Space prefers this route when WinFsp is installed. |
+| Windows app using a temporary file | A [worker](../src/borrowspace/windows_worker.py) registers a [Windows Cloud Files placeholder](../src/borrowspace/windows_file.py) on a fixed local NTFS drive. Windows requests ranges as needed and may cache the full contents on disk. There is no cloud upload. |
+| App using a filesystem driver | A [read-only mount](../src/borrowspace/file_mount.py) with one file. The worker requests ranges over a pipe. Borrow Space prefers this route on Windows when it detects a compatible driver. |
 | App opened with **Save and open…** | A complete, verified, unencrypted working copy in the chosen folder. It remains there when the app closes. |
 
 The [chooser](../src/borrowspace/open_with.py) lists local apps.

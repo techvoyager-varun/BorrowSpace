@@ -174,9 +174,10 @@ Report the platform, viewer, access method and any driver version.
 - Try a browser and a player marked **Direct stream**. Check that a default
   browser alone cannot silently receive a link. Save a viewer for a file
   type, restart and try double-clicking. Cancel a choice and check the selection.
-- Open a ZIP using a read-only path. On Windows without WinFsp, check
-  temporary disk use and cleanup after closing a busy file and retrying.
-  Confirm that ending access stops new reads.
+- Open a ZIP using a read-only path. On Windows, test the built-in Cloud
+  Files path on a local NTFS drive. Check cache growth while reading.
+  Keep the file busy, close the viewer and retry cleanup. Confirm that
+  ending access stops new reads.
 - In a folder snapshot, open one of two files with the same name under
   different folders. Check the first and last bytes and the filename
   received by the viewer. Leave the other file untouched.
@@ -259,7 +260,7 @@ native Qt. The [build guide](docs/BUILD.md) covers local builds.
 | Download | What CI checks |
 | :--- | :--- |
 | Windows x64 Setup | Installs and reinstalls for the runner account, checks the Start shortcut and version, launches the app, then checks uninstall and retention of a test file in app data. |
-| Windows x64 portable ZIP | Compares each extracted file with its installed counterpart by SHA-256. Tests the writable mount with WinFsp. |
+| Windows x64 portable ZIP | Compares each extracted file with its installed counterpart by SHA-256. Tests the writable mount using the driver installed by the [CI workflow](.github/workflows/ci.yml). |
 | macOS universal ZIP | Runs the same archive on Intel and Apple silicon. Checks both architectures, the signature, Cocoa and wireless transfers. Both runners also test 1,024 files on APFS. |
 | Ubuntu 24.04 x64 TAR.GZ | Uses Xvfb for X11, tests a writable FUSE 3 mount and moves 1,024 files out and back on a temporary ext4 volume. |
 

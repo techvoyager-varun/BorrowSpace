@@ -19,7 +19,7 @@ file in **Overview** or choose a viewer from the wireless **Read** screen.
 | Feature | How it works |
 | --- | --- |
 | Direct stream | Choose an installed browser for supported PDFs, images, text or media, or VLC or mpv for audio and video. Apps marked **Direct stream** get a temporary local link. |
-| Read-only file | Windows can provide a temporary file on local NTFS storage without WinFsp. It can cache the entire file. Borrow Space prefers WinFsp if installed. See the [macOS and Linux requirements](docs/USING-FILES.md#desktop-app-requirements). |
+| Read-only file | Windows can use its built-in Cloud Files feature to provide a temporary path on a local NTFS drive. Windows may cache the entire file. See the [requirements for each platform](docs/USING-FILES.md#desktop-app-requirements). |
 | Folder snapshots | Choose a file inside a [snapshot](docs/FOLDERS.md#browse-and-save) and open it directly without extracting the tree. |
 | Save and open… | [Choose a private folder](docs/USING-FILES.md#save-and-open) to keep a complete, verified, unencrypted copy and open it in an installed app. |
 | Saved viewers | Double-click common file types to use a saved choice or compatible system default. Borrow Space remembers preferences by extension on this computer. Some types still require confirmation. |
@@ -197,10 +197,10 @@ or [download the desktop app](README.md#downloads).
 - The [24-second demo](https://techvoyager-varun.github.io/BorrowSpace/#demo)
   shows both moving files across local drives and reading a file wirelessly.
 
-**Fixes** · Windows now waits for WinFsp to release closed handles before
-unmounting. Exports show the verification step and accept cancellation
-before publishing the saved copy. Resumed transfers count previously
-completed files in the progress bar.
+**Fixes** · On Windows, Borrow Space now waits for the filesystem driver
+to release closed file handles before unmounting. Exports show the
+verification step and accept cancellation before publishing the saved
+copy. Resumed transfers count previously completed files in the progress bar.
 
 **Compatibility** · Wireless remains a separate library in this release.
 The experimental writable drive supports individual files at the root.

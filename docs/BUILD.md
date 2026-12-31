@@ -163,9 +163,10 @@ Run `uv run --frozen pytest -q tests/test_pool_mount.py`. The native
 test mounts a temporary drive, writes a file, checks a busy unmount,
 edits the file and reopens it after remounting. With the variable set,
 the packaged smoke test also exercises the filesystem worker. Ubuntu
-runners use the `fuse3` package with access to `/dev/fuse`. Windows runners
-use WinFsp 2.2. The Mac checks cover the callbacks and app launch without
-a live macFUSE mount.
+runners use the `fuse3` package with access to `/dev/fuse`. The
+[Windows job](../.github/workflows/ci.yml) installs a pinned filesystem
+driver for mount tests. The Mac checks cover the callbacks and app launch
+without a live macFUSE mount.
 
 For [Open with](../CONTRIBUTING.md#test-open-with), the same variable enables
 the [one-file mount tests](../tests/test_file_mount.py). They read a ZIP
@@ -176,7 +177,7 @@ with a temporary viewer and an ordinary local file.
 
 Run the [Windows temporary file tests](../tests/test_windows_file.py)
 separately with `uv run --frozen pytest -q -rs tests/test_windows_file.py`.
-The Windows provider uses the built-in Cloud Files APIs without WinFsp.
+These tests exercise the built-in Windows Cloud Files APIs directly.
 Live tests need 64-bit Windows, Python 3.12.4 or later and a local, fixed
 NTFS temporary folder outside sync roots. They exercise real temporary
 files. Check the skip reasons before reporting coverage.

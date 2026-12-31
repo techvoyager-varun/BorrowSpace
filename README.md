@@ -21,7 +21,8 @@
 
 **New in 0.7.0** · [Open a stored file in your own app](#open-with).
 Play a movie split across USB drives and Wi-Fi, read a PDF or open a photo
-inside a folder snapshot. **Open with… works on Windows without WinFsp.**
+inside a folder snapshot. On Windows 10 and 11, **Open with…** can use
+the apps you already have. You don’t need to mount a drive first.
 
 ## Downloads
 
@@ -93,11 +94,12 @@ Borrow Space leaves your usual Downloads folder on the same disk.
 | A document, ZIP or another file type | Choose an installed app that reads that format. It gets a [read-only path](docs/USING-FILES.md#desktop-app-requirements) to one file. Extract archive entries to a separate folder. |
 | A file inside a [folder snapshot](docs/FOLDERS.md#browse-and-save) | Choose **Open with…** on the `.bsfolder`, expand the tree, select the file and choose **Open with…** again. |
 
-**Check local space first.** Without WinFsp, Windows uses a local NTFS
-temporary folder and may cache the entire file. Viewers can keep their
-own copies. If you need an editable copy or an app cannot use the temporary
-path, choose [Save and open…](docs/USING-FILES.md#save-and-open). The
-verified, unencrypted copy stays in the private folder you choose.
+**Short on disk space?** Choose **Direct stream** when available. For apps
+that need a file path, Windows can cache the entire file in a temporary
+folder on a local NTFS drive. Viewers can also keep their own copies.
+
+**Need to edit the file?** Choose [Save and open…](docs/USING-FILES.md#save-and-open).
+The verified, unencrypted copy stays in the private folder you choose.
 
 [Choosing and remembering apps](docs/USING-FILES.md#open-with) · [Privacy](docs/PRIVACY.md#open-with) · [Troubleshooting](SUPPORT.md#open-with)
 

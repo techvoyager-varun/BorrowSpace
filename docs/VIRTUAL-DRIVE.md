@@ -120,7 +120,7 @@ reading. Close the viewer, then choose **Close link** for a stream or
 
 | Action | Best for | What you need |
 | --- | --- | --- |
-| [Open with…](USING-FILES.md#open-with) | Choose an installed app for one file | Select a browser or player marked **Direct stream**, or choose an app that needs a [read-only path](USING-FILES.md#desktop-app-requirements). Windows can provide a temporary file without WinFsp. |
+| [Open with…](USING-FILES.md#open-with) | Choose an installed app for one file | Select a browser or player marked **Direct stream**, or choose an app that needs a [read-only path](USING-FILES.md#desktop-app-requirements). Windows Cloud Files can provide that path without a separate driver. |
 | [Open with… → Save and open…](USING-FILES.md#save-and-open) | Use an app that needs a writable folder | A private destination for a complete, verified copy. The copy remains after use. |
 | **Open in browser** | Play supported media or view an image, PDF or plain text file | Your browser and its supported codecs. Keep this window open, then choose **Close link**. |
 | **Open as folder** | See one read-only file in your file manager | [rclone and a mount driver](WIRELESS.md#open-as-folder). Close the file before choosing **Unmount**. |
@@ -158,7 +158,7 @@ You still unlock trusted computers yourself.
 
 | Operating system | Separate driver for **Mount drive** |
 | --- | --- |
-| Windows x64 | [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2) |
+| Windows x64 | A compatible Windows filesystem driver. If it’s missing, **Mount drive** shows the driver name and required version. |
 | macOS | [macFUSE](https://macfuse.github.io/) |
 | Ubuntu / Linux | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` and access to `/dev/fuse` |
 
