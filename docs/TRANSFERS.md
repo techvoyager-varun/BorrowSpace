@@ -5,7 +5,7 @@
 
 # Pause and resume a transfer
 
-[Install 0.6.0](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [Check offline access](STORAGE-TOOLS.md#check-which-files-will-open)
+[Install 0.6.1](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [Check offline access](STORAGE-TOOLS.md#check-which-files-will-open)
 
 Open **Virtual drive → Files → Transfers** or **Tools → Transfers**.
 The number beside **Transfers** counts unfinished jobs across sessions.
@@ -97,7 +97,7 @@ After a sudden shutdown, storage may include a batch awaiting verification.
 Resume checks those blocks and reuses the valid prefix. A failed final
 save can leave a fully transferred file in the queue until it is published.
 
-**Why is the maintenance build still checking at 100%?** The counter
+**Why is Borrow Space still checking at 100%?** The counter
 tracks bytes stored. Before publishing a file, the app asks the host
 whether each remote block is present and reaches its expected end.
 This adds one network request per block without downloading the file.

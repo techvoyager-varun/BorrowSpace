@@ -5,7 +5,7 @@
 
 # Remember a computer and request space back
 
-[Install 0.6.0 on both computers](INSTALL.md#upgrade) · [Single-use invitations](WIRELESS-DRIVE.md#set-up-both-computers) · [Privacy](PRIVACY.md#trusted-computers)
+[Install 0.6.1 on both computers](INSTALL.md#upgrade) · [Single-use invitations](WIRELESS-DRIVE.md#set-up-both-computers) · [Privacy](PRIVACY.md#trusted-computers)
 
 [Pair](#pair-once) · [Reconnect](#connect-again) · [Automatic reconnect](#automatic-reconnect) · [Stop or revoke](#stop-or-revoke-access) · [Return space](#request-space-back) · [Troubleshooting](#if-something-goes-wrong)
 
@@ -86,9 +86,7 @@ share and how much space to offer.
    changed, enter the new private IPv4 address before resuming. This override
    lasts only for this session.
 
-**If the host changes address during a session**, on 0.6.0 close and
-reopen Virtual drive after finishing any active work. Enter the new
-address when resuming the pairing. In the maintenance build, select the
+**If the host changes address during a session**, select the
 offline computer in **Trusted computers**, choose **Find nearby → Use
 address** or type its new private address, then choose **Retry now**.
 This uses the already unlocked pairing for this session only.
@@ -156,7 +154,7 @@ to return. Preserve every original if a transfer stops. Reconnect and use
 
 | Symptom | Next step |
 | --- | --- |
-| Only **Share space** is present | Check that both computers run 0.6.0. Use a new invitation for older releases. |
+| Only **Share space** is present | Check that both computers run 0.6.1. Use a new invitation for older releases. |
 | No **Remember** action | First connect an existing virtual drive using **Storage**. The whole-file **Wireless → Connect** workflow uses one-time invitations. |
 | Cannot connect after pairing | Check that the host saved its approval, selected the right adapter and started **Share again**. Enter a changed private address without its port. Keep the firewall enabled. |
 | Password forgotten, approval interrupted or certificate expired | Forget both records and start again using a fresh invitation. The credentials expire after one year. |

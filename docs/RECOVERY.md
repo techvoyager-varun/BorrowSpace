@@ -79,7 +79,7 @@ before retiring anything. A kit cannot recreate missing file bytes.
 
 ### If the library includes computers
 
-1. Use [0.6.0](INSTALL.md#upgrade) on each computer. Wireless locations
+1. Use [0.6.1](INSTALL.md#upgrade) on each computer. Wireless locations
    require at least format 2. Resumable jobs, folder imports and extra
    copies require format 3, which 0.4.0 cannot open. Mounted folders require format 4. Keep working catalogs intact.
 2. If your file list still appears, select the original computer in

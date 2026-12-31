@@ -5,7 +5,7 @@
 
 # Choose where your files live
 
-[Install 0.6.0](INSTALL.md) · [Set up a virtual drive](VIRTUAL-DRIVE.md#set-up-the-drive) · [Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) · [Download MP4](https://techvoyager-varun.github.io/BorrowSpace/offline.mp4)
+[Install 0.6.1](INSTALL.md) · [Set up a virtual drive](VIRTUAL-DRIVE.md#set-up-the-drive) · [Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) · [Download MP4](https://techvoyager-varun.github.io/BorrowSpace/offline.mp4)
 
 **Which files will open when you leave home?** On the computer that owns
 the library, open **Virtual drive → Storage** and connect your drives and
@@ -58,10 +58,10 @@ disconnecting anything or writing data.
 | **Test again** | A previous test failed or stopped, or file contents or storage locations changed. Reconnect the intended locations and repeat the test. |
 | **Set disconnected** | The file is available, but a device from a previous test is missing. Check the current combination. |
 
-**On 0.6.0**, repeat the offline test after a rename, move or timestamp
-change, especially before using [storage balancing](BALANCE.md). The
-unreleased maintenance build preserves current test results and their
-original timestamps when only this metadata changes.
+Renaming a file or folder or changing its modification time preserves
+current test results. [Automatic balancing](BALANCE.md) continues to skip
+files that have passed their offline test. If you add or change the
+contents, test again before leaving.
 
 ### A 20 GB video on a laptop and desktop
 
@@ -198,8 +198,8 @@ anything is still missing.
 
 **Unfinished browser downloads.** A file left on a writable mount with a
 `.part`, `.partial`, `.crdownload` or `.download` suffix may contain only part
-of the original download. In 0.6.0, use the original browser to resume
-it first. In the maintenance build, **Save a copy** and **Rescue files** verify the
+of the original download. Use the original browser to resume it if
+possible. **Save a copy** and **Rescue files** verify the
 bytes already stored and export them as, for example,
 `Movie.mp4.part.incomplete`. For long names, the app shortens the prefix
 and adds a 12-character identifier. The original stays in place. If a

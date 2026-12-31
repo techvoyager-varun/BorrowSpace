@@ -7,14 +7,20 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
-## Unreleased
+## [0.6.1](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.1) · 31 December 2026
 
-**Stability fixes for the 0.6 series.** The changes below are in the
-[source build](docs/BUILD.md). The [published downloads](README.md#downloads)
-remain at 0.6.0. The library and recovery kit formats are unchanged.
+**Keep reading when a computer goes offline.** If a local drive has a
+usable copy of a part, Borrow Space reads it before contacting a wireless
+computer. When the only copy is offline, [reconnect the computer](docs/WIRELESS-DRIVE.md#reconnect-a-computer)
+and reopen the file.
+
+[Download 0.6.1](README.md#downloads) · [Upgrade from 0.6.0](docs/INSTALL.md#upgrade) · [Compare changes](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.6.0...v0.6.1)
+
+The library and recovery kit formats are unchanged.
 
 | Area | What changed |
 | --- | --- |
+| [Reading and exporting](docs/USING-FILES.md) | Use verified local blocks first. Detect a changed or deleted revision during reads, verification and export. |
 | [Make space and Restore](docs/RECOVERY.md) | Retry incomplete writes and directory flushes before removing a source. Recheck the remaining drive after an interruption. History excludes files that never moved. |
 | [Paused transfers](docs/TRANSFERS.md) | After a disk-full error, the writer can remove its own verified partial block so it no longer prevents drive removal. Unrecognized data stays in place. |
 | [Wireless storage](docs/WIRELESS-DRIVE.md) | Check every staged remote block for missing or short data before publication. A failed check preserves the paused transfer or the previous revision. Pause remains available during this step. |
