@@ -24,6 +24,8 @@ Remembering a computer is optional and only available for virtual drives.
 ## Pair once
 
 1. [Connect with a new invitation](WIRELESS-DRIVE.md#set-up-both-computers).
+   For a registered folder, select its row in **Storage** and choose
+   **Reconnect**. Choose **Add computer** only for a new storage location.
    Check the **Storage ID** on both screens. Use a private folder reserved
    for this borrower and a trusted private network.
 2. On the borrower, open **Virtual drive → Tools → Trusted computers**.
@@ -50,6 +52,7 @@ Remembering a computer is optional and only available for virtual drives.
 2. On the borrower, open **Virtual drive → Tools → Trusted computers**.
    Select the offline storage ID. Leave the address blank unless the host's
    private IPv4 address changed. Choose **Connect** and unlock the local pairing.
+   An address you enter applies only to this connection.
 3. **Refresh** and **Verify** an existing file. Both computers must stay
    awake. Reopen any viewer or mount you closed.
 
@@ -81,17 +84,19 @@ a pairing. It lowers the storage ceiling for this sharing session. It does
 not delete files, move data by itself or give the host access to file names.
 
 1. **Host** · Choose **Request space back** and enter an amount in GB.
+   The button requires a connected 0.5 borrower and data in the shared folder.
    If the folder holds 15 GB and you need 3 GB, request 3 GB. The target
    occupancy is about 12 GB. Further writes are limited to that target.
-2. **Borrower** · Choose **Refresh**. Check the remaining request in
-   **Storage**. Connect another destination with enough space. Open
+2. **Borrower** · Choose **Refresh**, then select the host row in
+   **Storage** to see the remaining request. Connect another destination with enough space. Open
    **Tools → Give space back**, select the computer under **Return space on**,
    check the amount and destinations, then review the plan.
 3. **Borrower** · Confirm only after checking the new locations and your
    independent backup. Keep all devices available. Transfers move whole
    encrypted blocks, so the returned amount can slightly exceed the request.
    Verify the files and save a current [library backup](WIRELESS-DRIVE.md#back-up-the-library).
-4. **Both** · Refresh and check the remaining amount. Verify free space on
+4. **Borrower** · Choose **Refresh** to check the remaining amount.
+   The host panel updates automatically. Verify free space on
    the host before relying on it. The host can choose **Cancel request** to
    lift this ceiling. For a lasting reduction, set a smaller limit when
    starting the next sharing session.

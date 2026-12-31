@@ -207,6 +207,15 @@ and live databases out of the move.
 
 ## Build and contribute
 
+**Next version · 0.5.0 in development**
+
+The [storage tools guide](docs/STORAGE-TOOLS.md) covers offline files,
+extra copies, returning space and recovery. You can also try
+[resumable transfers](docs/TRANSFERS.md), [folders](docs/FOLDERS.md),
+[trusted computers](docs/TRUSTED.md) and [update estimates](docs/UPDATES.md).
+The downloads above are 0.4.0. Back up your files and library before
+trying the new catalog format.
+
 <details>
 <summary><strong>Run from source with Python 3.12 and uv</strong></summary>
 

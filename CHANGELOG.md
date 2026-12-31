@@ -14,7 +14,7 @@ options. Starting a resumable transfer or adding secondary blocks upgrades
 the catalog. Save a recovery kit and independent file copies before trying it.
 Version 0.4.0 cannot open an upgraded catalog.
 
-- Choose where new files go, prepare files for offline use and verify
+- [Choose where new files go](docs/STORAGE-TOOLS.md), prepare files for offline use and verify
   extra copies on other storage locations.
 - [Resume a transfer](docs/TRANSFERS.md) or [import a folder](docs/FOLDERS.md).
 - Return borrowed capacity, exchange virtual files in verified batches

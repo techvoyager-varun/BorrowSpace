@@ -140,7 +140,8 @@ Share again** on the host and **Virtual drive → Tools → Trusted computers
 
 | What was happening | What to do |
 | --- | --- |
-| Reading a file or checking **Refresh** | The app can retry the interrupted request once. The host waits up to **30 seconds after detecting the loss** for the same session. Playback may still pause or require reopening. |
+| Reading a file or checking **Refresh** | The app can retry the interrupted request once. A host using a one-time invitation waits up to **30 seconds after detecting the loss** for that session. Playback may pause or require reopening. |
+| A paired host shows **Waiting** in the development build | [Connect again](TRUSTED.md#connect-again) on the borrower. While the host continues trusted sharing, it can accept the paired computer again without another invitation. |
 | The computer shows **Connected** but seems unreachable | Choose **Refresh** to check its current capacity. A busy connection may need another check after the transfer finishes. |
 | Writing, deleting or downloading | The app does not replay writes or deletions automatically. Preserve any original, reconnect, inspect the file list and verify completed files. Restart any unfinished direct download. |
 | The host stopped sharing or the window expired | Follow the reconnection steps above with a new invitation. **Stop sharing** ends the old session immediately. |

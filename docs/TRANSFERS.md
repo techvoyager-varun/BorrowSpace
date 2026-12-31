@@ -5,6 +5,8 @@
 
 # Pause and resume a transfer
 
+**Development build** · [Run 0.5.0 from source](BUILD.md#run-from-source) · [Storage tools](STORAGE-TOOLS.md)
+
 **Virtual drive → Tools → Transfers** lets you stop a file import or a
 supported HTTPS download and continue after restarting the app. Ready
 files appear in **Files**. Unfinished transfers stay in **Transfers**.
@@ -15,6 +17,8 @@ files appear in **Files**. Unfinished transfers stay in **Transfers**.
 > Starting a resumable transfer upgrades the library catalog to format 3.
 > Version 0.4.0 cannot open the upgraded catalog. Update your devices and
 > [back up your library](VIRTUAL-DRIVE.md#recover-the-library) first.
+> Finishing or discarding the job leaves the catalog at format 3.
+> A recovery kit uses format 3 only when it includes extra block copies.
 > Keep independent copies of your files.
 
 ## Start a transfer
@@ -103,6 +107,7 @@ recently opened files or clipboard contents.
 Unfinished encrypted blocks count toward each storage limit. Recovery
 kits omit unfinished transfers. Keep the original library catalog until
 you finish or discard them. If the catalog is lost, keep your source
-and every storage location intact and consult the [recovery guide](RECOVERY.md).
+and every storage location intact. [Recover the library](VIRTUAL-DRIVE.md#recover-the-library)
+for completed files. Unfinished transfers must start again.
 
 [Transfer tests](../tests/test_pool_jobs.py) · [Desktop controls](../tests/test_pool_jobs_dialog.py) · [HTTPS handling](../src/borrowspace/pool/download.py)

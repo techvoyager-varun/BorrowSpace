@@ -12,8 +12,9 @@ you choose. [Wireless](WIRELESS.md) and [Virtual drive → Add computer](WIRELES
 connect to a computer you pair on your private network.
 
 The [development build](BUILD.md#run-from-source) adds optional
-[trusted computers](#trusted-computers) for virtual drives. Sharing and
-reconnecting still require explicit actions on both computers.
+[trusted computers](#trusted-computers) for virtual drives. The host must
+start sharing explicitly. While it shows **Waiting**, the paired borrower
+can connect again without a new invitation. Choose **Stop sharing** to end access.
 
 | Where you put a file | Who can read it |
 | --- | --- |
@@ -31,6 +32,7 @@ reconnecting still require explicit actions on both computers.
 | Each `BorrowSpace-pool-…` folder | A member identifier and encrypted blocks with random names. Someone with drive access can observe sizes, counts and activity. |
 | `.bspool` library backup | A password-encrypted snapshot of the catalog and keys. Keep the password and independent file backups separately. |
 | **Save a copy** and **Add files** | Exports and original files remain ordinary files outside the encrypted library. A temporary export can survive a crash. |
+| [Folder snapshots](FOLDERS.md) in development builds | Exported or rescued `.bsfolder` files include readable folder paths and contents. Save them and any extracted files in a private location. |
 
 <a id="wireless-locations-in-the-040-preview"></a>
 
@@ -47,7 +49,7 @@ Someone with access to a clipboard manager may still see copied text.
   the full identifier when reconnecting.
 - **Interrupted connection.** The paired computers hold a rotating
   reconnect credential in memory. After detecting a dropped connection the
-  host waits up to 30 seconds. A read or explicit capacity check can retry
+  host of a one-time invitation waits up to 30 seconds. A read or explicit capacity check can retry
   once against the same pinned host and folder. **Stop sharing** ends the
   session. Returning later requires a fresh invitation unless you enabled
   trusted sharing on both computers in the development build.
