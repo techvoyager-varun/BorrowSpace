@@ -1152,6 +1152,8 @@ class VirtualDrive(QDialog):
         def close(tick):
             if mount:
                 mount.close()
+                if not bridge:
+                    self.pool.checkpoint_after_mount()
             try:
                 if bridge:
                     bridge.close()
@@ -1164,7 +1166,9 @@ class VirtualDrive(QDialog):
             self.note.setTextInteractionFlags(Qt.NoTextInteraction)
             self.controls.setEnabled(True)
             self.stop.setText("Close")
-            if result is not None:
+            if self.pool.kit_error:
+                self.refresh()
+            elif result is not None:
                 self.done(result)
             else:
                 self.refresh("Access closed. Update your library backup if you changed any files.")

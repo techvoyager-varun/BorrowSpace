@@ -38,6 +38,38 @@ def library(tmp_path):
         yield pool, local, remote, sample, pair
 
 
+def test_offline_seeks_reuse_coverage_until_layout_changes(library, monkeypatch):
+    from borrowspace.pool import layout
+
+    pool, local, remote, sample, pair = library
+    item = pool.store(sample)
+    m.prepare(pool, item, {local.id})
+    pool.disconnect(remote.id)
+    checks = []
+    covers = layout.covers
+
+    def count(db, ident, online):
+        checks.append(ident)
+        return covers(db, ident, online)
+
+    monkeypatch.setattr(layout, "covers", count)
+    data = sample.read_bytes()
+    for pos in (0, BLOCK, 8, 2 * BLOCK - 10):
+        assert pool.read(pool.get(item.id), pos, 20) == data[pos : pos + 20]
+        assert pool.lookup(item.name).online
+    assert checks == [item.id]
+    with pool._db() as db, db:
+        layout.dirty(db)
+    assert pool.get(item.id).online
+    assert checks == [item.id] * 2
+    pool.reconnect(remote.id, pair())
+    m.release_copies(pool, item)
+    pool.disconnect(remote.id)
+    assert not pool.get(item.id).online
+    with pytest.raises(OSError, match="Reconnect"):
+        pool.read(item, 0, 20)
+
+
 def test_prefer_local_spare_and_spread(library):
     pool, local, remote, sample, _ = library
     pool.set_policy("local")

@@ -141,14 +141,15 @@ def _read_members(db, peers, item_id):
     # Seeks still validate every required marker and connection. Avoid querying
     # unrelated disks, volume labels, quotas and filesystem free space on each read.
     rows = db.execute(
-        """SELECT id, folder, quota, volume FROM members
-           WHERE id IN (SELECT disk FROM coverage WHERE file_id=? UNION SELECT disk FROM copies WHERE file_id=?)""",
+        """SELECT id, folder, quota, volume FROM members m
+           WHERE EXISTS(SELECT 1 FROM coverage WHERE file_id=? AND disk=m.id)
+              OR EXISTS(SELECT 1 FROM copies WHERE file_id=? AND disk=m.id)""",
         (item_id, item_id),
     )
     return {row[0]: discover(*row, 0, peers=peers, measure=False) for row in rows}
 
 
-def _items(db, drives, ident=None):
+def _items(db, drives, ident=None, availability=None):
     rows = db.execute(
         """SELECT f.id, f.name, f.size,f.mtime, f.version, p.disk, COALESCE(p.blocks,0)
          FROM files f LEFT JOIN coverage p ON f.id=p.file_id
@@ -174,21 +175,31 @@ def _items(db, drives, ident=None):
             not item.online
             and db.execute("SELECT 1 FROM copies WHERE file_id=? LIMIT 1", (item.id,)).fetchone()
         ):
-            item = replace(
-                item, online=layout.covers(db, item.id, {d for d in drives if drives[d].online})
-            )
+            online = frozenset(d for d in drives if drives[d].online)
+            if availability is None:
+                available = layout.covers(db, item.id, online)
+            else:
+                # Each seek still checks the file revision, markers and peer state.
+                # Only reuse the map calculation for an unchanged set of locations.
+                generation = db.execute("SELECT generation FROM layout").fetchone()[0]
+                key = item.id, item.revision, generation, online
+                if key not in availability:
+                    availability.clear()
+                    availability[key] = layout.covers(db, item.id, online)
+                available = availability[key]
+            item = replace(item, online=available)
         yield item
 
 
-def _get(db, drives, ident):
-    item = next(_items(db, drives, ident), None)
+def _get(db, drives, ident, availability=None):
+    item = next(_items(db, drives, ident, availability), None)
     if item is None:
         raise FileNotFoundError(errno.ENOENT, "File no longer exists.")
     return item
 
 
-def _require(db, drives, item):
-    current = _get(db, drives, item.id)
+def _require(db, drives, item, availability=None):
+    current = _get(db, drives, item.id, availability)
     if replace(current, online=True) != replace(item, online=True):
         raise OSError("File changed. Refresh and try again.")
     if not current.online:
@@ -402,6 +413,7 @@ class Pool:
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.automatic = None
         self.kit_error = False
+        self._availability = {}
         self._guard = threading.RLock()
         if os.name != "nt":
             fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
@@ -491,6 +503,15 @@ class Pool:
                 self.kit_error = True
             else:
                 self.kit_error = False
+
+    def checkpoint_after_mount(self):
+        """The mount process can edit the catalog but never receives the kit password."""
+        if self.automatic:
+            try:
+                with self._db() as db, _exclusive(self.path):
+                    self._refresh_kit(db)
+            except (OSError, ValueError, sqlite3.Error):
+                self.kit_error = True
 
     def pending_cleanup(self):
         with self._db() as db:
@@ -648,14 +669,14 @@ class Pool:
 
     def get(self, item_id):
         with self._db() as db:
-            return _get(db, _read_members(db, self.peers, item_id), item_id)
+            return _get(db, _read_members(db, self.peers, item_id), item_id, self._availability)
 
     def lookup(self, name):
         with self._db() as db:
             row = db.execute("SELECT id FROM files WHERE folded=?", (fold_name(name),)).fetchone()
             if not row:
                 raise FileNotFoundError(errno.ENOENT, "File not found.")
-            return _get(db, _members(db, self.peers), row[0])
+            return _get(db, _read_members(db, self.peers, row[0]), row[0], self._availability)
 
     def _ingest(self, db, name, source, size, tick, finalize=None):
         _size(size)
@@ -749,7 +770,7 @@ class Pool:
         _size(length)
         with self._db() as db:
             drives = _read_members(db, self.peers, item.id)
-            cipher = AESGCM(_require(db, drives, item))
+            cipher = AESGCM(_require(db, drives, item, self._availability))
             end = min(item.size, offset + length)
             if offset >= end:
                 return b""

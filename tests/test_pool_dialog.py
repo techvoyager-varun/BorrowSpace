@@ -161,6 +161,31 @@ def test_split_file_browser_seek_offline_verify_save_delete(ui, monkeypatch):
     assert len(d.drives) == 1 and ui.drives[0].is_dir()
 
 
+def test_unmount_saves_external_catalog_changes_without_sharing_kit_password(ui):
+    from borrowspace.pool.store import Pool
+
+    ui.add()
+    d = ui.panel
+    kits = ui.root / "kits"
+    kits.mkdir()
+    d.pool.enable_backups(kits, "travel kit password")
+
+    class Drive:
+        running = True
+
+        def close(self):
+            mounted = Pool(d.pool.path)
+            assert mounted.automatic is None
+            mounted.create("edited.txt")
+            mounted.close()
+
+    d.mount = Drive()
+    d.end_access()
+    ui.finish()
+    assert not d.pool.needs_backup()
+    assert len(list(kits.glob("*.bspool"))) == 2
+
+
 def test_busy_mount_stays_locked_and_retries_on_close(ui, qtbot, monkeypatch):
     d = ui.panel
     ui.add()
