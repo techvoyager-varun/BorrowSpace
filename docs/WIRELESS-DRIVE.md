@@ -9,6 +9,9 @@
 
 [Set up both computers](#set-up-both-computers) · [Open a file](#open-a-file) · [Reconnect](#reconnect-a-computer) · [Recover a library](#recover-a-library) · [Developer checks](#developer-checks)
 
+**Development build** · [Remember a computer](TRUSTED.md#pair-once) · [Give space back](TRUSTED.md#request-space-back).
+The published 0.4.0 downloads use single-use invitations.
+
 You can store about **5 GB on your laptop** and **15 GB on a second
 computer** and open one 20 GB video on the laptop. The player can jump
 to a scene without copying the whole video back. Both computers must stay
@@ -117,6 +120,12 @@ then select the computer under **Storage → Disconnect**. The confirmation
 shows how many files will need this computer. Closing **Virtual drive**
 also ends the session. Stored parts stay on the host.
 
+If both computers use the development build, you can opt into
+[trusted sharing](TRUSTED.md#connect-again) before disconnecting. Once
+both computers save the pairing, start **Wireless → Trusted sharing →
+Share again** on the host and **Virtual drive → Tools → Trusted computers
+→ Connect** on the borrower. For an invitation session, follow these steps.
+
 1. On the host, choose **Stop sharing** if needed. Open **Wireless → Share
    space** again with the original limit and **the same parent folder**.
    If the displayed path was `D:\Spare\BorrowSpace Wireless`, choose
@@ -138,6 +147,16 @@ also ends the session. Stored parts stay on the host.
 
 Close file access and unmount before reconnecting. Files whose parts are
 all on available storage stay accessible while another computer is offline.
+
+### Return part of the borrowed space
+
+**Development build** · With a virtual drive connected, the owner can
+choose **Request space back**. On the borrower, choose **Refresh** to see
+the amount. Open **Tools → Give space back** and review where the data
+will go. The owner can request a smaller allocation without seeing file
+names. Returning space requires enough room on the selected destinations.
+Keep a separate backup and update the library kit after relocating data.
+[Review the return steps and limits](TRUSTED.md#request-space-back).
 
 ## Back up the library
 
@@ -161,6 +180,8 @@ then export verified copies of your files to separate storage.
 Use this procedure if the laptop's catalog was lost. For an **Offline**
 file in an existing library, [reconnect the computer](#reconnect-a-computer)
 instead. Never erase a working library to make the recovery button available.
+
+Even with a saved pairing, full library recovery requires fresh invitations.
 
 1. Preserve every remaining copy. Reattach **all original local drives**
    at their original paths and drive letters. Prepare each original host
@@ -189,7 +210,7 @@ contents.
 | **Add computer** is missing or pairing fails | Check for [0.4.0](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
 | **Wrong shared folder** | Match the original **Storage ID**. A newly created folder with the same name has a different identity. |
 | Video pauses or seeking fails | Check that the host is awake. Try Ethernet or a stronger Wi-Fi signal. Reconnect and verify the file. For offline playback, save a copy first. |
-| A write or download stopped | Preserve the original. Reconnect and verify completed files. Restart a failed direct download from the beginning. A browser writing to the mount can leave an incomplete file. |
+| A write or download stopped | Preserve the original. Reconnect and verify completed files. Restart an interrupted one-time download. For jobs started in the development build’s [Tools → Transfers](TRANSFERS.md), check the queue before restarting. |
 | Obsolete parts appear in **Storage** | Reconnect the original locations and choose **Retry cleanup**. Leave the encrypted folders intact. |
 | You want to stop using the host | Save and check independent copies of every affected file first. **Delete** permanently removes the virtual file across all locations. After cleanup, select the unused location and choose **Remove empty drive**. |
 
@@ -208,9 +229,16 @@ The [mount worker](../src/borrowspace/pool/mount.py) uses an
 blocks. The desktop process owns the paired network connections. The
 worker opens no extra network listener. Libraries containing wireless
 locations use catalog and [backup](../src/borrowspace/pool/recovery.py)
-format 2, which 0.3.0 cannot open. Disconnecting preserves that format.
-Removing the last empty wireless location returns the catalog and future
-backups to format 1. Existing snapshots keep their original format.
+format 2 in 0.4.0, which 0.3.0 cannot open. Disconnecting preserves that
+format. In 0.4.0, removing the last empty wireless location returns the
+catalog and future backups to format 1. Existing snapshots keep their
+original format. Newer development features can upgrade the catalog to
+format 3. Keep backups made before and after enabling them.
+
+The development build negotiates storage requests and optional pairing
+over the newer virtual drive protocol. [Trusted sessions](TRUSTED.md)
+use separate mutual TLS credentials for exactly one borrower and storage ID.
+Older invitations still work without these options.
 
 From the [source checkout](BUILD.md#run-from-source), run the focused tests.
 

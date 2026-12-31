@@ -1,0 +1,115 @@
+<p>
+  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
+  &nbsp; / &nbsp; <a href="WIRELESS-DRIVE.md">Wireless virtual drive</a> &nbsp; · &nbsp; <a href="PRIVACY.md">Privacy</a>
+</p>
+
+# Remember a computer and request space back
+
+**Development build** · Both computers need a [build from this branch](BUILD.md#run-from-source).
+The 0.4.0 downloads support [single-use invitations](WIRELESS-DRIVE.md#set-up-both-computers).
+
+[Pair](#pair-once) · [Reconnect](#connect-again) · [Stop or revoke](#stop-or-revoke-access) · [Return space](#request-space-back) · [Troubleshooting](#if-something-goes-wrong)
+
+The **host** lends space in one folder. The **borrower** opens a virtual
+drive that uses it. You can keep using single-use invitations indefinitely.
+Remembering a computer is optional and only available for virtual drives.
+
+| Goal | Host | Borrower |
+| --- | --- | --- |
+| Connect once | **Wireless → Share space** | **Virtual drive → Storage → Add computer** |
+| Pair for future sessions | Compare codes and approve the borrower | **Virtual drive → Tools → Trusted computers → Remember** |
+| Connect again | **Wireless → Trusted sharing → Share again** | **Virtual drive → Tools → Trusted computers → Connect** |
+| Get space back | **Request space back** during a connection | **Refresh**, then **Tools → Give space back** |
+
+## Pair once
+
+1. [Connect with a new invitation](WIRELESS-DRIVE.md#set-up-both-computers).
+   Check the **Storage ID** on both screens. Use a private folder reserved
+   for this borrower and a trusted private network.
+2. On the borrower, open **Virtual drive → Tools → Trusted computers**.
+   Select the connected storage ID and choose **Remember**. Enter a local
+   pairing password of at least 12 characters twice. Keep the displayed code open.
+3. On the host, choose **Approve pairing**. Compare all four groups of
+   characters on both screens. If they differ or you did not expect a request,
+   decline it, stop sharing and remove the pending pairing on the borrower.
+4. If the code matches, approve it and choose a **separate local password**
+   on the host. Never send either password. Both computers must finish setup.
+
+> [!IMPORTANT]
+> The comparison code identifies the requesting certificate. The initial
+> invitation grants access to the current session even if you decline the
+> request to remember a computer. **Stop sharing** ends that access.
+> Use a different folder for each borrower. A connected borrower can
+> read or remove stored objects it has the identifiers and checksums for.
+
+## Connect again
+
+1. On the host, open **Wireless**. Select the private adapter and storage
+   limit, then **Trusted sharing**. Pick the storage ID, choose **Share again**,
+   select the original parent folder and unlock the pairing.
+2. On the borrower, open **Virtual drive → Tools → Trusted computers**.
+   Select the offline storage ID. Leave the address blank unless the host's
+   private IPv4 address changed. Choose **Connect** and unlock the local pairing.
+3. **Refresh** and **Verify** an existing file. Both computers must stay
+   awake. Reopen any viewer or mount you closed.
+
+The host listens only on the chosen private address, on TCP port 48620.
+It waits for the paired borrower until you stop sharing, including after a
+normal disconnect. Closing the host window ends the listener. There is no
+discovery service, automatic startup or unattended unlock. A one-time
+invitation uses a separate temporary port.
+
+## Stop or revoke access
+
+| Action | What happens |
+| --- | --- |
+| Host chooses **Stop sharing** | Immediately ends the session. Saved pairings remain available for manual use later. |
+| Borrower chooses **Storage → Disconnect** | Ends this connection. A host in trusted sharing mode can continue waiting for that borrower. |
+| Host chooses **Revoke pairing** while sharing | Stops sharing and removes the host’s saved approval. |
+| Host chooses **Wireless → Trusted sharing → Forget** | Removes an inactive approval. No network connection is needed. |
+| Borrower chooses **Tools → Trusted computers → Forget** | Disconnects that location if online and removes the borrower’s local record. |
+
+Forgetting applies on the computer where you do it. If a borrower device
+is missing, revoke its approval **on the host**. For a clean reset, forget
+the pairing on both computers and start again with a new invitation. Files,
+the virtual drive catalog and recovery kits are separate from pairing records.
+
+## Request space back
+
+A request works during a virtual-drive session even if you have never saved
+a pairing. It lowers the storage ceiling for this sharing session. It does
+not delete files, move data by itself or give the host access to file names.
+
+1. **Host** · Choose **Request space back** and enter an amount in GB.
+   If the folder holds 15 GB and you need 3 GB, request 3 GB. The target
+   occupancy is about 12 GB. Further writes are limited to that target.
+2. **Borrower** · Choose **Refresh**. Check the remaining request in
+   **Storage**. Connect another destination with enough space. Open
+   **Tools → Give space back**, select the computer under **Return space on**,
+   check the amount and destinations, then review the plan.
+3. **Borrower** · Confirm only after checking the new locations and your
+   independent backup. Keep all devices available. Transfers move whole
+   encrypted blocks, so the returned amount can slightly exceed the request.
+   Verify the files and save a current [library backup](WIRELESS-DRIVE.md#back-up-the-library).
+4. **Both** · Refresh and check the remaining amount. Verify free space on
+   the host before relying on it. The host can choose **Cancel request** to
+   lift this ceiling. For a lasting reduction, set a smaller limit when
+   starting the next sharing session.
+
+The request counts all stored objects in the host folder. A borrower can
+move only eligible blocks in its own library. A paused transfer, an extra
+offline copy or another library's objects can limit how much is available
+to return. Preserve every original if a transfer stops. Reconnect and use
+**Retry cleanup** for obsolete blocks after checking the new locations.
+
+## If something goes wrong
+
+| Symptom | Next step |
+| --- | --- |
+| Only **Share space** is present | Check that both computers run the development build. Use a new invitation for older releases. |
+| No **Remember** action | First connect an existing virtual drive using **Storage**. The whole-file **Wireless → Connect** workflow uses one-time invitations. |
+| Cannot connect after pairing | Check that the host saved its approval, selected the right adapter and started **Share again**. Enter a changed private address without its port. Keep the firewall enabled. |
+| Password forgotten, approval interrupted or certificate expired | Forget both records and start again using a fresh invitation. The credentials expire after one year. |
+| Catalog lost | Use the [recovery guide](WIRELESS-DRIVE.md#recover-a-library) and a new invitation per host. Pairing credentials cannot restore data. |
+
+[What stays on disk](PRIVACY.md#trusted-computers) · [Transport checks](../tests/test_trusted_hosts.py) · [Desktop workflow checks](../tests/test_trusted_dialog.py)
