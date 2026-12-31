@@ -225,7 +225,7 @@ def give_back(parent):
     value.setButtonSymbols(QAbstractSpinBox.NoButtons)
     value.setDecimals(9)
     value.setRange(0, 999999)
-    value.setSpecialValueText("All used space")
+    value.setSpecialValueText("All eligible space")
     value.setSuffix(" GB")
     value.setAccessibleName("Return amount in GB")
     form.body.addWidget(row(text("Return", "strong"), (value, 1)))
@@ -238,7 +238,7 @@ def give_back(parent):
         requested = getattr(current.peer, "requested_bytes", 0)
         value.setValue(min(requested, current.used) / GB)
         hint.setText(
-            f"Host requested {requested:,} bytes back. Use 0 to return all."
+            f"Host requested {requested:,} bytes back. Use 0 to return all eligible space."
             if requested
             else "Use 0 to return all eligible space. Paused transfers and offline copies need separate review."
         )
