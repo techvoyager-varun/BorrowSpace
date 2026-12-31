@@ -1,6 +1,7 @@
 """The writable drive's directory namespace. Catalog paths never address host files."""
 
 import errno
+import hashlib
 import time
 import unicodedata
 from itertools import chain
@@ -54,6 +55,25 @@ def key(name, *, directory=False):
     if len(name.encode()) > 4095:
         raise ValueError("Choose a shorter path.")
     return _fold(name)
+
+
+def export_name(name):
+    """Export a single checked filename without presenting a partial download as complete."""
+    key(name)
+    leaf = name.rsplit("/", 1)[-1]
+    suffix = Path(leaf).suffix
+    if suffix.lower() in _TEMP:
+        marker = ".incomplete"
+        if len((leaf + marker).encode()) > 255:
+            # Preserve the original temporary suffix and distinguish long
+            # Unicode names that differ only beyond the shortened prefix.
+            tag = hashlib.sha256(leaf.encode()).hexdigest()[:12]
+            tail = f"-{tag}{suffix}{marker}"
+            prefix = leaf.encode()[: 255 - len(tail)].decode("utf-8", errors="ignore")
+            leaf = prefix + tail
+        else:
+            leaf += marker
+    return _safe_name(leaf)
 
 
 def destination(db, name, *, directory=False):
@@ -135,6 +155,18 @@ def mkdir(pool, name):
         layout.dirty(db)
 
 
+def keep_access_checks(db, ident):
+    """Carry only current checks into a metadata-only revision in the same transaction."""
+    # A rename must invalidate open readers, but the verified bytes and their
+    # locations did not change. Losing this test would let automatic balancing
+    # move a traveller's only local copy. Never promote stale or failed tests.
+    db.execute(
+        "UPDATE access_checks SET revision=revision+1 WHERE file_id=? "
+        "AND revision=(SELECT version FROM files WHERE id=?)",
+        (ident, ident),
+    )
+
+
 def touch(pool, name, mtime):
     if type(mtime) is not int or not 0 <= mtime <= MAX_SIZE:
         raise ValueError("Unsupported modification time.")
@@ -146,6 +178,7 @@ def touch(pool, name, mtime):
             item = pool.lookup(name)
             if not item.online:
                 raise OSError(errno.EIO, "Reconnect storage before changing this file.")
+            keep_access_checks(db, item.id)
             db.execute("UPDATE files SET mtime=?,version=version+1 WHERE id=?", (mtime, item.id))
         layout.dirty(db)
 
@@ -199,6 +232,7 @@ def move_directory(pool, old, new):
                 raise OSError(errno.EIO, "Reconnect storage before moving this folder.")
         for path, ident in files:
             name = new + path[cut:]
+            keep_access_checks(db, ident)
             db.execute(
                 "UPDATE files SET name=?,folded=?,version=version+1 WHERE id=?",
                 (name, key(name), ident),

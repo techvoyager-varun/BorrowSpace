@@ -782,8 +782,7 @@ class Pool:
 
     def save(self, item, directory, tick=_ignore, *, checking=None):
         # Save a copy exports only this file, never an arbitrary parent path.
-        tree.key(item.name)
-        target = Path(directory) / _safe_name(item.name.rsplit("/", 1)[-1])
+        target = Path(directory) / tree.export_name(item.name)
         digest = hashlib.sha256()
         with self._db() as db:
 
@@ -851,17 +850,25 @@ class Pool:
             )
 
     def rename(self, item, new_name, *, nested=False):
+        from . import folders
+
         with self._writer() as db:
             drives = _members(db, self.peers)
             _require(db, drives, item)
             if nested:
                 new_name = tree.destination(db, new_name)
-            if item.name.lower().endswith(".bsfolder") and not new_name.lower().endswith(
-                ".bsfolder"
-            ):
-                raise ValueError("Keep the .bsfolder extension on folder snapshots.")
             folded = _new_name(db, new_name, item.id, nested=nested)
+            if item.name.casefold().endswith(folders.EXTENSION):
+                if not folded.endswith(folders.EXTENSION):
+                    raise ValueError("Keep the .bsfolder extension on folder snapshots.")
+            elif folded.endswith(folders.EXTENSION):
+                # A browser may finalize a valid .bsfolder.part. Check its
+                # index and total size before making the contents read-only.
+                # Read synchronously while the writer lock is held. A
+                # wireless read-ahead worker would wait for that same lock.
+                folders._index(lambda offset, count: self.read(item, offset, count), item.size)
             with db:
+                tree.keep_access_checks(db, item.id)
                 db.execute(
                     "UPDATE files SET name=?,folded=?,version=version+1 WHERE id=?",
                     (new_name, folded, item.id),
@@ -882,7 +889,7 @@ class Pool:
             key = _require(db, drives, item)
             if db.execute("SELECT 1 FROM copies WHERE file_id=? LIMIT 1", (item.id,)).fetchone():
                 raise OSError(errno.EROFS, "Release offline copies before editing this file.")
-            if item.name.lower().endswith(".bsfolder") and item.size:
+            if item.name.casefold().endswith(".bsfolder"):
                 raise OSError(errno.EROFS, "Folder snapshots are read-only.")
             if not data and size == item.size:
                 return item
