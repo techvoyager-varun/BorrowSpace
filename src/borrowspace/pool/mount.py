@@ -1,10 +1,10 @@
-"""A private FUSE filesystem backed directly by the encrypted pool.
+"""Mount the encrypted pool via a direct filesystem or the OS WebDAV client.
 
 Run the native driver in a separate process. Two anonymous pipes carry the
 startup parameters, readiness, shutdown signals and either encrypted
 wireless blocks or verified ranges from one read-only file. The GUI keeps
-each authenticated connection. No network listener or plaintext working
-directory is necessary.
+each authenticated connection. This direct path needs no network listener.
+The built-in WebDAV client uses a separate, temporary loopback endpoint.
 """
 
 from __future__ import annotations
@@ -36,13 +36,6 @@ if TYPE_CHECKING:
 
 _WINDOWS = sys.platform == "win32"
 _MAC = sys.platform == "darwin"
-_DRIVER = (
-    "WinFsp 2.2 or newer"
-    if _WINDOWS
-    else "macFUSE"
-    if _MAC
-    else "FUSE 3 (libfuse3 and fusermount3)"
-)
 _RELEASE_GRACE = 2.5
 _MAX_STARTUP = 65536
 _HELP = (

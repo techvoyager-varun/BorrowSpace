@@ -856,7 +856,7 @@ def test_recover_requires_every_original_wireless_folder_and_closes_failed_peers
     assert all(peer.closed for peer in wifi.peers)
 
 
-def test_folder_start_failure_releases_reader_and_link(ui, qtbot, monkeypatch):
+def test_folder_start_failure_releases_reader_without_opening_a_link(ui, qtbot, monkeypatch):
     d = ui.panel
     ui.add()
     source = ui.root / "report.csv"
@@ -866,12 +866,14 @@ def test_folder_start_failure_releases_reader_and_link(ui, qtbot, monkeypatch):
     monkeypatch.setattr(d.pool, "reader", lambda item: reader)
 
     def fail(mount):
-        raise OSError("missing mount driver")
+        assert mount._file._server is None
+        raise OSError("unavailable folder")
 
-    monkeypatch.setattr(dialog.Mount, "start", fail)
+    monkeypatch.setattr(dialog.open_with, "_driver_detected", lambda: True)
+    monkeypatch.setattr(dialog.open_with.FileMount, "start", fail)
     d.folder.click()
     qtbot.waitUntil(lambda: d.job is None)
-    assert "missing mount driver" in ui.errors.pop()
+    assert "unavailable folder" in ui.errors.pop()
     assert reader._closed and d.reader is d.mount is d.bridge is None
     assert d.folder.isEnabled()
 
