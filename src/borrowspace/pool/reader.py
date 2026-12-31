@@ -14,6 +14,8 @@ class Reader:
     def __init__(self, pool, item):
         self.pool = pool
         self.item = item
+        # A snapshot reader can restrict speculation to one embedded file.
+        self.prefetch_window = (0, item.size)
         self.cache = OrderedDict()
         self._condition = Condition()
         self._closed = False
@@ -60,7 +62,8 @@ class Reader:
             # A tiny HTTP seek can arrive in two contiguous calls when it
             # crosses a block boundary. Count requested bytes, not calls.
             self._run += len(result)
-            if result and self.pool.peers and end < self.item.size and self._run >= BLOCK:
+            start, stop = self.prefetch_window
+            if result and self.pool.peers and start <= offset and end < stop and self._run >= BLOCK:
                 # Grow only after sustained reads. Slow block fetches get a
                 # deeper cushion. Leave at least two of eight slots for seeks.
                 self._latency = max(elapsed, self._latency * 0.85)
@@ -70,7 +73,7 @@ class Reader:
                 self.ahead = min(6, depth)
                 first = ((end + BLOCK - 1) // BLOCK) * BLOCK
                 self._next = max(self._next, first)
-                self._limit = min(self.item.size, first + self.ahead * BLOCK)
+                self._limit = min(stop, first + self.ahead * BLOCK)
                 if self._next < self._limit:
                     if self._worker is None:
                         self._worker = Thread(target=self._prefetch, daemon=True, name="playback")
@@ -93,10 +96,11 @@ class Reader:
                         return
                     if self._waiting or self._generation != generation:
                         continue
+                    length = min(BLOCK, self._limit - start)
                     self._next += BLOCK
                 try:
                     started = monotonic()
-                    self.pool._read_range(self.item, start, BLOCK, self.cache)
+                    self.pool._read_range(self.item, start, length, self.cache)
                     with self._condition:
                         self._latency = max(self._latency, monotonic() - started)
                 except (OSError, ValueError, Error):

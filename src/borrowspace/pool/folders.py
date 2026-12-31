@@ -14,14 +14,16 @@ import stat
 import unicodedata
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing, contextmanager
-from dataclasses import dataclass
+from contextlib import ExitStack, closing, contextmanager
+from dataclasses import dataclass, replace
 from pathlib import Path
+from threading import Lock
 
 from .. import storage, transfer
 from ..wireless.library import _safe_name, _write_file
 from . import jobs
 from .blocks import BLOCK, MAX_SIZE, RESERVE
+from .store import Item
 
 MAGIC = b"Borrow Space folder v1\n"
 EXTENSION = ".bsfolder"
@@ -51,6 +53,7 @@ class Snapshot:
     size: int
     files: int
     payload: int
+    local_identity: tuple | None = None
 
 
 def _name(value):
@@ -277,7 +280,7 @@ def resume_folder(pool, record, root, tick=_ignore):
 
 
 @contextmanager
-def _source(pool, source):
+def _source(pool, source, *, prefetch_window=None):
     if isinstance(source, Path):
         if storage.in_storage(source) or source.suffix.casefold() != EXTENSION:
             raise ValueError("Choose an exported .bsfolder file outside pool storage.")
@@ -289,10 +292,12 @@ def _source(pool, source):
                 transfer._unchanged(source, stream, info)
                 return result
 
-            yield read, info.st_size
+            yield read, info.st_size, transfer._identity(info)
     else:
         with closing(pool.reader(source)) as reader:
-            yield reader.read, source.size
+            if prefetch_window is not None:
+                reader.prefetch_window = prefetch_window
+            yield reader.read, source.size, None
 
 
 def _index(read, size):
@@ -310,8 +315,75 @@ def _index(read, size):
 
 def browse(pool, source):
     """Read just the index of a pool item or a standalone exported .bsfolder."""
-    with _source(pool, source) as (read, size):
-        return _index(read, size)
+    with _source(pool, source, prefetch_window=(0, 0)) as (read, size, identity):
+        return replace(_index(read, size), local_identity=identity)
+
+
+@dataclass(frozen=True)
+class SnapshotFile:
+    """A single selection to reopen on the virtual drive's access worker."""
+
+    source: Item | Path
+    snapshot: Snapshot
+    entry: Entry
+
+    @property
+    def name(self):
+        return self.entry.path.rsplit("/", 1)[-1]
+
+    @property
+    def size(self):
+        return self.entry.size
+
+    @property
+    def online(self):
+        return isinstance(self.source, Path) or self.source.online
+
+    def reader(self, pool):
+        if self.size is None:
+            raise ValueError("Select a file in the snapshot.")
+        window = self.entry.offset, self.entry.offset + self.size
+        with ExitStack() as stack:
+            read, size, identity = stack.enter_context(
+                _source(pool, self.source, prefetch_window=window)
+            )
+            current = _index(read, size)
+            if (
+                identity != self.snapshot.local_identity
+                or current.index_digest != self.snapshot.index_digest
+                or self.entry not in current.entries
+            ):
+                raise transfer.Conflict("This folder changed. Open it again.")
+            return _EntryReader(self.entry, read, stack.pop_all())
+
+
+class _EntryReader:
+    """Keep concurrent seeks and shutdown serialized for a shared local stream."""
+
+    def __init__(self, entry, read, stack):
+        self._entry = entry
+        self._read = read
+        self._stack = stack
+        self._lock = Lock()
+
+    def read(self, offset, length):
+        if type(offset) is not int or type(length) is not int or min(offset, length) < 0:
+            raise ValueError("Invalid file range.")
+        with self._lock:
+            if self._read is None:
+                raise ValueError("This file is closed.")
+            if offset >= self._entry.size or not length:
+                return b""
+            count = min(length, self._entry.size - offset)
+            data = self._read(self._entry.offset + offset, count)
+            if len(data) != count:
+                raise transfer.Conflict("Folder snapshot ended early.")
+            return data
+
+    def close(self):
+        with self._lock:
+            self._read = None
+            self._stack.close()
 
 
 class _Buffer:
@@ -365,7 +437,7 @@ def export_folder(pool, source, directory, tick=_ignore, *, selected=None, expec
     storage.validate_path(directory)
     if not directory.is_dir() or storage.in_storage(directory):
         raise ValueError("Choose an existing private folder outside Borrow Space storage.")
-    with _source(pool, source) as (read, size):
+    with _source(pool, source) as (read, size, _):
         snapshot = _index(read, size)
         if expected is not None and snapshot.index_digest != expected:
             raise transfer.Conflict("This folder changed. Open it again.")
