@@ -19,6 +19,10 @@ _BAD_LINK = "Use a public HTTPS file link without a username or password."
 _INTERRUPTED = "The download stopped before the entire file arrived. Check the link and try again."
 
 
+class ResumeUnavailable(ValueError):
+    """A message safe to show without revealing any private URL or response details."""
+
+
 def _public_socket(host: str, port: int) -> socket.socket:
     """Use the checked numeric address without a second hostname lookup."""
     addresses = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM, proto=socket.IPPROTO_TCP)
@@ -123,7 +127,7 @@ class _Source:
         if offset:
             ranges = headers.get_all("Content-Range", [])
             if response.status != 206 or ranges != [f"bytes {offset}-{total - 1}/{total}"]:
-                raise ValueError("The download changed or the server refused to resume it.")
+                raise ResumeUnavailable("The download changed or the server refused to resume it.")
         elif response.status != 200 or "Content-Range" in headers:
             raise ValueError("The server did not offer a complete file. Check the direct link.")
         lengths = [value.strip(" \t") for value in headers.get_all("Content-Length", [])]
@@ -140,14 +144,14 @@ class _Source:
         self._remaining = int(lengths[0])
         self.size = self._remaining + offset
         if offset and self.size != total:
-            raise ValueError("The server returned a different file size.")
+            raise ResumeUnavailable("The server returned a different file size.")
         self._link = link
         self._response = response
 
     def _validator(self):
         values = self._response.headers.get_all("ETag", [])
         if len(values) != 1 or not re.fullmatch(r'"[!#-~]{1,1024}"', values[0]):
-            raise ValueError(
+            raise ResumeUnavailable(
                 "This server does not provide a strong version tag. "
                 "Use Download in Files for a one-time transfer."
             )
@@ -174,7 +178,7 @@ class _Source:
             reply = _request(stack, self._link, resume=(offset, tag))
             source = _Source(reply, self._link, offset=offset, total=self.size)
             if source._validator() != tag:
-                raise ValueError("The download changed. Keep the original transfer paused.")
+                raise ResumeUnavailable("The download changed. Keep the original transfer paused.")
             yield source
 
     def read(self, n: int) -> bytes:

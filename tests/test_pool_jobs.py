@@ -117,6 +117,94 @@ def test_space_exhaustion_add_computer_for_tail(sample):
         host.close()
 
 
+def test_pending_wireless_storage_cannot_be_reused_or_forgotten(sample):
+    pool, source = sample
+    shared = source.parent / "shared"
+    shared.mkdir()
+    host = Host(shared, "127.0.0.1", loopback=True).start()
+    try:
+        peer = PoolPeer.connect(host.invite, loopback=True)
+        remote = pool.add_wireless(peer, CAP)
+        pool.set_policy("spare")
+        with pytest.raises(Halt):
+            jobs.start_file(pool, source, pause)
+        (record,) = jobs.pending(pool)
+        assert record.locations == (remote.label,)
+        assert jobs.affected(pool, remote.id) == 1 and not pool.affected(remote.id)
+        pool.disconnect(remote.id)
+        with pytest.raises(OSError, match="Reconnect"):
+            jobs.resume(pool, record.id, source)
+        assert jobs.pending(pool) == [record]
+        jobs.discard(pool, record.id)
+        assert not jobs.pending(pool) and pool.pending_cleanup() == 1
+        with pytest.raises(ValueError, match="Remove all"):
+            pool.remove_drive(remote.id)
+    finally:
+        pool.close()
+        host.close()
+    host = Host(shared, "127.0.0.1", loopback=True).start()
+    try:
+        pool.reconnect(remote.id, PoolPeer.connect(host.invite, loopback=True))
+        assert pool.cleanup() == 0
+        assert not list(shared.rglob("*.bsw"))
+        pool.remove_drive(remote.id)
+        with pool._db() as db:
+            assert db.execute("PRAGMA user_version").fetchone()[0] == 3
+    finally:
+        pool.close()
+        host.close()
+
+
+def test_paused_blocks_charge_quota_and_are_excluded_from_backups(sample):
+    from borrowspace.pool.recovery import _snapshot
+
+    pool, source = sample
+    disk = pool.drives()[0].id
+    pool.set_limit(disk, 2 * CAP)
+    with pytest.raises(Halt):
+        jobs.start_file(pool, source, pause)
+    assert jobs.affected(pool, disk) == 1
+    other = source.with_name("other.dat")
+    other.write_bytes(b"v" * (BLOCK + 1))
+    with pytest.raises(OSError) as err:
+        pool.store(other)
+    assert err.value.errno == errno.ENOSPC
+    other.write_bytes(b"visible")
+    item = pool.store(other)
+    with pytest.raises(FileExistsError):
+        pool.rename(item, source.name)
+    assert pool.drives()[0].used == CAP + len(b"visible") + OVERHEAD
+    destination = source.with_suffix(".bspool")
+    password = "check completed files only"
+    pool.backup(destination, password)
+    _, files, parts, *_ = _snapshot(destination, password)
+    assert [row[1] for row in files] == [other.name]
+    assert [row[0] for row in parts] == [item.id]
+    assert not pool.needs_backup()
+    pool.set_limit(disk, 4 * CAP)
+    (record,) = jobs.pending(pool)
+    jobs.resume(pool, record.id, source)
+    assert pool.needs_backup()
+
+
+def test_initial_pause_prevents_recovery_over_job_even_without_a_drive(sample):
+    pool, source = sample
+
+    def immediate(*args):
+        raise Halt
+
+    with pytest.raises(Halt):
+        jobs.start_file(pool, source, immediate)
+    (record,) = jobs.pending(pool)
+    assert record.reserved == 0 and record.locations == ()
+    pool.remove_drive(pool.drives()[0].id)
+    with pytest.raises(ValueError, match="empty library"):
+        pool.recover(source.with_name("unused.bspool"), "example password")
+    assert jobs.pending(pool) == [record]
+    jobs.discard(pool, record.id)
+    assert not jobs.pending(pool)
+
+
 @pytest.mark.parametrize("stored", [True, False])
 def test_crash_reconcile_unknown_result(sample, stored):
     pool, source = sample

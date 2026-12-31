@@ -2,7 +2,7 @@
 
 import hashlib
 import secrets
-from collections import Counter
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -12,8 +12,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from .. import transfer
 from ..wireless.library import _check_source, _safe_name
-from .blocks import BLOCK, OVERHEAD, Part, read_block, seal, write_block
-from .download import download
+from .blocks import BLOCK, OVERHEAD, WIRELESS, Part, read_block, seal, write_block
+from .download import ResumeUnavailable, download
 from .store import (
     _clean,
     _count,
@@ -56,17 +56,32 @@ class Transfer:
     size: int
     done: int
     reserved: int
-    locations: int
+    locations: tuple[str, ...]
+
+
+def affected(pool, drive_id):
+    """Count unfinished transfers separately from already published files."""
+    with pool._db() as db:
+        return db.execute(
+            "SELECT COUNT(DISTINCT job_id) FROM job_blocks WHERE disk=?", (drive_id,)
+        ).fetchone()[0]
 
 
 def pending(pool):
     with pool._db() as db:
+        # Avoid drive probing in the UI. Recorded locations are useful even offline.
+        locations = defaultdict(list)
+        for key, folder, volume in db.execute(
+            """SELECT DISTINCT b.job_id, m.folder, m.volume FROM job_blocks b
+               JOIN members m ON b.disk=m.id ORDER BY m.rowid"""
+        ):
+            locations[key].append(folder or "Computer · " + volume.removeprefix(WIRELESS)[:8])
         return [
-            Transfer(key, name, bool(web), size, done, reserved, locations)
-            for key, name, web, size, done, reserved, locations in db.execute(
+            Transfer(key, name, bool(web), size, done, reserved, tuple(locations[key]))
+            for key, name, web, size, done, reserved in db.execute(
                 """SELECT j.id, j.name, j.web, j.size,
                     COALESCE(SUM(b.length * b.confirmed), 0),
-                    COALESCE(SUM(b.length + ?), 0), COUNT(DISTINCT b.disk)
+                    COALESCE(SUM(b.length + ?), 0)
                 FROM transfer_jobs j LEFT JOIN job_blocks b ON j.id=b.job_id
                 GROUP BY j.id ORDER BY j.rowid DESC""",
                 (OVERHEAD,),
@@ -108,7 +123,7 @@ def _prefix(pool, db, ident, cipher, size, local, tick):
         """SELECT number,disk,blob,length,digest,confirmed FROM job_blocks
            WHERE job_id=? ORDER BY number""",
         (ident,),
-    ).fetchall()
+    )
     parts = []
     for number, row in enumerate(rows):
         part = Part(*row[:-1])
@@ -122,8 +137,15 @@ def _prefix(pool, db, ident, cipher, size, local, tick):
         except OSError:
             # Preserve every previously acknowledged write. Only the tail of a
             # single batch can have uncertain outcomes after an interrupted write.
-            if any(r[-1] for r in rows[number:]):
+            if (
+                row[-1]
+                or db.execute(
+                    "SELECT 1 FROM job_blocks WHERE job_id=? AND number>? AND confirmed=1 LIMIT 1",
+                    (ident, number),
+                ).fetchone()
+            ):
                 raise
+            rows.close()
             with db:
                 _release(db, ident, number)
             _clean(db, pool.peers)
@@ -213,7 +235,9 @@ def _transfer(pool, source, name, web, tick, ident=None):
                     (ident, name, folded, web, size, identity, key),
                 )
         elif size != expected_size or identity != expected_id:
-            raise ValueError("Choose the same source and version. The transfer remains paused.")
+            raise ResumeUnavailable(
+                "Choose the same source and version. The transfer remains paused."
+            )
         tick(0, size)
         parts = _prefix(pool, db, ident, AESGCM(key), size, local, tick)
         offset = min(size, len(parts) * BLOCK)
