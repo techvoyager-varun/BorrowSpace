@@ -69,6 +69,74 @@ def test_pause_reopen_resume_while_keep_original_and_name_reserved(sample):
     assert reopened.items() == [item]
 
 
+def test_queued_files_survive_restart_and_resume_independently(sample):
+    pool, source = sample
+    second = source.with_name("notes.txt")
+    third = source.with_name("photos.bin")
+    second.write_bytes(b"one")
+    third.write_bytes(b"two")
+    first_id, notes_id, photos_id = jobs.queue_files(pool, [source, second, third])
+    assert jobs.count(pool) == 3
+    with pytest.raises(Halt):
+        jobs.resume(pool, first_id, source, pause)
+    reopened = Pool(pool.path)
+    rows = {r.id: r for r in jobs.pending(reopened)}
+    assert rows[first_id].done == BLOCK
+    assert rows[notes_id].done == rows[photos_id].done == 0
+    records = [rows[notes_id], rows[photos_id]]
+    assert jobs.match_files(records, [third, second]) == [second, third]
+    with pytest.raises(ValueError, match="exactly"):
+        jobs.match_files(records, [third, third])
+    second.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="same source"):
+        jobs.resume(reopened, notes_id, second)
+    item = jobs.resume(reopened, photos_id, third)
+    assert reopened.read(item, 0, item.size) == third.read_bytes()
+    assert str(second).encode() not in reopened.path.read_bytes()
+    with pytest.raises(ValueError, match="no longer"):
+        jobs.discard_many(reopened, [first_id, photos_id])
+    assert jobs.count(reopened) == 2
+    jobs.discard_many(reopened, [first_id, notes_id])
+    assert not jobs.pending(reopened)
+    assert reopened.items() == [item]
+
+
+def test_queue_preflight_rolls_back_all_names_and_version(sample):
+    pool, source = sample
+    with pool._db() as db:
+        before = db.execute("PRAGMA user_version").fetchone()[0]
+    with pytest.raises(FileExistsError):
+        jobs.queue_files(pool, [source, source])
+    assert jobs.count(pool) == 0
+    with pool._db() as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == before
+
+
+def test_pinned_destination_applies_only_to_the_remaining_blocks(sample):
+    pool, source = sample
+    with pytest.raises(Halt):
+        jobs.start_file(pool, source, pause)
+    (record,) = jobs.pending(pool)
+    with pytest.raises(OSError, match="selected destination"):
+        jobs.resume(pool, record.id, source, destination="missing")
+    assert jobs.pending(pool) == [record]
+    shared = source.parent / "additional"
+    shared.mkdir()
+    host = Host(shared, "127.0.0.1", loopback=True).start()
+    try:
+        extra = pool.add_wireless(PoolPeer.connect(host.invite, loopback=True), CAP)
+        with pytest.raises(OSError) as err:
+            jobs.resume(pool, record.id, source, destination=extra.id)
+        assert err.value.errno == errno.ENOSPC
+        assert [d.used for d in pool.drives()] == [CAP, CAP]
+        item = jobs.resume(pool, record.id, source, destination=pool.drives()[0].id)
+        assert [d.used for d in pool.drives()] == [CAP + 17 + OVERHEAD, CAP]
+        assert pool.read(item, 0, item.size) == source.read_bytes()
+    finally:
+        pool.close()
+        host.close()
+
+
 def test_source_replaced_or_first_block_changed(sample, monkeypatch):
     pool, source = sample
     with pytest.raises(Halt):
