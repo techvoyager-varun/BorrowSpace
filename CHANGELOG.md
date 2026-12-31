@@ -7,6 +7,28 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
+## 0.6.1 · Unreleased
+
+**Stability fixes for the 0.6 series.** The changes below are in the
+[source build](docs/BUILD.md). The [published downloads](README.md#downloads)
+remain at 0.6.0. The library and recovery kit formats are unchanged.
+
+| Area | What changed |
+| --- | --- |
+| [Make space and Restore](docs/RECOVERY.md) | Retry incomplete writes and directory flushes before removing a source. Recheck the remaining drive after an interruption. History excludes files that never moved. |
+| [Paused transfers](docs/TRANSFERS.md) | After a disk-full error, the writer can remove its own verified partial block so it no longer prevents drive removal. Unrecognized data stays in place. |
+| [Wireless storage](docs/WIRELESS-DRIVE.md) | Check each computer used by the file before clearing a transfer checkpoint or replacing a revision. A failed check preserves the paused transfer or the previous file. |
+| [Writable mount](docs/FOLDERS.md#limits) | Prevent direct writes that could leave a truncated folder snapshot. Windows checks for new writes after a flush before allowing deletion. |
+| [Device replacement](docs/BALANCE.md) | A failed final kit save keeps the previous recovery path available. The last location cannot be removed while the library still contains empty files or folders. |
+| [Moving parts](docs/STORAGE-TOOLS.md) | Storage returns detect edits made after review. Returns and swaps recheck staged data before retiring the previous parts. |
+| [Offline access](docs/MOUNT.md) | Renaming files or folders and changing timestamps preserve a current offline test. A failed or outdated test stays invalid. |
+| Overview | After an import, the dashboard selects the new file and keeps compatible filters. Overview and Files show the same verification status. |
+| Placement | When the first registered location is offline, **Use first location last** keeps the remaining devices in their original order. |
+| [Recovery](docs/RECOVERY.md) | Closing a local library ends its versioned backup session. Verified exports of unfinished browser files carry an `.incomplete` suffix. |
+| [Wireless sharing](docs/SHARING.md) | Retry a declined connection, refresh after Wi-Fi returns and reconnect a trusted host whose address has changed. |
+| Playback | A failed read ahead no longer prevents a valid earlier read. A failed seek keeps the current preview position. If browser launch fails, the app closes the unused link. |
+| [Updates](docs/APP-UPDATES.md) | A missing package or failed verification lets you check again without restarting. |
+
 ## [0.6.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.0) · 31 December 2026
 
 **See which files depend on each device.** On your laptop, open

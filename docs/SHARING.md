@@ -75,7 +75,10 @@ to lending storage. Keep the borrowing app and its active library open.
   again** if needed, and check the desktop's countdown. Guest Wi-Fi, VPNs
   and network isolation can prevent discovery. Use the private invitation
   instead of weakening firewall settings.
-- **The request expired.** Cancel it and start again. **Stop discovery**
+- **The request expired or was declined.** On 0.6.0 close the picker
+  and open **Find nearby** again. In the maintenance build choose
+  **Listen again** to refresh the available networks and start a new
+  request. Compare the new code on both computers. **Stop discovery**
   ends visibility. **Stop sharing** also invalidates the invitation and
   ends current access. Use it if someone else may have obtained the code.
 - **What can others see?** During discovery, local devices can observe

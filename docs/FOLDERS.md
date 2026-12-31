@@ -127,6 +127,7 @@ works without the original library or its storage devices.
 | Two names conflict | Change names that differ only by letter case or equivalent Unicode spelling. Matching filenames in different folders are fine. |
 | A snapshot is too large | Split it into smaller source folders. Each snapshot supports up to 50,000 entries including the root, 64 levels, a 16 MiB path index and 4,096 UTF-8 bytes per relative path. The OS may impose shorter limits. |
 | Storage disconnects during import | Preserve your originals, reconnect the same locations and [resume the import](#resume-an-import). |
+| You want to copy a `.bsfolder` onto a writable mount | Use **Tools → Folders** to create a snapshot or **Files → Add files** to import an existing one. A direct copy through the mount can stop after the first write in 0.6.0. The maintenance build refuses it before writing. |
 | You want to edit the project | Export the tree first, edit normally and import a new snapshot. Opening a writable mount exposes the snapshot as a single file. Avoid modifying its raw bytes. |
 
 To browse or export a snapshot in the virtual drive, keep at least one

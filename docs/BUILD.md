@@ -10,16 +10,16 @@ To build it yourself, install [CPython 3.12](https://www.python.org/downloads/)
 and [uv](https://docs.astral.sh/uv/getting-started/installation/) on the
 target operating system. Windows can produce both an installer and a portable ZIP.
 
-The current release is **0.6.0**. [Download the official packages](../README.md#downloads)
-or use the commands below to build from the corresponding source. Compare
-downloaded packages with the manifest from the same release.
+**[Download 0.6.0](../README.md#downloads)** for the published app.
+Building from the current branch produces **0.6.1**, an unreleased
+[maintenance build](../CHANGELOG.md). Use disposable data when testing.
 
 | Build target | CI runner | Files written to `dist/` |
 | --- | --- | --- |
-| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.6.0-windows-x64-setup.exe` |
-| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.6.0-windows-x64.zip` |
-| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.6.0-linux-x64.tar.gz` |
-| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.6.0-macos-universal2.zip` |
+| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.6.1-windows-x64-setup.exe` |
+| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.6.1-windows-x64.zip` |
+| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.6.1-linux-x64.tar.gz` |
+| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.6.1-macos-universal2.zip` |
 
 Use the [0.6.0 tag](https://github.com/techvoyager-varun/BorrowSpace/tree/v0.6.0)
 for the matching source. Independently built binaries may differ from the

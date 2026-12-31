@@ -86,6 +86,13 @@ share and how much space to offer.
    changed, enter the new private IPv4 address before resuming. This override
    lasts only for this session.
 
+**If the host changes address during a session**, on 0.6.0 close and
+reopen Virtual drive after finishing any active work. Enter the new
+address when resuming the pairing. In the maintenance build, select the
+offline computer in **Trusted computers**, choose **Find nearby → Use
+address** or type its new private address, then choose **Retry now**.
+This uses the already unlocked pairing for this session only.
+
 The borrower saves a small `.ask` preference beside the encrypted pairing.
 Its filename identifies the storage ID. The preference contains no password
 or address and cannot authorize a connection on its own. Closing Virtual drive
