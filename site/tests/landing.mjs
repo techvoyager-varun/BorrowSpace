@@ -55,6 +55,7 @@ test('Download checker accepts only matching packages and sends no file data', a
   })
   await page.goto(base + '#verify', { waitUntil: 'networkidle' })
   const pick = page.getByRole('button', { name: 'Check my download' })
+  assert.ok((await page.locator('#verify-help').innerText()).includes(pkg.version))
   const output = page.locator('#verify output')
   const before = requested.length
   for (const [name, bytes, result] of [
@@ -191,7 +192,7 @@ for (const mobile of [false, true]) {
     const overview = page.getByRole('region', { name: 'Where’s that file?' })
     const playOverview = overview.getByRole('button', { name: /Play walkthrough/ })
     assert.ok(await playOverview.locator('img').evaluate(image => image.complete && image.naturalWidth === 1600))
-    assert.ok(await overview.getByText('Improved in ' + pkg.version).isVisible())
+    assert.ok(await overview.getByText('Virtual drive overview', { exact: true }).isVisible())
     assert.ok(await overview.getByText(/shows when a file needs another access test/).isVisible())
     assert.equal(await page.getByText('What if Wi-Fi drops while I’m reading a PDF?').count(), 1)
     assert.ok(await overview.getByText('Virtual drive → Overview', { exact: true }).isVisible())
@@ -244,6 +245,28 @@ for (const mobile of [false, true]) {
       assert.ok(await fallback.isVisible())
       assert.ok(!requests.some(url => url.includes('/sculpture-')))
     }
+    await page.getByRole('link', { name: 'Open it in your usual app' }).click()
+    await page.waitForURL('**/BorrowSpace/#open-with')
+    const viewers = page.getByRole('region', { name: 'Open with your apps' })
+    assert.ok(await viewers.getByText('New in ' + pkg.version).isVisible())
+    assert.deepEqual(await viewers.getByRole('link').evaluateAll(links => links.map(a => a.getAttribute('href'))), [
+      '#virtual-drive', '#wireless', project + '/blob/main/docs/USING-FILES.md#open-with',
+    ])
+    for (const label of ['Open with…', '7-Zip File Manager', 'PDF reader', 'VLC', 'mpv', 'Direct stream', 'Save a copy']) {
+      assert.ok(await viewers.getByText(label).first().isVisible(), label)
+    }
+    for (const topic of await viewers.locator('details').all()) {
+      await topic.locator('summary').click()
+      assert.ok(await topic.locator('p').first().isVisible())
+    }
+    const driver = viewers.getByRole('link', { name: 'filesystem driver' })
+    assert.equal(await driver.getAttribute('href'), project + '/blob/main/docs/USING-FILES.md#desktop-app-requirements')
+    for (const label of ['WinFsp 2.2 or later', 'macFUSE', 'FUSE 3', 'Choose another app…',
+      'Always use this app', 'Unmount', 'Close link', 'Close file']) {
+      assert.ok(await viewers.getByText(label, { exact: true }).isVisible(), label)
+    }
+    await checkWidth()
+
     const splitLink = mobile
       ? page.getByRole('link', { name: 'one file across several computers' })
       : page.getByRole('navigation').getByRole('link', { name: 'Virtual drive' })
@@ -309,6 +332,7 @@ for (const mobile of [false, true]) {
     assert.equal(await virtual.locator('#host-cap').textContent(), '16 GB')
     assert.equal(await virtual.locator('#wifi-cap').textContent(), '16 GB')
     assert.equal(await virtual.getByRole('link', { name: 'Virtual drive guide' }).getAttribute('href'), virtualGuide)
+    assert.equal(await virtual.getByRole('link', { name: 'Open with…' }).getAttribute('href'), '#open-with')
     for (const label of ['Add folder', 'Files → Download', 'Open in browser', 'Storage → Change limit', 'Recovery → Back up library', 'Mount drive']) {
       assert.ok(await virtual.getByText(label, { exact: true }).first().isVisible())
     }
@@ -329,6 +353,7 @@ for (const mobile of [false, true]) {
     for (const label of ['Read', 'Open in browser', 'Open as folder', 'Bring back', 'Import keys', 'Make visible', 'Find nearby', 'Keep sharing']) {
       assert.ok(await wireless.getByText(label, { exact: true }).isVisible())
     }
+    assert.equal(await wireless.getByRole('link', { name: 'Open with…' }).getAttribute('href'), '#open-with')
     await checkWidth()
 
     await page.getByRole('link', { name: 'All downloads' }).click()
@@ -336,6 +361,7 @@ for (const mobile of [false, true]) {
     const downloads = page.getByRole('region', { name: 'Downloads' })
     const warning = downloads.locator('#upgrade')
     assert.ok(await warning.isVisible())
+    assert.ok((await warning.innerText()).includes('Upgrading to ' + pkg.version))
     assert.match(await warning.textContent(), /mounted drive upgrades the library to format 4/)
     assert.match(await warning.textContent(), /0\.5\.0 and earlier cannot reopen it/)
     assert.ok(await warning.evaluate(el => el.getBoundingClientRect().bottom <=

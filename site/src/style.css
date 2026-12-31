@@ -240,6 +240,15 @@ h2 { font-size: clamp(48px, 4.5vw, 68px); line-height: 1.06; letter-spacing: -.0
 .travel p + p { margin-top: 14px }
 .travel strong { font-weight: 600; color: var(--ink) }
 .travel .guide-link { margin-top: 19px }
+#open-with .travel { margin-bottom: 32px }
+#open-with details:first-of-type { border-top: 1px solid var(--rule) }
+#open-with details p { max-width: 75ch }
+.viewers { margin: 0 }
+.viewers div { position: relative; padding-left: clamp(58px, 5vw, 78px) }
+.viewers div + div { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--rule) }
+.viewers dt { font: 750 clamp(18px, 1.48vw, 23px)/1.36 var(--title); letter-spacing: -.035em }
+.viewers .diagram { position: absolute; left: 0; width: clamp(35px, 3.2vw, 48px); height: auto; stroke-width: 2 }
+.viewers dd { margin: 6px 0 0; color: var(--body); font-size: clamp(16px, 1.2vw, 18px); text-wrap: pretty }
 .film { width: 100%; padding: 0; border: 0; background: #22231f; border-radius: 12px; overflow: hidden }
 .film:not([hidden]) { display: block }
 .film img { width: 100%; height: auto }
@@ -503,8 +512,8 @@ summary:hover::after, details[open] summary::after { color: #c3380b }
 details[open] summary::after { background-size: 100% 2px, 0 0 }
 details p { margin: 0 6% 14px 0; overflow-wrap: anywhere }
 details p:last-child { margin-bottom: 28px }
-details a, .download-options p a { text-decoration: underline; text-underline-offset: 3px }
-details a:hover, .download-options p a:hover { color: #b63610 }
+details a, .download-options p a, .travel p a, .pairing a { text-decoration: underline; text-underline-offset: 3px }
+details a:hover, .download-options p a:hover, .travel p a:hover, .pairing a:hover { color: #b63610 }
 code { font-size: .91em; color: var(--ink) }
 footer { padding-block: 33px 38px; border-top: 1px solid var(--rule) }
 footer .brand { font-size: 21px }
@@ -569,6 +578,7 @@ footer .brand { font-size: 21px }
   .track { position: absolute; left: 122px; right: 95px; height: 12px }
   .guide, .downloads, .faq, .offline { padding-block: 58px }
   .travel { grid-template-columns: 100%; gap: 28px }
+  .viewers div { padding-left: 48px }
   .film span { font-size: 15px; padding: 11px 14px }
   .travel figcaption { font-size: 13px }
   h2 { font-size: clamp(40px, 8.4vw, 50px) }
