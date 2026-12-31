@@ -130,7 +130,8 @@ def test_windows_shell_hands_off_seekable_mount_path(monkeypatch):
 
     def inspect(handler, data):
         path = _shell_path(data)
-        assert path == mount.path / file.name
+        # Shell expands the runner's short TEMP path (RUNNER~1) to its long name.
+        assert path.name == file.name and path.samefile(mount.path / file.name)
         with path.open("rb") as stream:
             stream.seek(-8, os.SEEK_END)
             assert stream.read() == b"xxxxxxxx"
