@@ -95,7 +95,7 @@ test('Download checker stays hidden if a package link belongs to a different rel
     return route.fulfill({ response, body })
   })
   await page.goto(base)
-  assert.ok(await page.getByRole('link', { name: /Watch the Wi-Fi demo/ }).isVisible())
+  assert.ok(await page.getByRole('link', { name: /Watch the offline demo/ }).isVisible())
   assert.ok(await page.locator('#verify').isHidden())
   await checkStorage(page)
 })
@@ -113,6 +113,7 @@ for (const mobile of [false, true]) {
     const recording = base + 'demo.mp4'
     const virtualRecording = base + 'virtual-drive.mp4'
     const wifiRecording = base + 'wireless-drive.mp4'
+    const offlineRecording = base + 'offline.mp4'
     let watching = null
     // Refuse unexpected traffic before it leaves the browser. Also surface
     // CSP violations, which Chrome can block before a request is made.
@@ -183,9 +184,22 @@ for (const mobile of [false, true]) {
     assert.equal(await version.getAttribute('href'), project + '/releases/tag/v' + pkg.version)
     assert.equal((await version.innerText()).trim(), 'v' + pkg.version)
     assert.ok(await page.getByText('Unsigned x64 EXE', { exact: true }).isVisible())
-    const preview = page.getByRole('link', { name: /Watch the Wi-Fi demo/ })
-    assert.equal(await preview.getAttribute('href'), '#wireless-drive-demo')
+    const preview = page.getByRole('link', { name: /Watch the offline demo/ })
+    assert.equal(await preview.getAttribute('href'), '#offline-demo')
     assert.ok(await preview.isVisible())
+    const offline = page.getByRole('region', { name: 'Take files with you' })
+    const trigger = offline.getByRole('button', { name: /Play offline demo/ })
+    assert.ok(await trigger.locator('img').evaluate(image => image.complete && image.naturalWidth === 1600))
+    assert.ok(await offline.getByText('New in ' + pkg.version).isVisible())
+    for (const step of ['Virtual drive → Files → Check access', 'Local only', 'Prepare offline', 'Test offline']) {
+      assert.ok(await offline.getByText(step, { exact: true }).isVisible())
+    }
+    const guides = await offline.getByRole('link').evaluateAll(links => links.map(link => link.href))
+    assert.deepEqual(guides, [
+      'STORAGE-TOOLS.md#prepare-for-a-trip', 'TRANSFERS.md', 'FOLDERS.md', 'TRUSTED.md',
+      'STORAGE-TOOLS.md#return-space', 'STORAGE-TOOLS.md#keep-an-extra-copy',
+      'STORAGE-TOOLS.md#recover-intact-files', 'STORAGE-TOOLS.md#swap-two-files', 'UPDATES.md',
+    ].map(path => project + '/blob/main/docs/' + path))
 
     const free = () => page.locator('#simulation .meter strong').allTextContents()
     const checkWidth = async () => assert.ok(
@@ -217,13 +231,19 @@ for (const mobile of [false, true]) {
       assert.ok(!requests.some(url => url.includes('/sculpture-')))
     }
     const splitLink = mobile
-      ? page.getByRole('link', { name: 'one file across two computers' })
+      ? page.getByRole('link', { name: 'one file across several computers' })
       : page.getByRole('navigation').getByRole('link', { name: 'Virtual drive' })
     await splitLink.click()
     await page.waitForURL('**/BorrowSpace/#virtual-drive')
     const virtual = page.getByRole('region', { name: 'Virtual drive' })
     const virtualGuide = project + '/blob/main/docs/VIRTUAL-DRIVE.md'
-    assert.equal(await virtual.getByRole('link', { name: 'Two-computer guide' }).getAttribute('href'), project + '/blob/main/docs/WIRELESS-DRIVE.md')
+    assert.equal(await virtual.getByRole('link', { name: 'Setup guide' }).getAttribute('href'), project + '/blob/main/docs/WIRELESS-DRIVE.md')
+    await virtual.getByRole('link', { name: 'Using three or more computers?' }).click()
+    await page.waitForURL('**/BorrowSpace/#more-computers')
+    const hosts = virtual.getByRole('region', { name: 'Three computers, one file' })
+    assert.deepEqual(await hosts.locator('figure strong').allTextContents(), ['8 GB', '8 GB', '8 GB'])
+    assert.ok(await hosts.getByText('Storage → Add computer', { exact: true }).isVisible())
+    assert.ok(await hosts.getByText('Storage → Add folder', { exact: true }).isVisible())
     assert.deepEqual(await virtual.locator('.split-values strong').allTextContents(), ['5 GB', '15 GB'])
     const limits = virtual.locator('.split-values small')
     assert.deepEqual(await limits.allTextContents(), ['5 GB limit', '16 GB limit'])
@@ -300,6 +320,11 @@ for (const mobile of [false, true]) {
     await page.getByRole('link', { name: 'All downloads' }).click()
     await page.waitForURL('**/BorrowSpace/#downloads')
     const downloads = page.getByRole('region', { name: 'Downloads' })
+    const warning = downloads.locator('#upgrade')
+    assert.ok(await warning.isVisible())
+    assert.match(await warning.textContent(), /0\.4\.0 cannot reopen it/)
+    assert.ok(await warning.evaluate(el => el.getBoundingClientRect().bottom <=
+      document.querySelector('.packages').getBoundingClientRect().top))
     assert.equal(await downloads.locator('.packages a').count(), packages.length)
     for (const [name, file] of packages) {
       const link = downloads.getByRole('link', { name, exact: true })
@@ -419,7 +444,7 @@ for (const mobile of [false, true]) {
       await page.goto('about:blank')
       await page.goto(base + '#wireless-drive-demo')
     } else {
-      await preview.click()
+      await virtual.getByRole('button', { name: /Wi-Fi walkthrough/ }).click()
     }
     await wifi.waitFor()
     assert.equal(await wifi.getByRole('link', { name: 'Download MP4' }).getAttribute('href'), './wireless-drive.mp4')
@@ -441,10 +466,43 @@ for (const mobile of [false, true]) {
     await wifi.waitFor({ state: 'hidden' })
     await page.waitForFunction(() => !document.querySelector('#wireless-drive-demo video').hasAttribute('src'))
     assert.notEqual(new URL(page.url()).hash, '#wireless-drive-demo')
-    await virtual.getByRole('button', { name: /Wi-Fi walkthrough/ }).click()
-    await wifi.waitFor()
+
+    const travel = page.locator('#offline-demo')
+    const travelVideo = travel.locator('video')
+    assert.equal(await travelVideo.getAttribute('src'), null)
+    assert.ok(!requests.includes(offlineRecording), 'Only an explicit action can load the offline MP4')
+    watching = offlineRecording
+    if (mobile) {
+      await page.goto('about:blank')
+      await page.goto(base + '#offline-demo')
+    } else {
+      await preview.click()
+    }
+    await travel.waitFor()
+    assert.equal(await travel.getByRole('link', { name: 'Download MP4' }).getAttribute('href'), './offline.mp4')
+    assert.equal(await travelVideo.getAttribute('poster'), './offline.webp')
+    await page.waitForFunction(() => {
+      const video = document.querySelector('#offline-demo video')
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+      return video.error || (video.videoWidth > 0 && (reduced || video.currentTime > 0))
+    })
+    assert.ok(requests.includes(offlineRecording))
+    assert.ok(await travelVideo.evaluate(v => v.controls && !v.error && v.videoWidth === 1600 &&
+      v.videoHeight === 900 && Math.abs(v.duration - 59.1) < 0.05))
+    assert.equal(await travelVideo.evaluate(v => v.paused), mobile)
+    assert.ok(await travel.evaluate(node => {
+      const box = node.getBoundingClientRect()
+      return node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight
+        && box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+    }))
+    await travel.getByRole('button', { name: 'Close offline demo' }).click()
+    await travel.waitFor({ state: 'hidden' })
+    await page.waitForFunction(() => !document.querySelector('#offline-demo video').hasAttribute('src'))
+    assert.notEqual(new URL(page.url()).hash, '#offline-demo')
+    await trigger.click()
+    await travel.waitFor()
     await page.keyboard.press('Escape')
-    await wifi.waitFor({ state: 'hidden' })
+    await travel.waitFor({ state: 'hidden' })
     await checkStorage(page)
     assert.deepEqual(errors, [])
   })
