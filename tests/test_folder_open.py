@@ -143,7 +143,7 @@ def test_exported_snapshot_rechecks_identity_and_serializes_seeks(pool, album):
     portable.rename(album.parent / "closed.bsfolder")
 
 
-@pytest.mark.parametrize("kind", ["stream", "desktop"])
+@pytest.mark.parametrize("kind", ["stream", "desktop", "copy"])
 def test_folder_browser_opens_only_the_selected_clip_and_closes_access(
     album, qtbot, monkeypatch, kind
 ):
@@ -165,13 +165,18 @@ def test_folder_browser_opens_only_the_selected_clip_and_closes_access(
         folders.import_folder(drive.pool, album, name="Private.bsfolder")
     drive.refresh()
     finish(drive)
-    viewer = viewers.Viewer(kind, "test-player", "Player")
+    dest = album.parent / "copies" if kind == "copy" else None
+    if dest:
+        dest.mkdir()
+    viewer = viewers.Viewer("desktop" if dest else kind, "test-player", "Player")
     mount = Mock() if kind == "desktop" else None
     monkeypatch.setattr(dialog.FileMount, "start", lambda self: mount)
     choose = Mock(return_value=None)
     launch = Mock()
+    open_copy = Mock()
     monkeypatch.setattr(open_with, "choose", choose)
     monkeypatch.setattr(viewers, "launch", launch)
+    monkeypatch.setattr(viewers, "launch_copy", open_copy)
     monkeypatch.setattr(folders, "export_folder", Mock(side_effect=AssertionError))
 
     def browse(panel):
@@ -205,16 +210,29 @@ def test_folder_browser_opens_only_the_selected_clip_and_closes_access(
         menu = panel.tree.findChild(QMenu)
         assert menu and panel.selected().path == "Album/Day 2/clip.mp4"
         menu.close()
-        choose.return_value = open_with.Choice(viewer)
+        choose.return_value = open_with.Choice(viewer, copy_to=dest)
         panel.open_with_button.click()
         choose.assert_called_with(drive, "clip.mp4", automatic=False)
         return panel.result()
 
     monkeypatch.setattr(folders_ui.Folders, "exec", browse)
-    folders_ui.open_folders(drive)
+    if kind == "desktop":
+        drive.open_with_button.click()
+    else:
+        folders_ui.open_folders(drive)
     finish(drive)
     warn.assert_not_called()
     folders.export_folder.assert_not_called()
+    if dest:
+        open_copy.assert_called_once_with(viewer, dest / "clip.mp4")
+        launch.assert_not_called()
+        assert list(dest.iterdir()) == [dest / "clip.mp4"]
+        assert (dest / "clip.mp4").read_bytes() == b"Day 2 content"
+        assert [item.name for item in drive.items] == ["Private.bsfolder"]
+        assert not drive.bridge and not drive.mount and not drive.reader
+        drive.reject()
+        return
+    open_copy.assert_not_called()
     access = drive.bridge
     launch.assert_called_once_with(viewer, access, mount)
     assert access.name == "clip.mp4" and access.size == len(b"Day 2 content")
