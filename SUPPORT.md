@@ -24,7 +24,7 @@
 | Ubuntu has no Applications shortcut | [Launch the extracted app](docs/INSTALL.md#ubuntu). Choose **Guide → Add to Applications**. Keep the extracted folder in place. |
 | Windows cannot start the app | [Check the download](docs/INSTALL.md#verify-the-download). If Windows blocks it, leave protections enabled. For the [portable ZIP](docs/INSTALL.md#windows-portable), extract the whole folder and keep `_internal` beside the executable. |
 | The Mac download will not open | The same ZIP contains code for both processors. The app is not notarized. Leave Gatekeeper on. See [Mac setup](docs/INSTALL.md#macos). |
-| A previous version cannot open my library | Launch [0.6.1](docs/INSTALL.md#upgrade) under the original account. [Mounted folders require format 4](docs/INSTALL.md#what-changes-for-an-existing-library). Transfers and extra copies require at least format 3. Keep the current catalog and all storage folders intact. |
+| A previous version cannot open my library | Launch [0.6.2](docs/INSTALL.md#upgrade) under the original account. [Mounted folders require format 4](docs/INSTALL.md#what-changes-for-an-existing-library). Transfers and extra copies require at least format 3. Keep the current catalog and all storage folders intact. |
 | **Checksum mismatch** | Do not open the file. Download the same version again from the [official release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest). If a fresh copy still fails, report the version and package name privately. |
 | Linux reports a missing Qt platform plugin | Check [Ubuntu dependencies](docs/BUILD.md#ubuntu-dependencies). Extract the entire TAR.GZ on a local filesystem with permissions and links intact. |
 
@@ -60,7 +60,7 @@
 
 | What you see | What to do |
 | --- | --- |
-| **Virtual drive** or **Add computer** is missing | [Install 0.6.1](docs/INSTALL.md) on both computers. Check that the shortcut points to the updated app. |
+| **Virtual drive** or **Add computer** is missing | [Install 0.6.2](docs/INSTALL.md) on both computers. Check that the shortcut points to the updated app. |
 | A download runs out of space | Check **Storage → Available**. Raise the limit if there is room. For a paused job, [add storage and choose a resume destination](docs/TRANSFERS.md#finish-on-another-drive). Leave room for overhead. |
 | The link fails | Choose a direct public HTTPS file link with a known size. Pages requiring sign-in or browser cookies are unsupported. Avoid sharing the URL in reports. |
 | A file shows **Offline** | Use **Files → Check access** to identify missing parts. Reconnect the required locations, choose **Refresh**, then **Verify**. |

@@ -5,13 +5,14 @@
 
 # Privacy in Borrow Space
 
-**Borrow Space 0.6.1 works offline by default.** Local moves and imports
-to local drives work without a network connection. The app has no sign-in,
+**Local moves and imports work offline.** The app has no sign-in,
 analytics or automatic crash reporting. **Download** contacts the website
 you choose. [Wireless](WIRELESS.md) and [Virtual drive → Add computer](WIRELESS-DRIVE.md)
 connect to a computer you pair on your private network.
-You can opt in to [nearby discovery](#nearby-discovery) and
-[checking for updates](#checking-for-updates) separately.
+[Nearby discovery](#nearby-discovery) is optional.
+
+**Borrow Space 0.6.2 [checks GitHub at startup](#checking-for-updates)**
+unless you turn automatic checks off. Automatic package downloads are optional.
 
 [Trusted computers](#trusted-computers) are optional for virtual drives. The host must
 start sharing explicitly. While it shows **Waiting**, the paired borrower
@@ -222,12 +223,25 @@ to session history.
 
 ## Checking for updates
 
-Manual checks in **Guide** and optional daily checks contact
-`api.github.com` over HTTPS. Release metadata, signatures and packages
-come from GitHub release downloads. GitHub can see the connecting IP
-address, request time and requested files, including the platform when
-you download a package. These requests contain no library records, local
-paths, pairing credentials or file contents. [Learn how updates are verified](APP-UPDATES.md).
+| App | When Borrow Space contacts GitHub |
+| --- | --- |
+| 0.6.0 and 0.6.1 | When you request an update check or enable the combined daily check and download option. |
+| 0.6.2 | At each normal launch and daily while the app stays open, unless you disabled automatic checks. Package downloads require a separate choice. Your previous opt-in or opt-out carries over. |
+
+To stop automatic requests in 0.6.2, open **Guide → App updates**
+and clear **Check for updates automatically** on each computer. **Check now**
+still works. The app stores your choice and the last automatic download
+attempt time in `update-check` in your
+[app data folder](INSTALL.md#where-recovery-data-lives). If the file is
+missing, startup checks default to on. If the file exists but cannot be
+read or understood, automatic checks stay off.
+
+Checks request release details from `api.github.com` over HTTPS. For a
+newer version the app also requests a checksum list and its signature
+from GitHub. GitHub can see your IP address, request time, client label
+and requested files. Downloading a package reveals its target platform.
+These requests contain no library records, local paths, pairing credentials
+or file contents. [Learn how updates are verified](APP-UPDATES.md).
 
 ## Website and downloads
 
