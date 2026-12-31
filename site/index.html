@@ -565,6 +565,13 @@
         </div>
         <div class="download-options">
           <p class="upgrade" id="upgrade"><strong>Upgrading to 0.7.0?</strong> Save a <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md#recover-the-library">recovery kit</a> and a separate backup of your files first. On 0.6.2, choose <strong>Update now</strong> in the update notice. On any 0.6.x release, use <strong>Guide → App updates → Check now</strong>. For earlier versions or to stay portable on Windows, use the downloads below. Update every computer. Creating a folder in the mounted drive upgrades the library to format 4. <strong>Version 0.5.0 and earlier cannot reopen it.</strong></p>
+          <div id="counts" hidden>
+            <span id="exclude-me" hidden></span>
+            <strong id="counts-label">Share anonymous counts</strong>
+            <button type="button" role="switch" aria-checked="false" aria-labelledby="counts-label" aria-describedby="counts-help counts-status">Off</button>
+            <p id="counts-help">Optional. Count one visit and the first click on each package per day. Totals include the referral category, release version and country estimated by Cloudflare. No visitor IDs.</p>
+            <p id="counts-status" role="status"></p>
+          </div>
           <div class="packages">
             <a href="https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.7.0/BorrowSpace-0.7.0-windows-x64-setup.exe">
               <strong>Windows</strong><span>Setup (x64)</span><small>EXE <svg aria-hidden="true"><use href="#save"/></svg></small>
@@ -643,7 +650,11 @@
           <details>
             <summary>What does this website collect?</summary>
             <p><strong>Check my download</strong> reads the Borrow Space package you select on this device. The file, name and computed checksum stay in your browser.</p>
-            <p>The demo uses sample numbers and never reads your files. This site sets no cookies and uses no analytics or trackers. GitHub Pages handles your browser’s requests and <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">logs your IP address</a> for security.</p>
+            <div id="counts-info" hidden>
+              <p><a href="#counts">Share anonymous counts</a> is off by default. If you turn it on, we count one visit after a click and the first click on each package per UTC day. Your browser stores your choice and daily record locally. Turning counts off clears that record. The download checker never sends events.</p>
+              <p>Your browser sends the referral category, package and release version. Cloudflare receives the request, including your IP address, and estimates your country. Our counter stores only daily totals for up to 400 days. It never stores your IP address or the original referring URL.</p>
+            </div>
+            <p>The demo uses sample numbers and never reads your files. This site sets no cookies. GitHub Pages handles your browser’s requests and <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">logs your IP address</a> for security.</p>
             <p>Read the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/PRIVACY.md">privacy guide</a> for details about the site and the desktop app’s local recovery records.</p>
           </details>
         </div>

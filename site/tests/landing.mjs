@@ -4,6 +4,7 @@ import { after, before, test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import pkg from '../package.json' with { type: 'json' }
+import { counterOrigin } from '../vite.config.js'
 
 // Exercise the exact dist/ artifact published to GitHub Pages.
 let server, browser
@@ -179,7 +180,9 @@ for (const mobile of [false, true]) {
       return nav.left - brand.right >= 8
     }), 'Leave space between the app name and the navigation')
     const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')
-    assert.match(policy, /connect-src 'none'/)
+    const expected = counterOrigin ? counterOrigin + '/v1/count' : "'none'"
+    assert.equal(policy.match(/connect-src [^;]+/g)?.join(' '), 'connect-src ' + expected)
+    assert.ok(await page.locator('#counts').isHidden())
     assert.match(policy, /media-src 'self'/)
     assert.equal(await page.locator('meta[name=referrer]').getAttribute('content'), 'no-referrer')
     const fallback = page.locator('#stack img')
