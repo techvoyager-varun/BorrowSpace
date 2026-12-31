@@ -148,7 +148,8 @@ Deleting a file does not guarantee secure erasure of its bytes.
 | Each spare drive | Readable files and a `RESTORE.json` map with a session ID, file sizes and paths | Until restore and cleanup succeed |
 | **History** | Session start time, total bytes and number of files moved | Up to 20 completed sessions, or until you clear history |
 | [Open with…](#open-with) preferences | File extension and viewer identifier or path | Until you [change or clear the choice](USING-FILES.md#remember-or-change-a-viewer). Clearing history leaves these preferences intact. |
-| **Save a copy** folder | An independent working copy with the same filename | Until you remove it yourself, even after restoring the session |
+| [Temporary Windows file](#open-with) without WinFsp | The selected name and any bytes Windows caches in the local temporary folder, potentially the whole file | Until access closes and cleanup succeeds. A busy file or crash can leave readable data behind. |
+| **Save a copy** or **Save and open…** folder | An independent, unencrypted working copy with the same filename | Until you remove it yourself, even after restoring the session |
 
 Find `sessions.sqlite` in your [platform’s local data folder](INSTALL.md#where-recovery-data-lives).
 Keep it intact until recovery finishes. The app needs the full paths to
@@ -222,15 +223,28 @@ and app identifier or program path in the local `sessions.sqlite` database.
 It leaves your system defaults unchanged. No viewer preferences are sent to
 the computer sharing space.
 
-- **Read-only path** gives the app a mount containing one file. Other
-  programs with access to that path can also read it. The mount worker
-  requests byte ranges over private pipes. It needs no web server.
-- **Direct stream** passes the selected player a temporary link on
-  `127.0.0.1` as a launch argument. Other local programs may see that
-  link and use it while it is active.
+- **Direct stream** passes the selected browser or player a temporary
+  link on `127.0.0.1` as a launch argument. Other local programs may see
+  that link and use it while active. A browser can retain the link in
+  history or download the file. Borrow Space asks you to choose a browser
+  before sending it a link unless you saved that choice for the file type.
+- **Windows without WinFsp** uses the Windows Cloud Files APIs to supply
+  one temporary file on a local NTFS drive. This requires no cloud account
+  and uploads nothing to a cloud service. Windows can store some or all
+  of the file in readable form under your temporary folder. Borrow Space
+  tries to remove the temporary file when you end access. A crash or an
+  app holding the file open can leave readable data on disk.
+- **WinFsp, macFUSE or FUSE 3** gives the app a read-only mount containing
+  one file. The worker requests byte ranges through private pipes without
+  creating a browser link. Other programs with access to a temporary or
+  mounted path can also read the file.
+- **[Save and open…](USING-FILES.md#save-and-open)** writes a full,
+  unencrypted copy in a folder you choose. It stays there even if the
+  viewer fails to launch. Remove it yourself when finished.
 
 Close the viewer, then choose **Close link** or **Unmount** in Virtual
-drive, or **Close file** in Wireless. This ends access through Borrow
+drive, or **Close file** in Wireless. If a file is busy, close any apps
+using it and retry. Ending access stops new requests through Borrow
 Space. Viewers can retain history, cached data or extracted files.
 
 ## Other apps and devices
@@ -271,7 +285,8 @@ fixed examples. It never opens your files. Reloading resets the simulation.
 The [local move demo](https://techvoyager-varun.github.io/BorrowSpace/#demo),
 [virtual drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo),
 [wireless drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo),
-[virtual drive overview](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo)
+[virtual drive overview](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo),
+[Open with walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo)
 and [offline walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo)
 are MP4 recordings served from the same site.
 The site serves its own assets and uses no analytics, tracking pixels or app

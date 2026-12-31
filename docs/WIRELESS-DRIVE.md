@@ -149,7 +149,7 @@ the laptop's own space.
 
 | Goal | On the laptop | When finished |
 | --- | --- | --- |
-| Choose an installed viewer | In **Files**, select [Open with…](USING-FILES.md#open-with). Pick VLC or mpv marked **Direct stream** for supported media. Other viewers need a [driver on the laptop](USING-FILES.md#desktop-app-requirements). | Close the viewer. Choose **Close link** for a stream or **Unmount** for a read-only path. |
+| Choose an installed viewer | In **Files**, select [Open with…](USING-FILES.md#open-with). Try a browser or media player marked **Direct stream**. Other viewers can use a [read-only path](USING-FILES.md#desktop-app-requirements). Windows can cache the entire file on the laptop when WinFsp is absent. | Close the viewer. Choose **Close link** for a stream or **Unmount** for a read-only path. |
 | Play supported media or view a PDF | Select the file in **Files** and choose **Open in browser**. Try seeking near the end. | Close the tab and choose **Close link**. |
 | Browse a temporary folder | Choose **Open as folder** and open the read-only file. This requires [rclone and a driver](WIRELESS.md#open-as-folder). | Close the file and choose **Unmount**. |
 | Save directly from another app | Choose **Mount drive** and save in the displayed folder. Review the [driver requirements and limits](VIRTUAL-DRIVE.md#writable-mounts) first. | Finish downloads, close all files, choose **Unmount** and update the library backup. |

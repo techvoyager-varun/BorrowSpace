@@ -33,10 +33,13 @@
 | What you see | What to do |
 | --- | --- |
 | **Open with…** is missing or unavailable | [Upgrade to 0.7.0](docs/INSTALL.md#upgrade). Select one online file in **Virtual drive → Files** or one stored file in **Wireless** on the borrower. For **Make space**, use **Restore → Save a copy**. |
-| My viewer is missing | Select **Choose another app…** and locate the [installed program](docs/USING-FILES.md#desktop-app-requirements). For supported media, look for VLC or mpv marked **Direct stream**. |
-| The app asks for a driver | For a read-only file path, install [WinFsp, macFUSE or FUSE 3](docs/USING-FILES.md#desktop-app-requirements) on the computer opening the file. **Direct stream** and **Open in browser** work without a driver. |
-| Double-click keeps asking | [Remember the app](docs/USING-FILES.md#remember-or-change-a-viewer) for that extension. **Suggest this app** still requires confirmation. |
-| The viewer cannot read or save the file | Some apps need a writable folder or cannot reach mounted files. Close the viewer, end access in Borrow Space and choose **Save a copy**. |
+| My viewer is missing | Select **Choose another app…** and locate the [installed program](docs/USING-FILES.md#desktop-app-requirements). Look for **Direct stream** beside browsers for supported PDFs, text, images and media, or VLC and mpv for media. |
+| A folder opens in Borrow Space | Expand the [snapshot](docs/FOLDERS.md#browse-and-save), select a file and choose **Open with…**. Folders can be expanded or saved. Only individual files can open in a viewer. |
+| Windows cannot provide a temporary file | **Open with…** can work without WinFsp. Check that the temporary folder is on a local, fixed NTFS drive outside synced folders, with free space. Try **Direct stream** or [Save and open…](docs/USING-FILES.md#save-and-open) if Windows Cloud Files support is unavailable. |
+| The system drive is filling up | Without WinFsp, Windows may cache the whole file. Close the viewer, then choose **Unmount** or **Close file**. A crash or a busy file can [leave cached bytes behind](docs/PRIVACY.md#open-with). A saved working copy stays where you put it. |
+| I see **Save and open…** instead of **Open** | This option makes a full, readable copy in a folder you choose. Clear **Save a full copy in a folder I choose** if available, or try **Direct stream**. Read-only file paths on macOS and Linux require [macFUSE or FUSE 3](docs/USING-FILES.md#desktop-app-requirements). |
+| Double-click keeps asking | [Remember the app](docs/USING-FILES.md#remember-or-change-a-viewer) for that extension to allow automatic browser links or temporary Windows files. **Suggest this app** still requires confirmation. |
+| The viewer cannot read or save the file | Some apps need a writable folder or cannot reach temporary files. Close the viewer, end access in Borrow Space and choose **Save a copy** or [Save and open…](docs/USING-FILES.md#save-and-open). |
 | A drive or computer disconnected | Close the viewer and choose **Unmount**, **Close link** or **Close file**. [Reconnect missing storage](docs/USING-FILES.md#what-the-viewer-can-read) before reopening. |
 | Wireless shows **Retry unmount** | Close any viewer or file manager using the mounted folder, then choose **Retry unmount** before opening another file. |
 

@@ -229,15 +229,18 @@ one host. The borrowing computer uses a separate library and key backup.
 
 ## Opening one file in a desktop app
 
-[Open with…](USING-FILES.md#open-with) uses the same file reader as the
-selected library. The reader verifies the blocks requested by the app.
-A player can seek within a video or an archive viewer can read one ZIP
-entry without Borrow Space exporting a working copy.
+[Open with…](USING-FILES.md#open-with) uses the selected library’s reader.
+The reader verifies blocks as the app requests them. For a [folder
+snapshot](FOLDERS.md#browse-and-save), the browser checks the index again
+and limits reads and read-ahead to the selected file. The viewer receives
+the filename alone. Sibling files and the folder hierarchy stay private.
 
 | Viewer | What Borrow Space provides |
 | --- | --- |
-| VLC or mpv marked **Direct stream** | A [temporary local link](../src/borrowspace/wireless/access.py) that accepts HTTP byte ranges for the selected media file. |
-| Other installed viewers | A [read-only mount](../src/borrowspace/file_mount.py) with one file. The worker requests ranges over a pipe. It needs a filesystem driver and works without rclone. |
+| Browser or player marked **Direct stream** | A [temporary local link](../src/borrowspace/wireless/access.py) that accepts HTTP byte ranges for one file. |
+| Windows app without WinFsp | A [worker](../src/borrowspace/windows_worker.py) registers a [temporary Cloud Files placeholder](../src/borrowspace/windows_file.py) on local NTFS storage. Windows requests ranges over the lifetime of the file and may cache the full contents on disk. There is no cloud upload. |
+| App using WinFsp, macFUSE or FUSE 3 | A [read-only mount](../src/borrowspace/file_mount.py) with one file. The worker requests ranges over a pipe. Borrow Space prefers this route when WinFsp is installed. |
+| App opened with **Save and open…** | A complete, verified, unencrypted working copy in the chosen folder. It remains there when the app closes. |
 
 The [chooser](../src/borrowspace/open_with.py) lists local apps.
 [Saved choices](../src/borrowspace/viewers.py) are keyed by extension in

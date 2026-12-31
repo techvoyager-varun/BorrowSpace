@@ -94,7 +94,7 @@ no spare drive.
 | Change saved progress or history | [SQLite journal](src/borrowspace/journal.py) | [Migration and retention](tests/test_journal.py) · [Restart](tests/test_process_recovery.py) |
 | Fix a sorted selection or progress display | [Window](src/borrowspace/window.py) · [Tables](src/borrowspace/views.py) · [Widgets](src/borrowspace/widgets.py) | [Working copies](tests/test_access.py) · [Large lists](tests/test_large_ui.py) |
 | Test a wireless connection or a media seek | [Peer connection](src/borrowspace/wireless/peer.py) · [On-demand access](src/borrowspace/wireless/access.py) | [Pairing and storage](tests/test_wireless_peer.py) · [Reading ranges](tests/test_wireless_access.py) |
-| Open one file in a desktop app | [Chooser](src/borrowspace/open_with.py) · [Viewers](src/borrowspace/viewers.py) · [Read-only mount](src/borrowspace/file_mount.py) | [Qt actions](tests/test_open_with.py) · [File access](tests/test_file_mount.py) · [Windows](tests/test_viewers_windows.py) · [macOS and Linux](tests/test_viewers_unix.py) |
+| Open one file in a desktop app | [Chooser and copy](src/borrowspace/open_with.py) · [Viewers](src/borrowspace/viewers.py) · [Read-only mount](src/borrowspace/file_mount.py) · [Windows temporary file](src/borrowspace/windows_file.py) | [Qt actions](tests/test_open_with.py) · [File access](tests/test_file_mount.py) · [Snapshots](tests/test_folder_open.py) · [Windows](tests/test_windows_file.py) · [Browser selection](tests/test_browser_viewers.py) |
 | Dashboard and storage rules | [Overview](src/borrowspace/pool/overview.py) · [Balance](src/borrowspace/pool/balance.py) · [Replacement](src/borrowspace/pool/replacement.py) | [Dashboard](tests/test_pool_dialog.py) · [Data safety](tests/test_balance.py) · [Controls](tests/test_balance_ui.py) |
 | Nested mounted folders | [Directory operations](src/borrowspace/pool/tree.py) · [Startup](src/borrowspace/pool/mount_preferences.py) | [Trees and recovery](tests/test_pool_tree.py) · [Driver](tests/test_pool_mount.py) |
 | Discovery and background sharing | [Discovery](src/borrowspace/wireless/nearby.py) · [Tray](src/borrowspace/wireless/background.py) | [Handoff](tests/test_nearby.py) · [Shutdown](tests/test_sharing_ui.py) |
@@ -164,15 +164,25 @@ uv run --frozen pytest -q -rs -k "pool or mobility or relocate or swap_crash"
 ### Test Open with
 
 ```sh
-uv run --frozen pytest -q -rs tests/test_open_with.py tests/test_file_mount.py tests/test_viewers_windows.py tests/test_viewers_unix.py
+uv run --frozen pytest -q -rs tests/test_open_with.py tests/test_file_mount.py tests/test_windows_file.py tests/test_folder_open.py tests/test_browser_viewers.py tests/test_viewers_windows.py tests/test_viewers_unix.py
 ```
 
-Check [driver setup and native test coverage](docs/BUILD.md#test-the-virtual-drive)
-when a platform check skips. For a manual check, use disposable files in
-**Virtual drive** and **Wireless**. Try both [Direct stream and a read-only
-path](docs/USING-FILES.md#open-with). Verify that cancelling keeps the
-selection, a remembered viewer survives restart and closing access stops
-new reads. Include the platform, viewer and driver versions in your report.
+Check [platform setup and native test coverage](docs/BUILD.md#test-the-virtual-drive)
+when a test skips. Use disposable files in **Virtual drive** and **Wireless**.
+Report the platform, viewer, access method and any driver version.
+
+- Try a browser and a player marked **Direct stream**. Check that a default
+  browser alone cannot silently receive a link. Save a viewer for a file
+  type, restart and try double-clicking. Cancel a choice and check the selection.
+- Open a ZIP using a read-only path. On Windows without WinFsp, check
+  temporary disk use and cleanup after closing a busy file and retrying.
+  Confirm that ending access stops new reads.
+- In a folder snapshot, open one of two files with the same name under
+  different folders. Check the first and last bytes and the filename
+  received by the viewer. Leave the other file untouched.
+- For [Save and open…](docs/USING-FILES.md#save-and-open), cancel the folder
+  picker and check that no copy appears. Save to an empty private folder,
+  compare the bytes and verify that editing the copy leaves the source intact.
 
 ### Test wireless sharing
 

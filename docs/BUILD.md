@@ -174,6 +174,18 @@ host. Windows checks the Shell path handed to a viewer. Ubuntu launches
 a temporary desktop handler from Qt. macOS CI checks Launch Services
 with a temporary viewer and an ordinary local file.
 
+Run the [Windows temporary file tests](../tests/test_windows_file.py)
+separately with `uv run --frozen pytest -q -rs tests/test_windows_file.py`.
+The Windows provider uses the built-in Cloud Files APIs without WinFsp.
+Live tests need 64-bit Windows, Python 3.12.4 or later and a local, fixed
+NTFS temporary folder outside sync roots. They exercise real temporary
+files. Check the skip reasons before reporting coverage.
+
+The [browser](../tests/test_browser_viewers.py), [folder snapshot](../tests/test_folder_open.py)
+and [chooser](../tests/test_open_with.py) tests cover app selection,
+bounded reads and explicit copy handling. A simulated viewer or loopback
+test does not establish compatibility with a particular desktop application.
+
 For an independent check on two local volumes, pass two existing folders
 on different drives to the [pool benchmark](../tools/benchmark_pool.py).
 It uses temporary subfolders, a generated stream and a fresh catalog

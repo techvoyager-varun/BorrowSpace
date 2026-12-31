@@ -120,7 +120,8 @@ reading. Close the viewer, then choose **Close link** for a stream or
 
 | Action | Best for | What you need |
 | --- | --- | --- |
-| [Open with…](USING-FILES.md#open-with) | Choose an installed app for one read-only file | VLC or mpv marked **Direct stream** for supported media, or a [filesystem driver](USING-FILES.md#desktop-app-requirements) for a file path. |
+| [Open with…](USING-FILES.md#open-with) | Choose an installed app for one file | Select a browser or player marked **Direct stream**, or choose an app that needs a [read-only path](USING-FILES.md#desktop-app-requirements). Windows can provide a temporary file without WinFsp. |
+| [Open with… → Save and open…](USING-FILES.md#save-and-open) | Use an app that needs a writable folder | A private destination for a complete, verified copy. The copy remains after use. |
 | **Open in browser** | Play supported media or view an image, PDF or plain text file | Your browser and its supported codecs. Keep this window open, then choose **Close link**. |
 | **Open as folder** | See one read-only file in your file manager | [rclone and a mount driver](WIRELESS.md#open-as-folder). Close the file before choosing **Unmount**. |
 | **Mount drive** | Read and write files directly in the library | A [filesystem driver](#writable-mounts). Any app with access can change or delete files. |
@@ -133,9 +134,12 @@ from the remaining drives if they cover every part. If a part is missing,
 [reconnect the original folder](WIRELESS-DRIVE.md#reconnect-a-computer)
 or attach a drive holding another copy.
 
-Playback speed depends on the player, connection and drives. A viewer
-can cache the entire file. Close the player and end access before ejecting
-a drive or stopping sharing.
+For a [folder snapshot](FOLDERS.md#browse-and-save), choose **Open with…**
+on the `.bsfolder` and select one file inside it.
+
+Playback speed depends on the player, connection and drives. Windows
+and the viewer can cache the entire file. Close the player and end
+access before ejecting a drive or stopping sharing.
 
 ### Writable mounts
 

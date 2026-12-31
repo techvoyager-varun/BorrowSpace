@@ -7,9 +7,9 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
-## [0.7.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.7.0) · 31 December 2026
+## [0.7.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.7.0) · 1 January 2027
 
-**Open a file in your preferred app without restoring it first.** Select
+**Open a file in your preferred app.** Select
 one file in **Virtual drive → Files** or **Wireless** and choose
 [Open with…](docs/USING-FILES.md#open-with). You can also right-click a
 file in **Overview** or choose a viewer from the wireless **Read** screen.
@@ -18,8 +18,10 @@ file in **Overview** or choose a viewer from the wireless **Read** screen.
 
 | Feature | How it works |
 | --- | --- |
-| Direct stream | For supported audio and video, choose VLC or mpv marked **Direct stream**. A temporary local link lets the player seek without a filesystem driver. |
-| Read-only file | Open a PDF, image or archive on local drives, USB storage or Wi-Fi. A [driver on the viewing computer](docs/USING-FILES.md#desktop-app-requirements) exposes just the selected file. Open with works without rclone. |
+| Direct stream | Choose an installed browser for supported PDFs, images, text or media, or VLC or mpv for audio and video. Apps marked **Direct stream** get a temporary local link. |
+| Read-only file | Windows can provide a temporary file on local NTFS storage without WinFsp. It can cache the entire file. Borrow Space prefers WinFsp if installed. See the [macOS and Linux requirements](docs/USING-FILES.md#desktop-app-requirements). |
+| Folder snapshots | Choose a file inside a [snapshot](docs/FOLDERS.md#browse-and-save) and open it directly without extracting the tree. |
+| Save and open… | [Choose a private folder](docs/USING-FILES.md#save-and-open) to keep a complete, verified, unencrypted copy and open it in an installed app. |
 | Saved viewers | Double-click common file types to use a saved choice or compatible system default. Borrow Space remembers preferences by extension on this computer. Some types still require confirmation. |
 
 Viewers may cache or extract the whole file. Close the viewer and

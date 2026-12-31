@@ -9,7 +9,8 @@
 
 Open **Virtual drive → Tools → Folders** to keep a read-only snapshot of
 a photo album or a finished project. Borrow Space keeps the original folder
-in place. You can retrieve a single file, a subfolder or the complete tree.
+in place. Open one file in a viewer, or save a single file, a subfolder
+or the complete tree.
 
 Suppose both days of a trip have a photo named `001.jpg`. Each photo
 keeps its own path, and the empty folder stays in the snapshot.
@@ -83,9 +84,19 @@ Taking a folder on a trip? In **Files → Check access**, select its
 `.bsfolder` item. [Prepare and test the snapshot](STORAGE-TOOLS.md#prepare-for-a-trip)
 on the devices you will carry before disconnecting the other locations.
 
-Choose a snapshot from the list in **Tools → Folders**. Expand the
-arrows in the tree. The browser initially reads the index. Each file’s
-contents are checked when you export it.
+Choose a snapshot in **Tools → Folders**, or select the `.bsfolder` in
+**Virtual drive → Files** and choose **Open with…**. The browser reads
+the index first. Expand the arrows in the tree to see individual files.
+
+**To read one file**, select it and choose [Open with…](USING-FILES.md#open-with).
+For example, choose `Day 2/001.jpg` and your photo viewer. Borrow Space
+gives the viewer access to that photo alone. The folder browser closes
+when you open the file. Keep Virtual drive open, then close the viewer
+and choose **Close link** or **Unmount**. Windows and viewers can cache
+the whole photo. To reopen the tree, select the snapshot again.
+
+**To keep a copy**, use the actions below. Borrow Space checks each
+file’s contents during export.
 
 | What you need | Action | Example result in the chosen destination |
 | --- | --- | --- |
@@ -110,7 +121,8 @@ the snapshot. After correcting the problem, retry in a new destination.
 Use **Virtual drive → Files → Save a copy** on the `.bsfolder` item if
 you want a single portable snapshot. In Borrow Space 0.7.0,
 choose **Virtual drive → Tools → Folders → Open local copy**. Select the
-trusted `.bsfolder`, then use **Save selected** or **Save all**. This
+trusted `.bsfolder`, then select a file and choose **Open with…**.
+Use **Save selected** or **Save all** to export verified copies. This
 works without the original library or its storage devices.
 
 > [!IMPORTANT]
@@ -138,4 +150,4 @@ still use the snapshot when the remaining locations cover every part.
 The snapshot stores file bytes, names and folder hierarchy. Permissions,
 timestamps, ownership and application metadata can change.
 
-[Storage implementation](../src/borrowspace/pool/folders.py) · [Round-trip and interruption tests](../tests/test_pool_folders.py) · [Privacy](PRIVACY.md)
+[Storage implementation](../src/borrowspace/pool/folders.py) · [File access tests](../tests/test_folder_open.py) · [Round-trip and interruption tests](../tests/test_pool_folders.py) · [Privacy](PRIVACY.md)
