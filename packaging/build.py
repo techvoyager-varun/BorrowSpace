@@ -23,7 +23,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DIST = ROOT / "dist"
 ICON = ROOT / "src/borrowspace/assets/icon.png"
+FUSE_BINDING = "refuse" if sys.platform == "win32" else "mfusepy"
 WHEEL_LICENSES = {
+    FUSE_BINDING: ("LICENSE",),
     "cryptography": ("LICENSE", "LICENSE.APACHE", "LICENSE.BSD"),
     "cffi": ("LICENSE",),
     "pycparser": ("LICENSE",),
@@ -228,7 +230,13 @@ def add_notices(app: Path) -> None:
         folder.mkdir()
         for filename in filenames:
             (source,) = [
-                p for p in dist.files if p.name == filename and p.parent.name == "licenses"
+                p
+                for p in dist.files
+                if p.name == filename
+                and (
+                    p.parent.name == "licenses"
+                    or (name == "refuse" and p.parent.name.endswith(".dist-info"))
+                )
             ]
             shutil.copyfile(source.locate(), folder / filename)
     system, arch = target()
@@ -247,6 +255,8 @@ def add_notices(app: Path) -> None:
                 "linux": "",
             }[system],
             python=sys.version.split()[0],
+            fuse_name=FUSE_BINDING,
+            fuse_version=metadata.version(FUSE_BINDING),
             qt=qVersion(),
             qt_series=qVersion().rsplit(".", 1)[0],
             pyside=metadata.version("PySide6-Essentials"),
