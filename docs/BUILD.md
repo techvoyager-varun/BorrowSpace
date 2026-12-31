@@ -3,7 +3,7 @@
   &nbsp; / &nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp; · &nbsp; <a href="PERFORMANCE.md">Benchmarks</a>
 </p>
 
-# Build Borrow Space 0.2.0
+# Build Borrow Space
 
 To use the prebuilt app, follow the [installation guide](INSTALL.md).
 To build it yourself, install [CPython 3.12](https://www.python.org/downloads/)
@@ -122,6 +122,33 @@ installed rclone and driver when `BORROWSPACE_TEST_MOUNT=1`.
 The offline smoke test renders the sample screen offscreen and moves a generated file
 out and back within one temporary folder. For tests across separate drives,
 see [Contributing](../CONTRIBUTING.md#test-file-transfers).
+
+### Test the virtual drive
+
+The [virtual drive preview](VIRTUAL-DRIVE.md) is in the development
+source. The normal suite tests storage, recovery, HTTPS imports, mount
+callbacks and the desktop UI with disposable files. To include a real
+writable mount, install the [driver for your platform](VIRTUAL-DRIVE.md#writable-mounts)
+and set the following environment variable for the test process.
+
+| Platform | Command |
+| --- | --- |
+| Windows PowerShell | `$env:BORROWSPACE_TEST_POOL_MOUNT = "1"` |
+| Ubuntu or macOS | `export BORROWSPACE_TEST_POOL_MOUNT=1` |
+
+Run `uv run --frozen pytest -q tests/test_pool_mount.py`. The native
+test mounts a temporary drive, writes a file, checks a busy unmount,
+edits the file and reopens it after remounting. With the variable set,
+the packaged smoke test also exercises the filesystem worker.
+
+For an independent check on two local volumes, pass two existing folders
+on different drives to the [pool benchmark](../tools/benchmark_pool.py).
+It uses temporary subfolders, a generated stream and a fresh catalog
+connection for the full readback. It does not download from a server.
+
+```sh
+uv run --frozen python tools/benchmark_pool.py /path/on/laptop /path/on/spare
+```
 
 ## Package and test the archive
 

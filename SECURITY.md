@@ -67,6 +67,18 @@ or partial files. Keep the local journal and every copy until you verify
 the restore. See [recovery](docs/RECOVERY.md), [privacy](docs/PRIVACY.md)
 and [performance](docs/PERFORMANCE.md) for details.
 
+## Virtual drive preview
+
+- Each file can depend on several local volumes. Keep separate backups of
+  both the data and the [library](docs/VIRTUAL-DRIVE.md#recover-the-library).
+- Protect the [local catalog](docs/PRIVACY.md#virtual-drive-preview). It
+  holds the keys. Encryption on a spare drive cannot protect a file from
+  someone who controls the computer running Borrow Space.
+- Direct HTTPS downloads can contain unsafe content. Use trusted sources.
+  Verification checks stored bytes and cannot certify the contents.
+- Prefer a read-only link or folder for viewing. A writable mount lets
+  other apps change and delete files. Close them before unmounting.
+
 ## Wireless storage
 
 [Wireless](docs/WIRELESS.md) is optional in 0.2.0. Use two trusted computers

@@ -9,6 +9,13 @@
 
 ## Unreleased
 
+| Feature | What you can do |
+| --- | --- |
+| [Virtual drive](docs/VIRTUAL-DRIVE.md) | Download or import one file across several local drives. Play, seek, verify or export it while the drives are connected. |
+| [Writable mount](docs/VIRTUAL-DRIVE.md#writable-mounts) | Use compatible desktop apps with a flat library of files through an optional driver. |
+| [Library recovery](docs/VIRTUAL-DRIVE.md#recover-the-library) | Back up the map and keys with a password. Keep separate backups of the actual files. |
+| [Make space](docs/HOW-IT-WORKS.md#3-copy-verify-and-release) | Move two large files at once when they use different spares. See a reminder when there appears to be enough room to restore. |
+
 - **Borrow Space** now appears as two words in the desktop app, Windows Start
   and macOS Applications. Existing sessions and wireless keys keep their original locations.
 - On Ubuntu and other Linux desktops, choose **Guide → Add to Applications** to

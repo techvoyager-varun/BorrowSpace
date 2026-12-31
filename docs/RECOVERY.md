@@ -12,6 +12,7 @@
 
 | Where the file was stored | Start here |
 | --- | --- |
+| Virtual drive in a development build | Preserve the original drives and `pool.sqlite`. [Recover the library](VIRTUAL-DRIVE.md#recover-the-library) from a current `.bspool` file if the catalog was lost. |
 | Local drive, same computer and account | [Resume or undo](#resume-or-undo-a-transfer) · [Resolve a conflict](#resolve-a-conflict) |
 | Local drive, original computer or journal unavailable | [Manual recovery from the maps](#manual-recovery) |
 | Another computer through **Wireless** | [Reconnect or recover keys](#recover-wireless-files) · [Check interrupted operations](#after-a-wireless-interruption) |

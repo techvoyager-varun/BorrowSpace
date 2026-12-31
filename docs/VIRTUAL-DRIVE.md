@@ -1,0 +1,125 @@
+<p>
+  <a href="../README.md"><img src="../src/borrowspace/assets/icon.png" width="20" alt=""> <strong>Borrow Space</strong></a>
+  &nbsp; / &nbsp; <a href="USING-FILES.md">Use a file</a> &nbsp; · &nbsp; <a href="PRIVACY.md">Privacy</a>
+</p>
+
+# One file across several drives
+
+**Development preview** · [Run from source](BUILD.md#run-from-source) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
+
+Say you have 12 GB free on a laptop and 12 GB on a USB drive. A 20 GB
+video fits across them. Open **Virtual drive**, add both locations and
+download the video there. A player can read it as one file and jump to
+the middle while both drives stay connected.
+
+The [0.2.0 downloads](../README.md#downloads) predate this feature.
+Try the development build with replaceable data first.
+
+![Virtual drive showing an example trail log stored in three parts across two drives](images/virtual-drive.png)
+
+## Choose the right mode
+
+| Goal | Open | What happens |
+| --- | --- | --- |
+| Download a file larger than either drive can hold | **Virtual drive** | Borrow Space alternates encrypted parts across the drives you add. |
+| Free room on a laptop before an update | **[Make space](../README.md#make-room-for-an-update)** | Each selected file moves intact to a spare. Restore returns it to its original path. |
+| Use space on another computer | **[Wireless](WIRELESS.md)** | The other computer stores encrypted files. You can read them while connected. |
+
+Only local volumes participate in a virtual drive. Wireless hosts, network
+mounts and synced folders cannot join one. Adding a drive does not increase
+the free space reported for your laptop’s normal Downloads folder.
+
+## Set up the drive
+
+1. Connect your external drive. Open **Borrow Space → Virtual drive → Storage**.
+2. Set **Limit** and choose **Add folder**. Select an existing private folder
+   on the laptop, such as `My files`. Repeat for the external drive.
+3. Check that both folders show **Online**. Use **Change limit** if needed.
+   A limit of **0** lets Borrow Space use the available space after its reserve.
+4. Open **Files**. Use one of the methods below. Afterward select the file
+   and choose **Verify**. Make a [library backup](#recover-the-library).
+
+**Leave extra headroom.** The default limit is 10 GB per drive. For a 20 GB
+file, raise both limits above 10 GB and check actual free space. Each
+volume keeps a 64 MiB reserve. Encryption, filesystem allocation, the
+catalog and temporary blocks during edits need additional room. Two
+folders on the same volume count as one drive.
+
+| How to add a file | Steps | What stays on the laptop |
+| --- | --- | --- |
+| Direct download | Choose **Download**, paste a direct HTTPS file link, enter a filename with its extension and confirm. | The catalog and any parts assigned to the laptop. Borrow Space streams the response without staging the complete file. |
+| Existing file | Choose **Add files** and select ordinary, closed files. | The original stays exactly where it was. Importing creates an additional copy in the virtual drive. |
+| Browser or another app | Choose **Mount drive**. If the app asks where to save, select the mounted folder. | Other apps can create their own caches and temporary files. |
+
+Direct downloads need a public HTTPS address and a server that supplies
+a complete file with a known length. Sign-in pages, streaming sites,
+private network URLs and downloads that require browser cookies are
+unsupported. Check the source and the contents before opening anything.
+A correct transfer cannot tell you whether a download is safe.
+
+## Open a file
+
+| Action | Best for | What you need |
+| --- | --- | --- |
+| **Open in browser** | Play supported media or view an image, PDF or plain text file | Your browser and its supported codecs. Keep this window open, then choose **Close link**. |
+| **Open as folder** | Open one file read-only in a desktop application | [rclone and a mount driver](WIRELESS.md#open-as-folder). Close the file before choosing **Unmount**. |
+| **Mount drive** | Read and write files directly in the library | A [filesystem driver](#writable-mounts). Any app with access can change or delete files. |
+| **Save a copy** | Edit a document normally or keep it available offline | A private folder with room for the whole file and no file of that name. The virtual copy remains in place. |
+
+Playback speed depends on the player, connection and slower drive. A viewer
+can read ahead or cache the entire file. Close the player and end access
+before ejecting any drive.
+
+### Writable mounts
+
+The mounted folder is experimental. It supports regular files at the top
+level, random reads and writes, truncation, and renaming to an unused name.
+Choose **Mount drive** to open the folder in your file manager. Keep Borrow
+Space open while using it.
+
+| Operating system | Separate driver for **Mount drive** |
+| --- | --- |
+| Windows x64 | [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2) |
+| macOS | [macFUSE](https://macfuse.github.io/) |
+| Ubuntu / Linux | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` and access to `/dev/fuse` |
+
+- The library has a single namespace. Names that differ only in case can
+  conflict. Temporary download suffixes such as `.part` are supported.
+- Subfolders, links, executables and replacing an existing file by rename
+  are unsupported. Installed games and applications need their normal
+  storage. An editor that saves via a replacement file may fail. Use
+  **Save a copy** for that workflow.
+- Closing a writable mount waits for open handles. Close all files and
+  downloads, then choose **Unmount**. Back up the updated library.
+- Direct HTTPS imports appear only after the whole transfer completes.
+  A browser writing to the mount can leave a partial file on interruption.
+
+## Recover the library
+
+> [!IMPORTANT]
+> **Keep two kinds of backup.** Store independent copies of the actual
+> files and a current library backup. The library backup contains the
+> names, locations, block map and keys. It cannot recreate missing data.
+
+1. In **Recovery**, select **Back up library**. Save a new `.bspool` file
+   on separate storage. Choose a password of at least 12 characters and
+   keep it separately. Borrow Space cannot reset it.
+2. Make a fresh backup after imports, edits, renames, deletions or changes
+   to storage. Old maps can reference blocks that no longer exist.
+3. If the catalog is lost, reconnect **all original drives** at their
+   original paths and drive letters. Keep the `BorrowSpace-pool-…` folders,
+   `member.id` files and encrypted `.bsc` parts intact.
+4. In an **empty** library with no registered drives, choose **Recovery →
+   Recover library**. Select your trusted backup and enter the password.
+   Recovery verifies each part before saving the catalog. Use only one
+   active catalog for the same drives.
+
+| What you see | What to do |
+| --- | --- |
+| A file shows **Offline** | Reconnect the original storage at the original location. Choose **Refresh**, then **Verify**. A replacement disk at the same letter will not work. |
+| A direct download stops | Keep all drives connected and retry the link. An interrupted direct import starts again from the beginning. |
+| **Storage** shows obsolete parts | Reconnect the drives and choose **Retry cleanup**. Changed parts stay in place. Avoid deleting files inside a storage folder by hand. |
+| Verification fails | Stop editing. Preserve every drive, catalog and backup. Recover missing bytes from an independent copy. |
+| A drive needs to be removed | Export and check the files first. Deleting a virtual file removes its parts from every drive. **Remove empty drive** is available only after the drive is empty and cleanup is complete. |
+
+[View the storage tests](../tests/test_pool_store.py) · [Recovery tests](../tests/test_pool_recovery.py) · [Mount tests](../tests/test_pool_mount.py) · [Get help](../SUPPORT.md)

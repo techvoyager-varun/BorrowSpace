@@ -12,6 +12,7 @@
   <a href="https://techvoyager-varun.github.io/BorrowSpace/#demo">Watch the 24-second demo</a> &nbsp; / &nbsp;
   <a href="docs/INSTALL.md">Install</a> &nbsp; / &nbsp;
   <a href="docs/WIRELESS.md">Wireless</a> &nbsp; / &nbsp;
+  <a href="docs/VIRTUAL-DRIVE.md">Virtual drive preview</a> &nbsp; / &nbsp;
   <a href="docs/USING-FILES.md">Use a file</a> &nbsp; / &nbsp;
   <a href="docs/RECOVERY.md">Recover files</a>
 </p>
@@ -36,6 +37,28 @@ without touching your files. No commands or spare drives needed for the sample.
 The published 0.2.0 downloads still use the one-word name `BorrowSpace`.
 [Find the app on your computer](docs/INSTALL.md#open-the-app).
 Windows and Linux builds are unsigned. The Mac build is ad hoc signed and has no Apple notarization.
+
+## One file on two drives
+
+**Development preview** · [Setup and recovery](docs/VIRTUAL-DRIVE.md) · [Run from source](docs/BUILD.md#run-from-source)
+
+A 20 GB video can fit across a laptop and an external drive with 12 GB
+available on each. Add both in **Virtual drive → Storage**, then choose
+**Files → Download**. Keep both connected to play or seek through the
+video as one file. The published 0.2.0 downloads predate this feature.
+
+![The Files tab shows an example trail log in three parts on two drives](docs/images/virtual-drive.png)
+
+| What you want to do | Choose |
+| --- | --- |
+| Download straight to the drives | **Download** with a direct, public HTTPS file link |
+| Keep the original and import a copy | **Add files** |
+| Watch or read without restoring the entire file | **Open in browser** or **Open as folder** |
+| Use a compatible app to read and write | **Mount drive** with an [optional filesystem driver](docs/VIRTUAL-DRIVE.md#writable-mounts) |
+
+Keep independent copies of your files and a current **Recovery → Back up
+library** file. Losing one drive can make an entire virtual file unreadable.
+Wireless storage remains a separate mode.
 
 ## Watch Borrow Space in action
 
