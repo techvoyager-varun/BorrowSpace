@@ -715,6 +715,34 @@ def test_manual_refresh_detects_idle_host_loss_without_blocking_local_access(ui,
     ui.finish()
 
 
+def test_rescue_filter_never_exports_hidden_or_damaged_files(ui, monkeypatch):
+    from PySide6.QtWidgets import QComboBox, QDialog, QPlainTextEdit
+
+    from borrowspace.pool import organize
+    from borrowspace.pool.rescue import Finding
+
+    records = [
+        Finding("a", "book.pdf", 10, "Verified", True),
+        Finding("b", "notes.txt", 20, "Verified", True),
+        Finding("c", "paper.txt", 10, "Needs Drive B", False, (("Drive B",),)),
+        Finding("d", "photo.jpg", 2, "Unreadable on Drive C", False, (), ("Drive C",)),
+    ]
+
+    def choose(form):
+        category = form.findChild(QComboBox)
+        assert "2" in form.go.text()
+        category.setCurrentText("Needs storage")
+        assert not form.go.isEnabled()
+        assert form.findChild(QPlainTextEdit).toPlainText() == "Needs Drive B"
+        category.setCurrentText("All files")
+        form.findChild(QLineEdit).setText("txt")
+        assert "1" in form.go.text()
+        return QDialog.Accepted
+
+    monkeypatch.setattr(organize.Form, "exec", choose)
+    assert organize._rescue_selection(ui.panel, records) == [records[1]]
+
+
 def test_check_access_predicts_missing_tail_and_tests_chosen_only(ui, monkeypatch):
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QDialog
