@@ -375,8 +375,8 @@ def _publish(
 
 def _read_any(db, cipher, ident, part, drives, cache=None):
     def fetch(p):
-        drive = drives[p.disk]
-        if not drive.online:
+        drive = drives.get(p.disk)
+        if not drive or not drive.online:
             raise OSError("Reconnect the drive containing this file.")
         key = (p, drive.peer)
         if cache is not None and key in cache:
@@ -389,20 +389,37 @@ def _read_any(db, cipher, ident, part, drives, cache=None):
                 cache.popitem(last=False)
         return data
 
-    try:
-        return fetch(part)
-    except OSError:
+    def candidates():
+        # A sleeping computer can look connected until a request times out.
+        # Read a prepared local block first, still verifying it normally.
+        primary = drives.get(part.disk)
+        if primary and not primary.wireless:
+            yield part
+        wireless = []
         for row in db.execute(
             "SELECT number,disk,blob,length,digest FROM copies WHERE file_id=? AND number=?",
             (ident, part.number),
         ):
-            if row[3] != part.length:
+            drive = drives.get(row[1])
+            if row[3] != part.length or not drive or not drive.online:
                 continue
-            try:
-                return fetch(Part(*row))
-            except OSError:
-                continue
-        raise
+            if drive.wireless:
+                wireless.append(Part(*row))
+            else:
+                yield Part(*row)
+        if primary and primary.wireless:
+            yield part
+        yield from wireless
+
+    error = None
+    for candidate in candidates():
+        try:
+            return fetch(candidate)
+        except OSError as exc:
+            error = error or exc
+    if error:
+        raise error
+    raise OSError("Storage changed. Refresh and try again.")
 
 
 def _retire(db, ident, start, end):
