@@ -326,6 +326,22 @@ On Windows, install FFmpeg with the `libx264` encoder and put `ffmpeg` on
 your path. Run the recorder for the walkthrough you need from the repository
 root. Review the rendered media before committing it.
 
+#### Open with
+
+The [Open with recorder](../tools/record_open_with.py) renders the real Qt
+picker with sample files and simulated viewers. It never launches a viewer
+or mounts a drive. Use the desktop checks above for real file access.
+
+```powershell
+uv run --frozen python tools/record_open_with.py --stills "$env:TEMP\BorrowSpace-open-stills"
+uv run --frozen python tools/record_open_with.py --output-dir "$env:TEMP\BorrowSpace-open-video"
+```
+
+Check the PDF viewer, **Unmount**, **Direct stream** and **Close link**
+captions. Run the recorder without options to replace the
+[MP4](../site/public/open-with.mp4) and [poster](../site/public/open-with.webp).
+Keep the [website transcript](../site/index.html) in sync with the video.
+
 #### Overview and storage locations
 
 Use the [Overview recorder](../tools/record_overview.py) on Windows with

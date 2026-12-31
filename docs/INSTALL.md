@@ -43,6 +43,7 @@ before opening or extracting it.
 
 | I want to… | Start here |
 | --- | --- |
+| Save a download across several drives | [Choose a download method](TRANSFERS.md#before-downloading-a-file) or [finish a download already in progress](TRANSFERS.md#already-downloading-in-another-app). |
 | Open a stored file in an installed app | In **Virtual drive → Files** or **Wireless**, select one file and choose [Open with…](USING-FILES.md#open-with). |
 | See which files need a particular drive | Choose **[Virtual drive → Overview](../README.md#explore-your-library)** and select a location. [Watch the demo](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo) · [Open MP4](https://techvoyager-varun.github.io/BorrowSpace/overview.mp4). |
 | Explore without connecting a drive | **[Try a sample](#try-the-sample)** shows a move and restore with six fictional files. |

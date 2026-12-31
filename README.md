@@ -10,7 +10,8 @@
 <p align="center">
   <a href="#downloads"><strong>Download</strong></a> &nbsp; / &nbsp;
   <a href="#open-with">Open with</a> &nbsp; / &nbsp;
-  <a href="#explore-your-library">Watch the demo</a> &nbsp; / &nbsp;
+  <a href="#where-should-i-download-a-file">Save a download</a> &nbsp; / &nbsp;
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo">Watch the demo</a> &nbsp; / &nbsp;
   <a href="docs/INSTALL.md">Install</a> &nbsp; / &nbsp;
   <a href="docs/WIRELESS-DRIVE.md">Split a file</a> &nbsp; / &nbsp;
   <a href="docs/VIRTUAL-DRIVE.md">Virtual drive</a> &nbsp; / &nbsp;
@@ -54,7 +55,27 @@ update check verifies a separately signed list of package checksums.
 > folder through a writable mount upgrades the library to format 4.
 > Versions 0.5.0 and earlier cannot reopen it, even if you later remove that folder.
 
+## Where should I download a file?
+
+[Add storage](docs/VIRTUAL-DRIVE.md#set-up-the-drive) before you start.
+Borrow Space leaves your usual Downloads folder on the same disk.
+
+| Where you are | What to do |
+| :--- | :--- |
+| I have a direct public HTTPS link | Open **Virtual drive → Files → Transfers → Download**. Paste the link and enter the filename with its extension. [Check which links can resume](docs/TRANSFERS.md#which-links-work). |
+| I want to use my browser | Choose [**Mount drive**](docs/MOUNT.md) first. In the browser’s **Save as** window, choose the mounted folder. Keep it mounted until the download finishes. |
+| My browser is already downloading | Keep the partial file in place. Borrow Space can’t take over that download. If space is low, pause it and [free room using other closed files](docs/TRANSFERS.md#already-downloading-in-another-app). |
+| I already have the complete file | Close it, choose **Files → Add files**, then **Verify**. The import leaves the original in place. |
+
 ## Open with
+
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo"><img src="site/public/open-with.webp" width="840" alt="Watch how to choose an app and end read-only access in Borrow Space 0.7.0."></a>
+</p>
+
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo"><strong>Watch Open with</strong></a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/open-with.mp4">Download the MP4</a>
+</p>
 
 1. In **Virtual drive → Files**, select a file stored on local drives, USB
    drives or computers on Wi-Fi. For a whole file stored on another computer,

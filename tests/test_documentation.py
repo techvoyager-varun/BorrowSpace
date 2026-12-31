@@ -80,7 +80,7 @@ def test_guides_refer_to_existing_site_sections_and_downloadable_videos():
                 assert link.fragment in ids, (page.name, href)
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    for name in ("demo", "virtual-drive", "wireless-drive", "offline", "overview"):
+    for name in ("demo", "virtual-drive", "wireless-drive", "offline", "overview", "open-with"):
         video = f"{name}.mp4"
         section = "demo" if name == "demo" else f"{name}-demo"
         assert f"/BorrowSpace/#{section}" in readme
@@ -89,8 +89,9 @@ def test_guides_refer_to_existing_site_sections_and_downloadable_videos():
         with (site / "public" / video).open("rb") as stream:
             assert stream.read(8)[4:] == b"ftyp"
 
-    with (site / "public/overview.webp").open("rb") as stream:
-        assert stream.read(12)[8:] == b"WEBP"
+    for name in ("overview", "open-with"):
+        with (site / f"public/{name}.webp").open("rb") as stream:
+            assert stream.read(12)[8:] == b"WEBP"
 
 
 def test_current_downloads_stay_on_the_same_release():

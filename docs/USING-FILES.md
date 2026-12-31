@@ -41,6 +41,8 @@ Choose **Refresh**, then **Files → Verify**. Leave encrypted `.bsc` and
 
 ## Open with
 
+[Watch the 0.7.0 walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo) · [Download the MP4](https://techvoyager-varun.github.io/BorrowSpace/open-with.mp4) · [Still downloading?](TRANSFERS.md#already-downloading-in-another-app)
+
 Starting in **0.7.0**, open one stored file read-only in an installed app
 without restoring a working copy first. For files moved with **Make space**,
 use [Restore → Save a copy](#find-the-file-in-restore). For a file inside

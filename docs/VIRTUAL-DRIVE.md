@@ -92,6 +92,8 @@ Two folders on the same local volume cannot both be added.
 
 ### Add or download a file
 
+[Choose a download method](TRANSFERS.md#before-downloading-a-file) · [Already downloading in a browser?](TRANSFERS.md#already-downloading-in-another-app)
+
 | How to add a file | Steps | What stays on the laptop |
 | --- | --- | --- |
 | [Resumable import or download](TRANSFERS.md) | Choose **Files → Transfers → Import files** or **Download**. Resume later with the same source. | The catalog keeps progress. Original local files stay in place. HTTPS resume requires a strong version tag and byte ranges. |
