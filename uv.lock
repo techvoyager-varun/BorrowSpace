@@ -17,7 +17,9 @@ version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },
+    { name = "mfusepy", marker = "sys_platform != 'win32'" },
     { name = "pyside6-essentials" },
+    { name = "refuse", marker = "sys_platform == 'win32'" },
 ]
 
 [package.dev-dependencies]
@@ -31,7 +33,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "cryptography", specifier = ">=50.0.0,<51" },
+    { name = "mfusepy", marker = "sys_platform != 'win32'", specifier = ">=3.2.0,<4" },
     { name = "pyside6-essentials", specifier = ">=6.8,<7" },
+    { name = "refuse", marker = "sys_platform == 'win32'", specifier = "==0.0.4" },
 ]
 
 [package.metadata.requires-dev]
@@ -184,6 +188,15 @@ wheels = [
 ]
 
 [[package]]
+name = "mfusepy"
+version = "3.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/cb/0d/d2bb9376fceea6199ecf53d4c563d51128f08e730820029ba3b4190740e8/mfusepy-3.2.0.tar.gz", hash = "sha256:5e149ef4ce22516996fce232251da7569c2b6bfd9e28b10a7503eae59d88b0d3", size = 78172, upload-time = "2026-11-25T21:48:40.028Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fd/c8/20e55f544b82799b141107eac7cf29304989549ff429254b0998aee15e30/mfusepy-3.2.0-py3-none-any.whl", hash = "sha256:5cbcb155f8483e27b4bd2ac8d2b4b8c36b84b353847bef616ee8f447475baa6a", size = 40247, upload-time = "2026-11-25T21:48:38.939Z" },
+]
+
+[[package]]
 name = "packaging"
 version = "26.4"
 source = { registry = "https://pypi.org/simple" }
@@ -320,6 +333,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/85/9f/01a1a99704853cb63f253eea009390c88e7131c67e66a0a02099a8c917cb/pywin32-ctypes-0.2.3.tar.gz", hash = "sha256:d162dc04946d704503b2edc4d55f3dba5c1d539ead017afa00142c38b9885755", size = 29471, upload-time = "2024-08-14T10:15:34.626Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/de/3d/8161f7711c017e01ac9f008dfddd9410dff3674334c233bde66e7ba65bbf/pywin32_ctypes-0.2.3-py3-none-any.whl", hash = "sha256:8a1513379d709975552d202d942d9837758905c8d01eb82b8bcc30918929e7b8", size = 30756, upload-time = "2024-08-14T10:15:33.187Z" },
+]
+
+[[package]]
+name = "refuse"
+version = "0.0.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/07/31/a9ca9d51a5f43c409ca14c6a9da0b6ff21b87786bb058df9cfb8e6963003/refuse-0.0.4.tar.gz", hash = "sha256:b760e0711b3ed3b00621ce2ffead8f1bb838ffc66df559a64b46d74e2636e69a", size = 22225, upload-time = "2020-07-10T19:35:37.858Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/16/19/7dede05629e05aec2875ddaa2dd771119cb21d1750e2ac2e2eff86301511/refuse-0.0.4-py3-none-any.whl", hash = "sha256:6da3519eec1278d142e611a9149755bdf7b4f645500752c335555cb6f8495a43", size = 24502, upload-time = "2020-07-10T19:35:35.234Z" },
 ]
 
 [[package]]

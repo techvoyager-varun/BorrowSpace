@@ -33,7 +33,33 @@ def _check_round_trip(folder: Path) -> bool:
         )
         if start.exists() or end.read_bytes() != data:
             return False
-    return True
+    from .pool.store import Pool
+
+    pool = Pool(folder / "pool.sqlite")
+    pool.add_drive(folder)
+    item = pool.store(source)
+    export = folder / "export"
+    export.mkdir()
+    if pool.read(item, 3, 20) != data[3:23] or pool.save(item, export).read_bytes() != data:
+        return False
+    if os.getenv("BORROWSPACE_TEST_POOL_MOUNT") == "1":
+        from .pool.mount import DriveMount
+
+        mount = DriveMount(pool).start()
+        try:
+            if (mount.path / item.name).read_bytes() != data:
+                return False
+            test_file = mount.path / "new.bin.part"
+            test_file.write_bytes(data)
+            test_file.rename(mount.path / "new.bin")
+        finally:
+            mount.close()
+        written = pool.lookup("new.bin")
+        if pool.read(written, 0, len(data)) != data:
+            return False
+        pool.delete(written)
+    pool.delete(item)
+    return source.read_bytes() == data and not pool.pending_cleanup()
 
 
 def configure_app(app: QApplication) -> Path:
@@ -48,6 +74,11 @@ def configure_app(app: QApplication) -> Path:
 
 
 def main():
+    if sys.argv[1:] == ["--pool-mount-worker"]:
+        from .pool.mount import worker
+
+        return worker()
+
     wireless_check = "--wireless-smoke-test" in sys.argv
     smoke = wireless_check or "--smoke-test" in sys.argv or "--native-smoke-test" in sys.argv
     if "--smoke-test" in sys.argv or wireless_check:

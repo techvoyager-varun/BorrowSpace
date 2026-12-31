@@ -52,7 +52,8 @@ def _safe_name(name):
             r"(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])", name.split(".")[0].rstrip(), re.I
         )
         or len(name.encode()) > 255
-        or Path(name).suffix.lower() in storage._APP_EXTENSIONS | {".bsw", ".bskeys"}
+        or Path(name).suffix.lower()
+        in storage._APP_EXTENSIONS | {".bsw", ".bskeys", ".bsc", ".bspool"}
     ):
         raise ValueError("Choose an ordinary file with a portable name.")
     return name

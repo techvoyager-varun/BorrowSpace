@@ -1,0 +1,490 @@
+"""A private, flat FUSE filesystem backed directly by the encrypted pool.
+
+Run the native driver in a separate process. Two anonymous pipes carry the
+startup parameters, readiness and shutdown signals. No network listener or
+plaintext working directory is necessary.
+"""
+
+from __future__ import annotations
+
+import errno
+import json
+import os
+import signal
+import sqlite3
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import suppress
+from functools import wraps
+from pathlib import Path
+from queue import Empty, Queue
+from threading import Condition, Lock, RLock, Thread
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .store import Item, Pool
+
+_WINDOWS = sys.platform == "win32"
+_MAC = sys.platform == "darwin"
+_DRIVER = (
+    "WinFsp 2.2 or newer"
+    if _WINDOWS
+    else "macFUSE"
+    if _MAC
+    else "FUSE 3 (libfuse3 and fusermount3)"
+)
+_RELEASE_GRACE = 2.5
+_HELP = f"Could not mount the drive. Check that {_DRIVER} is installed and enabled."
+_BUSY = "Close files and downloads on the virtual drive, then try again."
+
+
+def _name(path: str) -> str:
+    if path == "/":
+        raise IsADirectoryError(errno.EISDIR, "Expected a file.")
+    if not path or not path.startswith("/") or path.count("/") != 1 or "\\" in path:
+        raise NotADirectoryError(errno.ENOTDIR, "Use the root of the drive.")
+    if path[1:] in (".", "..") or "\0" in path:
+        raise ValueError
+    return path[1:]
+
+
+def _callback(method):
+    """Serialise each complete lookup + operation with other requests and stop."""
+
+    @wraps(method)
+    def call(self, *args, **kwargs):
+        with self._lock:
+            if self._stopping:
+                raise OSError(errno.EIO, "Drive is closing.")
+            try:
+                return method(self, *args, **kwargs)
+            except (ValueError, OverflowError):
+                raise OSError(errno.EINVAL, "Invalid file name, size or offset.") from None
+            except sqlite3.Error:
+                raise OSError(errno.EIO, "Could not access the drive catalog.") from None
+            except OSError as exc:
+                if exc.errno:
+                    raise
+                code = errno.EIO
+                if isinstance(exc, FileExistsError):
+                    code = errno.EEXIST
+                elif isinstance(exc, FileNotFoundError):
+                    code = errno.ENOENT
+                raise OSError(code, "Could not access the stored file.") from None
+
+    return call
+
+
+class _Files:
+    """Handles hold IDs, so a browser can rename a live .part file safely."""
+
+    use_ns = True
+
+    def __init__(self, pool: Pool):
+        self.pool = pool
+        self._lock = RLock()
+        self._stopping = False
+        self._handles: dict[int, tuple[str, int]] = {}
+        self._next = 0
+        self._started = time.time_ns()
+
+    def _lookup(self, path: str) -> Item:
+        return self.pool.lookup(_name(path))
+
+    def _open(self, item: Item, flags: int) -> int:
+        if not item.online:
+            raise OSError(errno.EIO, "Reconnect all drives holding this file.")
+        self._next += 1
+        self._handles[self._next] = item.id, flags
+        return self._next
+
+    def _handle(self, fh: int, *, writing=False) -> Item:
+        handle = self._handles.get(fh)
+        if not handle or (writing and not handle[1] & (os.O_WRONLY | os.O_RDWR)):
+            raise OSError(errno.EBADF, "Invalid file handle.")
+        return self.pool.get(handle[0])
+
+    @_callback
+    def getattr(self, path, fh=None):
+        directory = not fh and path == "/"
+        if directory:
+            size, modified = 0, self._started
+        else:
+            item = self._handle(fh) if fh else self._lookup(path)
+            size, modified = item.size, item.mtime_ns
+        return {
+            "st_mode": stat.S_IFDIR | 0o700 if directory else stat.S_IFREG | 0o600,
+            "st_uid": 0 if _WINDOWS else os.getuid(),
+            "st_gid": 0 if _WINDOWS else os.getgid(),
+            "st_nlink": 2 if directory else 1,
+            "st_size": size,
+            "st_blocks": (size + 511) // 512,
+            "st_atime": modified,
+            "st_mtime": modified,
+            "st_ctime": modified,
+            "st_birthtime": modified,
+        }
+
+    @_callback
+    def readdir(self, path, fh):
+        if path != "/":
+            raise NotADirectoryError(errno.ENOTDIR, "No subdirectories.")
+        return [".", "..", *(item.name for item in self.pool.items())]
+
+    @_callback
+    def statfs(self, path):
+        online = [drive for drive in self.pool.drives() if drive.online]
+        free = sum(drive.free for drive in online) // 4096
+        return {
+            "f_bsize": 4096,
+            "f_frsize": 4096,
+            "f_blocks": sum(drive.used + drive.free for drive in online) // 4096,
+            "f_bfree": free,
+            "f_bavail": free,
+            "f_namemax": 255,
+        }
+
+    @_callback
+    def create(self, path, mode, flags=os.O_RDWR):
+        return self._open(self.pool.create(_name(path)), flags)
+
+    @_callback
+    def open(self, path, flags):
+        item = self._lookup(path)
+        if flags & os.O_TRUNC and flags & (os.O_WRONLY | os.O_RDWR):
+            if not item.online:
+                raise OSError(errno.EIO, "Reconnect all drives holding this file.")
+            item = self.pool.truncate(item, 0)
+        return self._open(item, flags)
+
+    @_callback
+    def read(self, path, size, offset, fh):
+        item = self._handle(fh)
+        if offset < 0 or size < 0:
+            raise ValueError
+        if offset >= item.size or size == 0:
+            return b""
+        return self.pool.read(item, offset, min(size, item.size - offset))
+
+    @_callback
+    def write(self, path, data, offset, fh):
+        item = self._handle(fh, writing=True)
+        if self._handles[fh][1] & os.O_APPEND:
+            offset = item.size
+        self.pool.write(item, offset, data)
+        return len(data)
+
+    @_callback
+    def truncate(self, path, length, fh=None):
+        item = self._handle(fh, writing=True) if fh else self._lookup(path)
+        self.pool.truncate(item, length)
+        return 0
+
+    @_callback
+    def flush(self, path, fh):
+        # Pool.write/truncate return only after committing the new file version.
+        if not self._handle(fh).online:
+            raise OSError(errno.EIO, "Reconnect all drives holding this file.")
+        return 0
+
+    def fsync(self, path, datasync, fh):
+        # An explicit fsync is never a WinFsp handle cleanup.
+        return _Files.flush(self, path, fh)
+
+    @_callback
+    def release(self, path, fh):
+        self._handles.pop(fh, None)
+        return 0
+
+    @_callback
+    def rename(self, old, new):
+        self.pool.rename(self._lookup(old), _name(new))
+        return 0
+
+    def _can_unlink(self, handles: set[int]) -> bool:
+        return not handles
+
+    @_callback
+    def unlink(self, path):
+        item = self._lookup(path)
+        handles = {fh for fh, (key, _) in self._handles.items() if key == item.id}
+        if not self._can_unlink(handles):
+            raise OSError(errno.EBUSY, _BUSY)
+        self.pool.delete(item)
+        return 0
+
+    def mkdir(self, *args):
+        raise OSError(errno.ENOTSUP, "Only regular files at the root are supported.")
+
+    link = symlink = mknod = rmdir = mkdir
+
+    def stop(self, *, force=False):
+        with self._lock:
+            if self._handles and not force:
+                return False
+            self._stopping = True
+            return True
+
+
+class _WorkerFiles(_Files):
+    def __init__(self, pool: Pool, path: Path):
+        super().__init__(pool)
+        self.path = path
+
+    def init(self, path):
+        Thread(target=self._watch, daemon=True).start()
+        os.write(1, b"R")
+
+    def _watch(self):
+        while True:
+            try:
+                command = os.read(0, 1)
+            except OSError:
+                command = b""
+            # EOF means the parent is gone. Finish any in-flight transaction
+            # before stopping the filesystem, even on this path.
+            if self.stop(force=not command):
+                break
+            with suppress(OSError):
+                os.write(1, b"B")
+        # No handles or in-flight transactions remain on a normal close. The
+        # parent can now wait for the driver without interrupting a save.
+        with suppress(OSError):
+            os.write(1, b"S")
+        self._exit()
+
+    def _exit(self):
+        # libfuse installs its clean shutdown handler for SIGTERM.
+        os.kill(os.getpid(), signal.SIGTERM)
+
+
+class _WinFspFiles(_WorkerFiles):
+    """WinFsp runs DeleteFile cleanup before releasing its internal handle."""
+
+    def __init__(self, pool: Pool, path: Path):
+        super().__init__(pool, path)
+        self._cleaned: set[int] = set()
+        self._released = Condition(self._lock)
+
+    def __call__(self, operation, *args):
+        # refuse.high dispatches by name. mfusepy calls the methods directly.
+        return getattr(self, operation)(*args)
+
+    @_callback
+    def flush(self, path, fh):
+        # With FlushOnCleanup WinFsp sends flush when the user handle is
+        # closed, then unlink (if deleting), then release. Keep the handle
+        # until release so the parent cannot unmount midway through delete.
+        super().flush(path, fh)
+        self._cleaned.add(fh)
+        return 0
+
+    def _can_unlink(self, handles: set[int]) -> bool:
+        return bool(handles) and handles <= self._cleaned
+
+    @_callback
+    def release(self, path, fh):
+        self._cleaned.discard(fh)
+        super().release(path, fh)
+        if not self._handles:
+            self._released.notify_all()
+        return 0
+
+    def stop(self, *, force=False):
+        # Windows can defer Close after the last user handle is gone, even
+        # for a stat call. Let the driver release it without holding our lock.
+        with self._released:
+            if not force:
+                self._released.wait_for(lambda: not self._handles, timeout=_RELEASE_GRACE)
+            return super().stop(force=force)
+
+    def _exit(self):
+        # WinFsp's fuse_exit needs a callback context. Trigger a fresh lookup.
+        with suppress(OSError):
+            (self.path / ".shutdown").stat()
+
+    def getattr(self, path, fh=None):
+        if self._stopping:
+            from refuse.high import fuse_exit
+
+            fuse_exit()
+        return super().getattr(path, fh)
+
+
+def _binding():
+    if _WINDOWS:
+        import winreg
+
+        # Load the matching DLL from the machine-wide installation, never the
+        # working directory or an inherited FUSE_LIBRARY_PATH.
+        flags = winreg.KEY_READ | winreg.KEY_WOW64_32KEY
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WinFsp", 0, flags) as key:
+            install = Path(winreg.QueryValueEx(key, "InstallDir")[0])
+        dll = install / "bin" / ("winfsp-x64.dll" if sys.maxsize > 2**32 else "winfsp-x86.dll")
+        if not dll.is_absolute() or not dll.is_file():
+            raise OSError(_HELP)
+        os.environ["FUSE_LIBRARY_PATH"] = str(dll)
+        from refuse.high import FUSE
+
+        # Preserve the distinct 0700/0600 modes from getattr. A global
+        # WinFsp umask would also set the executable bit on ordinary files.
+        return FUSE, dict(
+            uid=-1,
+            gid=-1,
+            volname="Borrow Space",
+            attr_timeout=0,
+            LegacyUnlinkRename=1,
+            FlushOnCleanup=1,
+        )
+
+    from mfusepy import FUSE
+
+    options = dict(
+        default_permissions=True,
+        nosuid=True,
+        nodev=True,
+        noexec=True,
+        attr_timeout=0,
+        entry_timeout=0,
+        negative_timeout=0,
+        hard_remove=True,
+    )
+    if _MAC:
+        options.update(volname="Borrow Space", noappledouble=True)
+    return FUSE, options
+
+
+def worker() -> int:
+    """Private entry point shared by the frozen app and the source distribution."""
+    from .store import Pool
+
+    try:
+        with os.fdopen(0, "rb", closefd=False) as pipe:
+            database = Path(json.loads(pipe.readline(65536)))
+        mountpoint = Path.cwd() / "Borrow Space"
+        if not database.is_absolute() or not database.is_file():
+            return 1
+        fuse, options = _binding()
+        fs = (_WinFspFiles if _WINDOWS else _WorkerFiles)(Pool(database), mountpoint)
+        try:
+            fuse(
+                fs,
+                str(mountpoint),
+                fsname="BorrowSpace",
+                foreground=True,
+                nothreads=True,
+                **options,
+            )
+        except RuntimeError as exc:
+            # libfuse3 reports loop interruption (8) on signal-based shutdown.
+            if _WINDOWS or not fs._stopping or exc.args != (8,):
+                raise
+        return 0
+    except Exception:
+        # Do not print database paths or expose driver diagnostics to other apps.
+        return 1
+
+
+class DriveMount:
+    """Mount once. Keep the worker alive until all file handles have closed."""
+
+    path: Path
+
+    def __init__(self, pool: Pool):
+        self._db = pool.path.absolute()
+        self._lock = Lock()
+        self._process = None
+        self._status = Queue()
+        self._closed = False
+
+    @property
+    def running(self) -> bool:
+        return self._process is not None and self._process.poll() is None
+
+    def _read_status(self):
+        with self._process.stdout as pipe:
+            while code := pipe.read(1):
+                if code in (b"R", b"S", b"B"):
+                    self._status.put(code)
+        self._status.put(b"")
+
+    def start(self) -> DriveMount:
+        with self._lock:
+            if self._closed or self._process:
+                raise RuntimeError("This mount already started or closed.")
+            env = os.environ.copy()
+            env.pop("FUSE_LIBRARY_PATH", None)
+            command = [sys.executable]
+            if getattr(sys, "frozen", False):
+                command.append("--pool-mount-worker")
+            else:
+                env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
+                command.extend(["-P", "-m", "borrowspace.pool.mount"])
+            self.path = Path(tempfile.mkdtemp(prefix="BorrowSpace-")) / "Borrow Space"
+            try:
+                if not _WINDOWS:
+                    self.path.mkdir(mode=0o700)
+                self._process = subprocess.Popen(
+                    command,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    cwd=self.path.parent,
+                    env=env,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    start_new_session=not _WINDOWS,
+                )
+                Thread(target=self._read_status, daemon=True).start()
+                self._process.stdin.write(json.dumps(str(self._db)).encode("ascii") + b"\n")
+                self._process.stdin.flush()
+                if self._status.get(timeout=12) != b"R" or not self.running:
+                    raise OSError(_HELP)
+                # WinFsp can run init before the folder is visible to clients.
+                deadline = time.monotonic() + 2
+                while _WINDOWS and not self.path.is_dir():
+                    if not self.running or time.monotonic() >= deadline:
+                        raise OSError(_HELP)
+                    time.sleep(0.05)
+                return self
+            except (OSError, Empty):
+                self._cleanup()
+                raise OSError(_HELP) from None
+
+    def _cleanup(self):
+        self._closed = True
+        if self._process:
+            with suppress(OSError):
+                self._process.stdin.close()
+            try:
+                self._process.wait(timeout=4)
+            except subprocess.TimeoutExpired:
+                self._process.kill()
+                self._process.wait(timeout=4)
+        # Empty directories only. Never recursively clean a mount point.
+        if hasattr(self, "path"):
+            for folder in (self.path, self.path.parent):
+                with suppress(OSError):
+                    folder.rmdir()
+
+    def close(self):
+        with self._lock:
+            if self._closed:
+                return
+            if self.running:
+                try:
+                    self._process.stdin.write(b"C")
+                    self._process.stdin.flush()
+                    if self._status.get(timeout=10) not in (b"S", b""):
+                        raise OSError(errno.EBUSY, _BUSY)
+                except BrokenPipeError:
+                    pass
+                except Empty:
+                    raise OSError(errno.EBUSY, _BUSY) from None
+            self._cleanup()
+
+
+if __name__ == "__main__":
+    raise SystemExit(worker())

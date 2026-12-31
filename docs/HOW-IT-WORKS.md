@@ -60,7 +60,8 @@ at home. The local journal tracks progress and checksums.
 ## 3. Copy, verify and release
 
 The [transfer engine](../src/borrowspace/engine.py) handles up to eight files
-of 1 MiB or less together. It handles larger files individually. Each
+of 1 MiB or less together. The development build can process two consecutive
+larger files together when they use different spare drives. Each
 [file operation](../src/borrowspace/transfer.py) follows the same order.
 
 | Step | What happens to `Trip.mp4` | If work stops here |
@@ -97,6 +98,28 @@ file at an original location requires your attention.
 When the session finishes, the app tries to remove matching recovery maps
 and empty numbered folders. It leaves unrelated files in place. The journal
 keeps a limited summary and removes completed file records.
+
+## Virtual drive
+
+The [virtual drive](VIRTUAL-DRIVE.md) has its own catalog and never removes
+the source of an import. It can store one logical file in multiple locations.
+
+| Operation | What the development build does |
+| --- | --- |
+| Place | Alternate 1 MiB blocks across available local volumes. Skip a volume when the next block exceeds its limit or free space after the reserve. |
+| Protect | Encrypt with a per-file AES-256-GCM key and a fresh nonce per block. Authenticate the file ID, position, storage ID, block ID and length. Each block adds 28 bytes before filesystem overhead. |
+| Stage | Record cleanup entries before writing. Flush each new block and read it back to check its SHA-256 digest. At most four block writes run together. |
+| Publish | Commit the new block map and revision together in SQLite. Until then the old revision remains readable. Clean up previous blocks only after commit. |
+| Read | Locate the blocks covering the requested byte range. Check their identity, length, digest and authentication tags before returning plaintext. |
+| Edit | Write replacement blocks for the affected range. One write commits at a time. An application saving in multiple calls can still leave a partially edited file if it stops. |
+| Recover | An interrupted operation can leave unreferenced blocks. Cleanup requires the original volume, marker and known digest. Altered files remain untouched. |
+
+This is capacity pooling without redundancy. The catalog and every drive
+holding a part of the file must survive. A library backup is a snapshot.
+Recovery verifies every referenced block before committing the replacement
+catalog. The encrypted snapshot size limit is 64 MiB.
+
+[Catalog](../src/borrowspace/pool/store.py) · [Block format](../src/borrowspace/pool/blocks.py) · [Recovery](../src/borrowspace/pool/recovery.py)
 
 ## Wireless transfers
 

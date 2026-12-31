@@ -16,6 +16,29 @@ is an optional connection between two computers you choose.
 | [Wireless host](#wireless-storage) | The borrower keeps the names and keys. The host stores encrypted files and can see sizes, counts and access patterns. |
 | [Working copy or viewer](#opening-a-wireless-file) | Saved copies are ordinary files. A viewer can keep bytes it reads, even after you disconnect. |
 
+## Virtual drive preview
+
+| Location | What it contains |
+| --- | --- |
+| `pool.sqlite` in the [app data folder](INSTALL.md#where-recovery-data-lives) | File names, sizes, timestamps, folders, volume identifiers, block locations and **decryption keys**. Anyone who can read this database and the blocks can recover the data. Protect your account and system disk. |
+| Each `BorrowSpace-pool-…` folder | A member identifier and encrypted blocks with random names. Someone with drive access can observe sizes, counts and activity. |
+| `.bspool` library backup | A password-encrypted snapshot of the catalog and keys. Keep the password and independent file backups separately. |
+| **Save a copy** and **Add files** | Exports and original files remain ordinary files outside the encrypted library. A temporary export can survive a crash. |
+
+**Download** makes an HTTPS request only after you start it. DNS providers
+can see the requested domain. The site and any redirect destinations can
+see your IP address and requests to them. Borrow Space does not keep a
+download history or store URLs in the catalog. A URL can still be present
+in the clipboard, browser history or the operating system.
+
+Browser access creates a temporary read-only link on this computer.
+Keep the link private. A writable mount gives local apps access to the
+whole library, including deletion. Close open files and unmount when you
+finish. The operating system and other apps may retain cached data.
+Deleting a file does not guarantee secure erasure of its bytes.
+
+[Setup and library recovery](VIRTUAL-DRIVE.md) · [Storage design](HOW-IT-WORKS.md#virtual-drive)
+
 ## What stays on disk
 
 | Location | Contents | How long it stays |

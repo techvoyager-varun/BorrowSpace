@@ -1,6 +1,7 @@
 """Borrow Space native desktop workflow."""
 
 import os
+import sqlite3
 import sys
 import threading
 from collections import Counter, deque
@@ -114,7 +115,7 @@ class Window(QMainWindow):
         self.layout_root = QVBoxLayout(self.base)
         self.layout_root.setSpacing(0)
         self.layout_root.setContentsMargins(0, 0, 0, 0)
-        self.nav, bar = box(False, "nav", gap=5, pad=(31, 14, 30, 14))
+        self.nav, bar = box(False, "nav", gap=5, pad=(20, 14, 20, 14))
         logo = QLabel()
         logo.setPixmap(self.windowIcon().pixmap(36, 36))
         bar.addWidget(logo)
@@ -132,6 +133,7 @@ class Window(QMainWindow):
             self.tabs.append(b)
             bar.addWidget(b)
         bar.addStretch()
+        bar.addWidget(button("Virtual drive", self.virtual_drive, "outline"))
         bar.addWidget(button("Wireless", self.wireless, "outline"))
         bar.addWidget(button("Guide", self.guide, "ghost", "help"))
         self.layout_root.addWidget(self.nav)
@@ -591,6 +593,11 @@ class Window(QMainWindow):
                         message += (
                             f" Free at least {amount(job.size - origin.free)} more to restore."
                         )
+                    else:
+                        message += (
+                            " The parked files appear to fit. Reconnect your spare drives and "
+                            "choose Restore files when you’re ready."
+                        )
         self.heading(title, message)
         self.metrics(job)
         errors = job.errors
@@ -869,6 +876,23 @@ class Window(QMainWindow):
             self.body.addWidget(text("No completed sessions yet.", "section"))
             self.body.addStretch()
 
+    def virtual_drive(self):
+        from .pool.dialog import VirtualDrive
+
+        try:
+            dialog = VirtualDrive(self)
+        except (OSError, ValueError, sqlite3.Error):
+            self.warn("Could not open the virtual drive library. Keep the data folder in place.")
+            return
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
+        if not self.busy and self.current.findChild(FolderBox) is not None:
+            self.refresh()
+        elif self.tabs[1].isChecked() and not self.demo and self.db.has_active():
+            self.restore_page()
+
     def wireless(self):
         from .wireless.dialog import Wireless
 
@@ -882,12 +906,18 @@ class Window(QMainWindow):
         self.page(-1)
         self.heading(
             "How it works",
-            f"{APP_NAME} {__version__}   /   Local drives and optional wireless storage",
+            f"{APP_NAME} {__version__}   /   Local drives, virtual drive and wireless storage",
             button("Back", self.home, "outline", "back"),
         )
         if sys.platform == "linux" and getattr(sys, "frozen", False):
             self.menu_shortcut()
         for title, copy in [
+            (
+                "One file across multiple drives",
+                "Open Virtual drive and add folders on separate drives. Import a file or "
+                "download directly from an HTTPS link. The original stays in place when you "
+                "import. Keep all drives connected and back up the library and files separately.",
+            ),
             (
                 "Two computers on one private network",
                 "Open Wireless on both computers. Choose Share space on the host and enter "
@@ -901,7 +931,7 @@ class Window(QMainWindow):
             ),
             (
                 "2    Choose spare drives",
-                "Select separate, trusted local volumes. The planner keeps 64 MiB free per destination. A single file must fit on one drive. Space estimates may differ from actual free space.",
+                "For Make space, each file must fit on a single spare drive. The planner keeps 64 MiB free per destination. Use Virtual drive to split a file across drives.",
             ),
             (
                 "3    Read the preview",

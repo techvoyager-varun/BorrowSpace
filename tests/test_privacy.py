@@ -42,11 +42,19 @@ def test_no_network_libraries_in_offline_core():
     }
     source = Path(__file__).parents[1] / "src" / "borrowspace"
     for file in source.rglob("*.py"):
-        if file.parent == source / "wireless":
+        if file.parent == source / "wireless" or file == source / "pool" / "download.py":
             continue
         for node in ast.walk(ast.parse(file.read_text(encoding="utf8"))):
             if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("wireless"):
-                assert file.name in {"window.py", "__main__.py"}
+                if file.parent == source / "pool":
+                    assert node.module in {
+                        "wireless.access",
+                        "wireless.library",
+                        "wireless.mount",
+                        "wireless.dialog",
+                    }
+                else:
+                    assert file.name in {"window.py", "__main__.py"}
             if isinstance(node, ast.Import):
                 names = [m.name for m in node.names]
             elif isinstance(node, ast.ImportFrom):
@@ -72,13 +80,15 @@ from borrowspace.__main__ import main
 assert main() == 0
 assert 'borrowspace.wireless.peer' not in sys.modules
 assert 'borrowspace.wireless.access' not in sys.modules
+assert 'borrowspace.pool.download' not in sys.modules
+assert 'borrowspace.pool.mount' not in sys.modules
 assert events == [], events
 """
     root = Path(__file__).parents[1]
     subprocess.run(
         [sys.executable, "-c", script, "--smoke-test"],
         cwd=root,
-        env={**os.environ, "PYTHONPATH": str(root / "src")},
+        env={**os.environ, "PYTHONPATH": str(root / "src"), "BORROWSPACE_TEST_POOL_MOUNT": "0"},
         check=True,
         timeout=60,
     )

@@ -7,6 +7,7 @@
 
 | Where is your file? | Quickest route |
 | --- | --- |
+| Virtual drive in a development build | [Virtual drive → Files](VIRTUAL-DRIVE.md#open-a-file) opens one file, even when several drives hold its parts. |
 | A local spare drive | [Restore → Save a copy](#find-the-file-in-restore) makes one verified working copy. |
 | Another computer paired through Wireless | [Wireless → Read](#read-a-wireless-file) opens one file on demand while connected. |
 | A drive you have, without the app | [Read the map](#read-the-map-on-each-drive) to find and copy the file manually. |
@@ -223,7 +224,7 @@ playback.
 
 ## Collect all the parts
 
-Borrow Space keeps each file intact. If an archive was already split into
+**Make space** keeps each file intact. If an archive was already split into
 `Project.7z.001`, `Project.7z.002` and more parts, each part is a separate
 file and may be on a different drive. Find every part using **Restore** or
 the maps, then copy them into the same working folder with their original

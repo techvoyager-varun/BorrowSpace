@@ -39,8 +39,15 @@ CPython {python} and bundled libraries
 Copyright Python Software Foundation and other contributors.
 See licenses/Python.txt and https://www.python.org/downloads/source/
 
-Wireless sharing and TLS
-------------------------
+Virtual drive integration
+-------------------------
+{fuse_name} {fuse_version}
+See licenses/{fuse_name}/LICENSE for license and copyright information.
+https://pypi.org/project/{fuse_name}/{fuse_version}/
+Native filesystem drivers are installed separately.
+
+Storage encryption, wireless sharing and TLS
+--------------------------------------------
 cryptography {cryptography} from the Python Cryptographic Authority (PyCA)
 Copyright (c) Individual contributors.
 See licenses/cryptography/LICENSE, LICENSE.APACHE and LICENSE.BSD in the
