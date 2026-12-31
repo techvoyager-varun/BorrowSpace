@@ -150,3 +150,35 @@ def test_partial_offline_copy_fails_closed(library, monkeypatch):
     pool.disconnect(remote.id)
     with pytest.raises(OSError):
         pool.verify(item)
+
+
+def test_last_copy_survives_final_disconnect(library):
+    pool, local, remote, sample, _ = library
+    pool.set_policy("spare")
+    item = pool.store(sample)
+    m.prepare(pool, item, {local.id})
+
+    def interrupt(done, total):
+        if done == total:
+            remote.peer.close()
+
+    with pytest.raises(OSError):
+        m.release_copies(pool, item, interrupt)
+    assert pool.read(item, 0, item.size) == sample.read_bytes()
+
+
+def test_destination_must_still_be_reachable_before_commit(library):
+    from borrowspace.pool.relocate import give_back
+
+    pool, local, remote, sample, _ = library
+    pool.set_policy("local")
+    item = pool.store(sample)
+
+    def interrupt(done, total):
+        if done == total:
+            remote.peer.close()
+
+    with pytest.raises(OSError):
+        give_back(pool, local.id, {remote.id}, tick=interrupt)
+    assert pool.get(item.id) == item
+    assert pool.read(item, 0, item.size) == sample.read_bytes()

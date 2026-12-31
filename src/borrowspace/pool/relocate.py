@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from .blocks import BLOCK, OVERHEAD, Part, read_block, space_error
-from .mobility import _online, stage_block
+from .mobility import _online, confirm_online, stage_block
 from .store import _clean, _ignore, _members, _parts, _require, _size
 
 
@@ -76,7 +76,7 @@ def _commit(pool, db, drives, steps, tick, done, total):
         done += part.length + OVERHEAD
         tick(done, total)
     for disk in {p.disk for _, _, p in staged}:
-        drives[disk].check()
+        confirm_online(drives[disk])
     with db:
         for ident, old, new in staged:
             if (
@@ -144,12 +144,38 @@ def _exchange(db, drives, first, second, a, b):
     return tasks, amounts
 
 
+def _batches(tasks, left):
+    # Simulate the entire exchange first. When neither disk can hold a full
+    # block, moving both tails at once can consume the only working space.
+    while any(tasks.values()):
+        batch = []
+        for disk, queue in tasks.items():
+            room = min(left[disk], 128 * (BLOCK + OVERHEAD))
+            while queue and queue[0][1].length + OVERHEAD <= room:
+                entry = queue.popleft()
+                room -= entry[1].length + OVERHEAD
+                batch.append(entry)
+        if not batch:
+            options = [
+                q for dst, q in tasks.items() if q and q[-1][1].length + OVERHEAD <= left[dst]
+            ]
+            if not options:
+                raise ValueError("Leave at least one free block on a destination before swapping.")
+            # Free the largest usable slot for the next step.
+            take = max(options, key=lambda q: left[q[-1][1].disk] + q[-1][1].length)
+            batch.append(take.pop())
+        for _, part, dst in batch:
+            left[dst] -= part.length + OVERHEAD
+            left[part.disk] += part.length + OVERHEAD
+        yield batch
+
+
 def preview_swap(pool, first, second, a, b):
     with pool._db() as db:
         drives = _members(db, pool.peers)
         tasks, amounts = _exchange(db, drives, first, second, a, b)
-        if not any(q and drives[d].free >= q[-1][1].length + OVERHEAD for d, q in tasks.items()):
-            raise ValueError("Leave at least one free block on a destination before swapping.")
+        for _ in _batches(tasks, {k: d.free for k, d in drives.items()}):
+            pass
         return amounts
 
 
@@ -161,22 +187,16 @@ def swap(pool, first, second, a, b, *, tick=_ignore):
         total = sum(amounts.values())
         done = 0
         tick(0, total)
-        while any(tasks.values()):
-            steps = []
-            for disk, queue in tasks.items():
-                left = min(drives[disk].free, 128 * (BLOCK + OVERHEAD))
-                while queue:
-                    # Keep partial tails available as a last resort for tight volumes.
-                    position = 0 if queue[0][1].length + OVERHEAD <= left else -1
-                    size = queue[position][1].length + OVERHEAD
-                    if size > left:
-                        break
-                    steps.append(queue.popleft() if position == 0 else queue.pop())
-                    left -= size
-            if not steps:
-                raise OSError(
-                    "More temporary room is required. Free a block and repeat this swap to continue."
-                )
+        try:
+            batches = list(_batches(tasks, {k: d.free for k, d in drives.items()}))
+        except ValueError as exc:
+            raise OSError(str(exc)) from exc
+        for steps in batches:
+            needed = Counter()
+            for _, part, disk in steps:
+                needed[disk] += part.length + OVERHEAD
+            if any(drives[disk].free < n for disk, n in needed.items()):
+                raise space_error()
             done = _commit(pool, db, drives, steps, tick, done, total)
             drives = _members(db, pool.peers)
         return done

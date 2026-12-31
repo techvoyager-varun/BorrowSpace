@@ -119,3 +119,22 @@ def test_reject_when_no_scratch_or_not_enough_room(disks):
         r.swap(app, left, right, a.id, b.id)
     check(app, left, root)
     check(app, right, root)
+
+
+def test_swap_one_tail_first_creates_room_for_full_parts(disks):
+    app, a, b, root = disks
+    tail = BLOCK * 3 // 5
+    limit = UNIT + 2 * (tail + OVERHEAD)
+    files = []
+    for disk, policy in ((a, "local"), (b, "spare")):
+        app.set_limit(disk.id, limit)
+        app.set_policy(policy)
+        path = root / (policy + ".bin")
+        path.write_bytes(policy[0].encode() * (BLOCK + tail))
+        files.append(app.store(path))
+    assert r.preview_swap(app, *files, a.id, b.id)
+    r.swap(app, *files, a.id, b.id)
+    for file in files:
+        check(app, file, root)
+    assert app.affected(a.id)[0].name == "spare.bin"
+    assert app.affected(b.id)[0].name == "local.bin"

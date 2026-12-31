@@ -87,11 +87,20 @@ def preview(pool, item, chosen, *, protect=False):
         return _plan(db, drives, item, chosen, protect)[0]
 
 
+def confirm_online(drive):
+    drive.check()
+    if drive.wireless:
+        drive.peer.refresh()
+        drive.check()
+
+
 def _check(db, drives, item, targets, cipher, protect, tick):
+    required = set(targets)
     done = 0
     tick(0, item.size)
     for primary, others in _groups(db, item):
         if protect:
+            required.add(primary.disk)
             read_block(cipher, item.id, primary, drives[primary.disk])
         candidates = others if protect else [primary, *others]
         for part in candidates:
@@ -106,8 +115,8 @@ def _check(db, drives, item, targets, cipher, protect, tick):
             raise OSError(f"Cannot verify part {primary.number + 1} on the selected devices.")
         done += primary.length
         tick(done, item.size)
-    for d in targets.values():
-        d.check()
+    for disk in required:
+        confirm_online(drives[disk])
 
 
 def verify_set(pool, item, chosen, *, protect=False, tick=_ignore):
@@ -148,11 +157,11 @@ def prepare(pool, item, chosen, *, protect=False, tick=_ignore):
                 done += len(data)
                 tick(done, plan.missing)
             with db:
-                _upgrade(db)
                 db.executemany(
                     "INSERT INTO copies VALUES(?,?,?,?,?,?)", [(item.id, *p) for p in staged]
                 )
                 db.executemany("DELETE FROM garbage WHERE blob=?", [(p.blob,) for p in staged])
+                _upgrade(db)
                 layout.dirty(db)
         _check(db, drives, item, targets, cipher, protect, tick)
         return plan
@@ -164,10 +173,14 @@ def release_copies(pool, item, tick=_ignore):
         drives = _members(db, pool.peers)
         cipher = AESGCM(_require(db, drives, item))
         done = 0
+        required = set()
         for part in _parts(db, item):
+            required.add(part.disk)
             read_block(cipher, item.id, part, drives[part.disk])
             done += part.length
             tick(done, item.size)
+        for disk in required:
+            confirm_online(drives[disk])
         with db:
             db.execute(
                 "INSERT INTO garbage SELECT disk,blob,digest FROM copies WHERE file_id=?",
