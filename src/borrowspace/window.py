@@ -200,7 +200,9 @@ class Window(QMainWindow):
         self.choose.dropped.connect(self.set_folder)
         lhs.addWidget(self.choose)
         lhs.addWidget(line())
-        lhs.addWidget(row(text("Space to free", "section"), None, text("1 GB = 1,000 MB", "tiny")))
+        self.calculator = button("Update calculator", self.update_calculator, "mini")
+        self.calculator.setToolTip("Estimate space to install an update and restore files")
+        lhs.addWidget(row(text("Space to free", "section"), None, self.calculator))
         self.target = Gigabytes()
         self.target.setButtonSymbols(QAbstractSpinBox.NoButtons)
         self.target.setAccessibleName("Additional gigabytes to free")
@@ -272,6 +274,19 @@ class Window(QMainWindow):
     def goal_changed(self, value):
         self.space = value
         self.update_summary()
+
+    def update_calculator(self):
+        from .updates import UpdatePlan
+
+        if not self.folder:
+            self.pick_folder()
+        if self.folder:
+            dialog = UpdatePlan(self)
+            if dialog.exec() and dialog.goal:
+                self.refresh()
+                if self.folder and self.source_key == dialog.source_key:
+                    self.target.setValue(dialog.goal / GB)
+            dialog.deleteLater()
 
     def pick_folder(self):
         path = QFileDialog.getExistingDirectory(
@@ -535,11 +550,16 @@ class Window(QMainWindow):
     def metrics(self, job):
         totals = Counter()
         for m in job.moves:
+            if job.phase == "restoring" and m.state in ("home", "untouched"):
+                continue
             totals[m.mount] += m.size
+        count = sum(
+            job.phase != "restoring" or m.state not in ("home", "untouched") for m in job.moves
+        )
         values = [
             (
-                "SELECTED",
-                f"{amount(sum(totals.values()))}   ·   {len(job.moves):,} file{'s' if len(job.moves) != 1 else ''}",
+                "REMAINING" if job.phase == "restoring" else "SELECTED",
+                f"{amount(sum(totals.values()))}   ·   {count:,} file{'s' if count != 1 else ''}",
             )
         ]
         if len(totals) <= 3:
@@ -563,8 +583,11 @@ class Window(QMainWindow):
         self.session(job)
 
     def session(self, job, *, saved=None):
+        from .engine import _drive
+
         self.page(1)
         ready = job.phase == "parked"
+        can_return = job.phase in ("parked", "restoring") and not self.demo
         title = (
             "Files on spare drives"
             if ready
@@ -575,30 +598,43 @@ class Window(QMainWindow):
         message = "Reconnect the listed drives and resolve any conflicts before continuing."
         if self.demo:
             message = "This was a simulation. Your real files and storage are unchanged."
-        elif ready:
+        elif can_return:
             # Clones and snapshots can keep blocks allocated after we move the file.
             # Show the actual remaining bytes, not the sum of verified file sizes.
             message = "Reconnect the original drive and check its free space before restoring."
             try:
                 origin = storage.volume(Path(job.source_mount))
+                if origin.key != job.source_volume:
+                    origin = storage.volume(_drive(job.source_mount, job.source_volume))
             except (OSError, ValueError):
-                pass
+                message = "Reconnect the original drive and choose Refresh to check free space."
             else:
                 if origin.key == job.source_volume:
                     message = (
                         f"{amount(origin.free)} free on the original drive. "
                         f"Your planned total was {amount(job.target)}."
                     )
-                    if origin.free < job.size:
+                    remaining = sum(
+                        m.size for m in job.moves if m.state not in ("home", "untouched")
+                    )
+                    if origin.free < remaining:
                         message += (
-                            f" Free at least {amount(job.size - origin.free)} more to restore."
+                            f" Free at least {amount(remaining - origin.free)} more to restore."
+                            if ready
+                            else f" Remaining files total {amount(remaining)}. Resume to verify locations."
                         )
+                    elif not ready:
+                        message += " Resume to verify the remaining files."
                     else:
                         message += (
                             " The parked files appear to fit. Reconnect your spare drives and "
                             "choose Restore files when you’re ready."
                         )
-        self.heading(title, message)
+        self.heading(
+            title,
+            message,
+            button("Refresh", self.restore_page, "mini", "refresh") if can_return else None,
+        )
         self.metrics(job)
         errors = job.errors
         if errors:
@@ -612,15 +648,14 @@ class Window(QMainWindow):
         table = MoveTable(job, False)
         self.body.addWidget(table, 1)
         hint = "Select a file to see its original and temporary locations."
-        if ready and not self.demo:
-            hint = (
-                "Select one file to save a working copy. Restore files returns the entire session."
-            )
+        if can_return:
+            hint = "Select priority files to bring them back first. Other files stay on their spare drives."
         if saved:
             hint = f"Verified copy saved to {saved}. Open it in your usual app. The parked file is unchanged."
         detail = text(hint, "muted", True)
         detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
         save = None
+        priority = None
 
         def selected_index():
             ranges = table.selectionModel().selection()
@@ -632,6 +667,8 @@ class Window(QMainWindow):
             m = next(table.selected_files(), None)
             if save is not None:
                 save.setEnabled(selected_index() is not None)
+            if priority is not None:
+                priority.setEnabled(bool(m and m.state == "parked" and m.digest))
             if m is None:
                 detail.setText(hint)
             elif self.demo:
@@ -654,7 +691,6 @@ class Window(QMainWindow):
             return
         buttons = [None]
         if ready:
-            buttons.insert(0, text(f"{amount(job.parked)} on spare drives", "strong"))
 
             def copy_selected():
                 index = selected_index()
@@ -680,6 +716,31 @@ class Window(QMainWindow):
             save = button("Save a copy", copy_selected, "outline")
             save.setEnabled(False)
             buttons.append(save)
+        if can_return:
+
+            def restore_selected():
+                indices = {
+                    table.entries.rows[i]
+                    for block in table.selectionModel().selection()
+                    for i in range(block.top(), block.bottom() + 1)
+                }
+                if not indices or any(
+                    job.moves[i].state != "parked" or not job.moves[i].digest for i in indices
+                ):
+                    self.warn("Select only files that still need to be restored.")
+                    return
+                self.task(
+                    "Restoring selected files",
+                    lambda cancel, report: self.engine.restore_selected(
+                        job, indices, cancel=cancel, progress=report
+                    ),
+                    self.after,
+                    restore=True,
+                )
+
+            priority = button("Restore selected", restore_selected, "outline")
+            priority.setEnabled(False)
+            buttons.append(priority)
         if job.phase == "parking":
             buttons.extend(
                 (
