@@ -192,7 +192,12 @@ def _require(db, drives, item, availability=None):
         raise OSError("File changed. Refresh and try again.")
     if not current.online:
         raise OSError("Reconnect all drives used by this file.")
-    return db.execute("SELECT secret FROM files WHERE id=?", (item.id,)).fetchone()[0]
+    row = db.execute(
+        "SELECT secret FROM files WHERE id=? AND version=?", (item.id, item.revision)
+    ).fetchone()
+    if row is None:
+        raise OSError("File changed. Refresh and try again.")
+    return row[0]
 
 
 def _parts(db, item, start=0, end=None):
@@ -830,6 +835,16 @@ class Pool:
             data = _read_any(db, cipher, item.id, part, drives)
             tick(part.number * BLOCK + part.length, item.size)
             yield data
+        self._check_revision(db, item)
+
+    @staticmethod
+    def _check_revision(db, item):
+        # Another catalog handle can commit an edit between _require and the
+        # first block query. Recheck once per operation without probing drives.
+        if not db.execute(
+            "SELECT 1 FROM files WHERE id=? AND version=?", (item.id, item.revision)
+        ).fetchone():
+            raise OSError("File changed. Refresh and try again.")
 
     def verify(self, item, tick=_ignore):
         with self._db() as db:
@@ -860,6 +875,10 @@ class Pool:
 
                 report(0)
                 transfer.inspect_copy(path, digest.hexdigest(), report)
+                if not published:
+                    # The staged copy can take time to check. Confirm the
+                    # selection again before publishing its original name.
+                    self._check_revision(db, item)
 
             _write_file(target, chunks(), verify)
         return target
@@ -875,6 +894,7 @@ class Pool:
             cipher = AESGCM(_require(db, drives, item, self._availability))
             end = min(item.size, offset + length)
             if offset >= end:
+                self._check_revision(db, item)
                 return b""
             result = bytearray()
             for part in _parts(db, item, offset // BLOCK, _count(end)):
@@ -883,6 +903,7 @@ class Pool:
                 data = _read_any(db, cipher, item.id, part, drives, cache)
                 base = part.number * BLOCK
                 result.extend(data[max(offset - base, 0) : end - base])
+            self._check_revision(db, item)
             return bytes(result)
 
     def delete(self, item):
