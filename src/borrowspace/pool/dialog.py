@@ -591,7 +591,17 @@ class VirtualDrive(QDialog):
         if folder:
             self.work(
                 "Saving a copy",
-                lambda tick: self.pool.save(item, Path(folder), tick=tick),
+                lambda tick: self.pool.save(
+                    item,
+                    Path(folder),
+                    tick=tick,
+                    checking=lambda done, size, published: tick(
+                        done,
+                        size,
+                        phase="Checking saved file" if published else "Checking copy",
+                        committed=published,
+                    ),
+                ),
                 lambda path: self.refresh("Saved a verified copy · " + short(str(path), 70)),
                 cancellable=True,
             )
@@ -781,10 +791,10 @@ class VirtualDrive(QDialog):
         self.clock.start()
 
         def run(cancel, report):
-            def tick(done, total, index=1, count=1):
-                if cancel():
+            def tick(done, total, index=1, count=1, *, phase="", committed=False):
+                if not committed and cancel():
                     raise Halt
-                report((done, total, index, count))
+                report((done, total, index, count, phase, committed))
 
             return fn(tick)
 
@@ -839,15 +849,20 @@ class VirtualDrive(QDialog):
     def poll(self):
         if self.job:
             progress = self.job.take_progress()
-            if progress and not self.job.stop.is_set():
-                done, total, index, count = progress
+            if progress:
+                done, total, index, count, phase, committed = progress
+                if committed:
+                    self.stop.setEnabled(False)
+                    self.stop.setText("Please wait")
+                elif self.job.stop.is_set():
+                    return
                 position = f"   ·   {index} of {count}" if count > 1 else ""
                 size = amount(done)
                 if total:
                     self.bar.setRange(0, 1000)
                     self.bar.setValue(min(1000, 1000 * done // total))
                     size += " of " + amount(total)
-                self.note.setText(f"{self.operation}{position}   ·   {size}")
+                self.note.setText(f"{phase or self.operation}{position}   ·   {size}")
         elif self.bridge and self.read_error.is_set():
             self.note.setText(
                 "A read failed. Close access, reconnect all drives and verify the file."

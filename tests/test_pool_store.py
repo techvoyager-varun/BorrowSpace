@@ -304,6 +304,22 @@ pool.write(pool.lookup("resume.txt"), 0, b"after!")
     assert len(list(drive.root.glob("*.bsc"))) == 1
 
 
+def test_export_can_stop_during_verification_before_publication(pool, tmp_path):
+    item = pool.write(pool.create("example.txt"), 0, b"new bytes")
+    phases = []
+
+    def cancel(done, total, published):
+        phases.append(published)
+        if done == total:
+            raise transfer.Halt()
+
+    with pytest.raises(transfer.Halt):
+        pool.save(item, tmp_path, checking=cancel)
+    assert phases and not any(phases)
+    assert not (tmp_path / item.name).exists() and not list(tmp_path.glob(".bs-*.partial"))
+    assert pool.read(item, 0, 9) == b"new bytes"
+
+
 def test_real_multi_volume_pool():
     roots = os.environ.get("BORROWSPACE_TEST_VOLUMES")
     if not roots:

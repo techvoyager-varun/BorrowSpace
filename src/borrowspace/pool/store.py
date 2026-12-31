@@ -491,7 +491,7 @@ class Pool:
             for _ in self._chunks(db, item, tick):
                 pass
 
-    def save(self, item, directory, tick=_ignore):
+    def save(self, item, directory, tick=_ignore, *, checking=None):
         _safe_name(item.name)
         target = Path(directory) / item.name
         digest = hashlib.sha256()
@@ -502,7 +502,21 @@ class Pool:
                     digest.update(data)
                     yield data
 
-            _write_file(target, chunks(), lambda p: transfer.inspect_copy(p, digest.hexdigest()))
+            def verify(path):
+                # Cancellation is safe until the file is published. After that
+                # point finish checking the visible copy, even if Stop was pressed.
+                published = path == target
+
+                def report(done):
+                    if checking is not None:
+                        checking(done, item.size, published)
+                    elif not published:
+                        tick(done, item.size)
+
+                report(0)
+                transfer.inspect_copy(path, digest.hexdigest(), report)
+
+            _write_file(target, chunks(), verify)
         return target
 
     def read(self, item, offset, length):
