@@ -121,3 +121,15 @@ def test_trusted_addresses_are_only_hints():
     assert item.trusted and item.port == nearby.PORT
     with pytest.raises(ValueError):
         nearby.Request(roster.adapter, item)
+
+
+def test_discovery_expires_without_closing_manual_invitation(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(socket.socket, "sendto", lambda s, data, addr: sent.append(data))
+    monkeypatch.setattr(nearby, "_LIFETIME", 0)
+    with closing(Host(tmp_path, ADAPTER.address, loopback=True).start()) as host:
+        with closing(nearby.Offer(host, ADAPTER).start()) as offer:
+            assert offer.stopped.wait(3)
+            assert not sent and host.invite
+            with closing(Peer.connect(host.invite, loopback=True)) as peer:
+                assert peer.vault_id == host.vault_id

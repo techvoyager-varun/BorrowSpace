@@ -157,17 +157,17 @@ class Approval:
             raise OSError(_ERROR)
         preface = _MAGIC + bytes.fromhex(label)
         if host:
-            if _recv(raw, len(preface), deadline=until) != preface:
+            if _recv(raw, len(preface), deadline=until, stopped=self.cancelled) != preface:
                 raise ValueError(_ERROR)
         else:
             raw.sendall(preface)
         # Only short-lived public certificates cross this unauthenticated step.
         key, own = _generate(role)
         raw.sendall(_LENGTH.pack(len(own)) + own)
-        length = _LENGTH.unpack(_recv(raw, 2, deadline=until))[0]
+        length = _LENGTH.unpack(_recv(raw, 2, deadline=until, stopped=self.cancelled))[0]
         if not 0 < length <= MAX_CERT:
             raise ValueError(_ERROR)
-        other = _recv(raw, length, deadline=until)
+        other = _recv(raw, length, deadline=until, stopped=self.cancelled)
         context = mutual_context(role, key, own, other, _PROTOCOL)
         with context.wrap_socket(raw, server_side=host, do_handshake_on_connect=False) as conn:
             self.sock = conn
@@ -194,7 +194,7 @@ class Approval:
                     conn.sendall(b"+")
                     sent = True
                 if not received and (conn.pending() or select.select([conn], [], [], 0.10)[0]):
-                    if _recv(conn, 1, deadline=deadline) != b"+":
+                    if _recv(conn, 1, deadline=deadline, stopped=self.cancelled) != b"+":
                         raise OSError(_ERROR)
                     received = True
                 elif received and not sent:
@@ -341,10 +341,13 @@ class Request:
                     channel,
                     deadline,
                 ):
-                    size = _LENGTH.unpack(_recv(channel, 2, deadline=deadline))[0]
+                    cancelled = self.approval.cancelled
+                    header = _recv(channel, 2, deadline=deadline, stopped=cancelled)
+                    size = _LENGTH.unpack(header)[0]
                     if not 0 < size <= 160:
                         return
-                    value = _recv(channel, size, deadline=deadline).decode("ascii")
+                    raw_invite = _recv(channel, size, deadline=deadline, stopped=cancelled)
+                    value = raw_invite.decode("ascii")
                     address, *_ = _parse(value, self.adapter.loopback)
                     if not self.approval.cancelled.is_set() and address == self.device.address:
                         self.invite = value

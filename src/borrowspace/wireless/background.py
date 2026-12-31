@@ -121,6 +121,7 @@ class Background(QObject):
         if self.status:
             self.status.hide()
             self.status.deleteLater()
+            self.status = None
         self.host = None
         self.window.background_sharing = None
         self.deleteLater()
@@ -141,6 +142,7 @@ class Background(QObject):
         if self.status:
             self.status.hide()
             self.status.deleteLater()
+            self.status = None
 
     def stop(self):
         if self.host:

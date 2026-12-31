@@ -192,3 +192,18 @@ def test_bring_background_host_back_to_wireless(share, monkeypatch):
         dialog.show_wireless(window)
         assert seen == [(True, False, None)] and host.status == "Stopped"
         assert not saved.host and not panel.host
+
+
+def test_return_to_main_window_if_background_host_stops(share, monkeypatch):
+    window, panel, host = share
+    monkeypatch.setattr(background, "QSystemTrayIcon", _Tray)
+    with closing(PoolPeer.connect(host.invite, loopback=True)):
+        panel.poll()
+        panel.background.click()
+        saved = window.background_sharing
+        assert not window.close() and not window.isVisible()
+        host.close()
+        saved.update()
+        assert not saved.timer.isActive() and not saved.tray.isVisible()
+        assert window.isVisible() and not window.background_sharing
+        assert window.close()

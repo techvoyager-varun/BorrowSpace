@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from cryptography import x509
-from cryptography.exceptions import InvalidTag
+from cryptography.exceptions import InvalidTag, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID
@@ -50,12 +50,12 @@ def _certificate(der: bytes, role: str) -> x509.Certificate:
     if not 1 <= len(der) <= MAX_CERT:
         raise ValueError("Invalid computer certificate.")
     cert = x509.load_der_x509_certificate(der)
-    if not isinstance(cert.public_key(), ec.EllipticCurvePublicKey):
-        raise ValueError("Unsupported computer certificate.")
     try:
+        if not isinstance(cert.public_key(), ec.EllipticCurvePublicKey):
+            raise ValueError("Unsupported computer certificate.")
         constraints = cert.extensions.get_extension_for_class(x509.BasicConstraints).value
         purpose = cert.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value
-    except x509.ExtensionNotFound:
+    except (x509.ExtensionNotFound, x509.DuplicateExtension, UnsupportedAlgorithm):
         raise ValueError("Invalid computer certificate.") from None
     if constraints.ca or list(purpose) != [_purpose(role)]:
         raise ValueError("Invalid computer certificate role.")
