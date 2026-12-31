@@ -42,7 +42,10 @@ def _check_round_trip(folder: Path) -> bool:
     export.mkdir()
     if pool.read(item, 3, 20) != data[3:23] or pool.save(item, export).read_bytes() != data:
         return False
-    if sys.platform == "win32":
+    # The basic offline smoke test deliberately never imports mount code.
+    if sys.platform == "win32" and (
+        "--native-smoke-test" in sys.argv or os.getenv("BORROWSPACE_TEST_POOL_MOUNT") == "1"
+    ):
         from contextlib import closing
 
         from .file_mount import WindowsView

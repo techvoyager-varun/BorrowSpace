@@ -257,6 +257,20 @@ def test_terminated_worker_reports_cache_without_removing_files(tmp_path):
     assert str(view.path) in view.cleanup_warning
 
 
+def test_stop_after_publish_keeps_verified_copy_and_skips_launch(tmp_path):
+    choice = open_with.Choice(VIEWER, copy_to=tmp_path)
+    source = Access("data.txt", 5, lambda off, length: b"hello")
+    target = tmp_path / source.name
+
+    def tick(*args):
+        if target.exists():
+            raise InterruptedError
+
+    with pytest.raises(InterruptedError):
+        choice.save(source, tick)
+    assert target.read_bytes() == b"hello"
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows built-in file service")
 def test_native_windows_process_with_real_reader(library, window, monkeypatch):
     if not open_with._windows_available():

@@ -20,10 +20,10 @@ from PySide6.QtWidgets import (
 
 from . import storage, transfer, viewers
 from .file_mount import WindowsView
+from .local_files import _safe_name, _write_file
 from .pool.blocks import BLOCK, RESERVE
 from .pool.mount import _DRIVER
 from .widgets import button, row, text
-from .wireless.library import _safe_name, _write_file
 
 
 @dataclass(frozen=True)
@@ -64,6 +64,9 @@ class Choice:
             transfer.inspect_copy(path, digest.hexdigest(), progress)
 
         _write_file(target, chunks(), verify)
+        # Always finish verifying the published copy. Honour Stop before
+        # launching the viewer, keeping the user's copy in place.
+        tick(file.size, file.size)
         return target
 
     def open_saved(self, panel, path):

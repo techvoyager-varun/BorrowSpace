@@ -12,36 +12,11 @@ from threading import Lock, Thread
 from time import monotonic
 from urllib.parse import quote, unquote
 
-from ..file_view import FileView
+from ..file_view import _INLINE, FileView
 
 _CHUNK = 1024 * 1024
 _CLIENTS = 6
 _TIMEOUT = 30
-_INLINE = {
-    "mp4": "video/mp4",
-    "m4v": "video/mp4",
-    "webm": "video/webm",
-    "mov": "video/quicktime",
-    "mkv": "video/x-matroska",
-    "ogv": "video/ogg",
-    "mp3": "audio/mpeg",
-    "m4a": "audio/mp4",
-    "aac": "audio/aac",
-    "flac": "audio/flac",
-    "wav": "audio/wav",
-    "ogg": "audio/ogg",
-    "opus": "audio/ogg",
-    "jpg": "image/jpeg",
-    "jpeg": "image/jpeg",
-    "png": "image/png",
-    "gif": "image/gif",
-    "webp": "image/webp",
-    "avif": "image/avif",
-    "bmp": "image/bmp",
-    "txt": "text/plain; charset=utf-8",
-    "log": "text/plain; charset=utf-8",
-    "pdf": "application/pdf",
-}
 
 
 def _range(value: str, size: int) -> tuple[int, int]:

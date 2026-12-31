@@ -10,8 +10,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QProcess, QProcessEnvironment
 
+from .file_view import _INLINE
 from .viewer_env import external_libraries, launch_env
-from .wireless.access import _INLINE
 
 if sys.platform == "win32":
     from . import viewers_windows as desktop
