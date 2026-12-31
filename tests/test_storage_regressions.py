@@ -3,7 +3,7 @@
 import pytest
 
 from borrowspace import storage
-from borrowspace.pool import availability, mobility, relocate, replacement, tree
+from borrowspace.pool import availability, balance, mobility, relocate, replacement, tree
 from borrowspace.pool.blocks import BLOCK, OVERHEAD
 from borrowspace.pool.checkpoints import Checkpoints
 from borrowspace.pool.store import Pool
@@ -164,3 +164,28 @@ def test_failed_verification_during_disconnect_must_clear_badge(devices):
         availability.status(pool.get(item.id), availability.history(pool)[item.id], selected)
         == "Test again"
     )
+
+
+def test_repeated_protection_failures_do_not_release_an_offline_file(devices):
+    pool, root, laptop, spare = devices
+    item = pool.write(pool.create("trip.txt"), 0, b"keep offline")
+    mobility.verify_set(pool, item, {laptop.id})
+    (valid,) = availability.history(pool)[item.id]
+    pool.enable_backups(root, PASSWORD)
+    rule = balance.Rule(laptop.id, {spare.id}, laptop.limit)
+    for _ in range(2):
+        assert not mobility.preview(pool, item, {spare.id}, protect=True).shortfall
+        detached = spare.root.rename(root / "unplugged")
+        try:
+            with pytest.raises(OSError):
+                mobility.prepare(pool, item, {spare.id}, protect=True)
+        finally:
+            detached.rename(spare.root)
+        checks = availability.history(pool)[item.id]
+        assert availability.status(item, checks, {laptop.id, spare.id}) == "Test again"
+    assert balance.apply(pool, rule, automatic=True).moved == 0
+    assert valid in checks
+    assert pool.drives()[0].used == len(b"keep offline") + OVERHEAD
+    mobility.prepare(pool, item, {spare.id}, protect=True)
+    checks = availability.history(pool)[item.id]
+    assert availability.status(item, checks, {laptop.id, spare.id}) == "Both tested"
