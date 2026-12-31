@@ -1163,20 +1163,29 @@ class VirtualDrive(QDialog):
         item = self.files.selected()
         if not item or not item.online or self.job or self.bridge or self.mount:
             return
+        if item.name.lower().endswith(".bsfolder"):
+            from .folders_ui import open_folders
+
+            open_folders(self)
+            return
         choice = open_with.choose(self, item.name, automatic=automatic)
         if choice and item == self.files.selected():
             self.open_file(as_folder=False, choice=choice)
 
-    def open_file(self, *, as_folder, choice=None):
-        item, pool, failed = self.files.selected(), self.pool, self.read_error
+    def open_file(self, *, as_folder, choice=None, entry=None):
+        item = entry if entry is not None else self.files.selected()
+        pool, failed = self.pool, self.read_error
         if not item or not item.online or self.job or self.bridge or self.mount:
             return
         failed.clear()
+        copying = bool(choice and choice.copy_to)
 
         def start(tick):
             with ExitStack() as rollback:
-                reader = pool.reader(item)
+                reader = entry.reader(pool) if entry is not None else pool.reader(item)
                 rollback.callback(reader.close)
+                if entry and not copying:
+                    reader.verify(tick)
 
                 def read(offset, length):
                     try:
@@ -1187,14 +1196,43 @@ class VirtualDrive(QDialog):
 
                 bridge = Access(item.name.rsplit("/", 1)[-1], item.size, read)
                 rollback.callback(bridge.close)
+                if copying:
+                    return choice.save(bridge, tick, expected=reader.expected if entry else None)
                 if choice and not choice.viewer.streams:
-                    mount = FileMount(bridge).start()
+                    mount = choice.mount(bridge, FileMount)
                 else:
                     bridge.start()
                     mount = Mount(bridge.root_url).start() if as_folder else None
                 rollback.pop_all()
                 return bridge, mount, reader
 
+        if copying:
+
+            def saved(path):
+                choice.open_saved(self, path, stopped=job.stop.is_set())
+                if entry:
+                    self.refresh(self.note.text(), select_id=getattr(entry.source, "id", None))
+
+            self.work(
+                "Saving a verified copy",
+                start,
+                saved,
+                cancellable=True,
+            )
+            job = self.job
+            return
+        if entry:
+
+            def checked(access):
+                if job.stop.is_set():
+                    self.bridge, self.mount, self.reader = access
+                    self.end_access()
+                else:
+                    self.access_ready(access, choice)
+
+            self.work("Verifying the selected file", start, checked, cancellable=True)
+            job = self.job
+            return
         self.work(
             "Opening in app"
             if choice
@@ -1284,6 +1322,9 @@ class VirtualDrive(QDialog):
             self.note.setTextInteractionFlags(Qt.NoTextInteraction)
             self.controls.setEnabled(True)
             self.stop.setText("Close")
+            warning = getattr(mount, "cleanup_warning", None)
+            if isinstance(warning, str) and warning:
+                self.parent().warn(warning)
             if self.pool.kit_error:
                 self.refresh()
             elif result is not None:

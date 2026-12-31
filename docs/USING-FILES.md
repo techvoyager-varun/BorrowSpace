@@ -10,7 +10,7 @@
 | Virtual drive on local disks | [Virtual drive → Files](VIRTUAL-DRIVE.md#open-a-file) opens one file, even when several drives hold its parts. |
 | Virtual drive with a wireless computer | If every part is available, [open or export the file](WIRELESS-DRIVE.md#open-a-file). [Reconnect the computer](WIRELESS-DRIVE.md#reconnect-a-computer) if it holds a missing part. |
 | Virtual drive before leaving home | [Check access](STORAGE-TOOLS.md#check-which-files-will-open) with only the drives you will carry selected. |
-| Folder stored as a snapshot | [Tools → Folders](FOLDERS.md#browse-and-save) can export a single path or the complete tree. |
+| Folder stored as a snapshot | [Tools → Folders](FOLDERS.md#browse-and-save) can open an individual file or export one path or the complete tree. |
 | A spare drive used with Make space | [Restore → Save a copy](#find-the-file-in-restore) makes one verified working copy. |
 | Another computer paired through Wireless | [Open with…](#open-with) launches a desktop viewer. [Wireless → Read](#read-a-wireless-file) shows text or bytes in Borrow Space. |
 | A drive used with Make space, without the app | [Read the map](#read-the-map-on-each-drive) to find and copy the file manually. |
@@ -43,14 +43,16 @@ Choose **Refresh**, then **Files → Verify**. Leave encrypted `.bsc` and
 
 [Watch the 0.7.0 walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#open-with-demo) · [Download the MP4](https://techvoyager-varun.github.io/BorrowSpace/open-with.mp4) · [Still downloading?](TRANSFERS.md#already-downloading-in-another-app)
 
-Starting in **0.7.0**, open one stored file read-only in an installed app
-without restoring a working copy first. For files moved with **Make space**,
-use [Restore → Save a copy](#find-the-file-in-restore). For a file inside
-a folder snapshot, use [Tools → Folders → Save selected](FOLDERS.md#browse-and-save).
+Use an installed app to read one stored file. **On Windows you can use
+Open with… without installing WinFsp.** Check [temporary disk use](#desktop-app-requirements)
+before opening large files. For files moved with **Make space**, use
+[Restore → Save a copy](#find-the-file-in-restore).
 
 1. **Choose a file.** In **Virtual drive → Files**, select an online file.
    It can span internal disks, USB drives and computers on Wi-Fi. For a
    whole file stored through **Wireless**, select one row on the borrower.
+   For a [folder snapshot](FOLDERS.md#browse-and-save), choose **Open with…**
+   on the `.bsfolder` in Virtual drive, expand the tree and select one file.
 2. **Choose a viewer.** Click **Open with…**, select an app you trust and
    click **Open**. You can also right-click a file in either list or in
    **Virtual drive → Overview** and choose **Open with…**. In Wireless, it’s also
@@ -64,46 +66,77 @@ a folder snapshot, use [Tools → Folders → Save selected](FOLDERS.md#browse-a
 | --- | --- | --- |
 | Watch a video or play music | VLC or mpv marked **Direct stream** | Seek through a temporary local link without a filesystem driver. Examples include MP4, MKV, WebM, MP3 and FLAC. Playback depends on the player and codecs. |
 | Browse a ZIP and extract a single file | 7-Zip File Manager or another archive browser | Open the archive, select an entry and extract to a separate folder. Some utilities automatically expand entire archives. |
-| Read a PDF or open an image | An installed PDF reader or image viewer | The app sees a read-only file. It can request just the ranges it needs. |
-| Inspect a document or unfamiliar file type | A compatible viewer or trusted editor | Use **Save a copy** for edits, offline access or apps that need a writable folder. |
+| View a PDF, photo, text file or supported media | An installed browser marked **Direct stream** | The browser gets a temporary local link. Depending on its settings and format support, it can display or download the file. |
+| Inspect a document or another file type | A compatible viewer or trusted editor | The app sees one read-only file. Choose [Save and open…](#save-and-open) if the app needs a writable folder. |
 
 ### Remember or change a viewer
 
 Double-click a file or right-click and choose **Open** to use a saved
 viewer or a compatible system default for common documents, images and
-media. The chooser appears if Borrow Space cannot find the app or driver.
+media. If the chooser appears, review the access method before opening.
 
 - Select **Always use this app** before opening to remember that extension
   in Borrow Space on this computer. For archives such as ZIP, double-click
   only skips the chooser after you save a viewer.
+- To send a temporary link to a browser automatically, save that browser
+  for the file type in Borrow Space. A system default alone does not
+  authorize a browser link.
 - **Suggest this app** still asks you to confirm each time. This applies
   to scripts, JAR, ISO and unfamiliar extensions. Files without an
   extension have no saved preference.
 - To switch once, use **Open with…** and leave the new app unchecked. To
   clear a preference, select the **Saved** app, clear its checkbox and
   open it once. Your system defaults stay the same.
+- Without WinFsp, Windows shows the picker before using a temporary file
+  unless you have already saved a viewer for that extension. **Save and
+  open…** keeps existing preferences and always asks for a destination.
 
 ### Desktop app requirements
 
-If a viewer is missing from the list, select **Choose another app…** and
-locate the installed program. For choices without **Direct stream**, Borrow
-Space mounts just the selected file read-only. Install the driver on the
-computer opening the file. A host only needs to keep sharing.
+If a viewer is missing, select **Choose another app…** and locate the
+installed program. **Direct stream** works without a filesystem driver.
+For apps that need a read-only file path, check the computer opening the
+file. A host only needs to keep sharing.
 
-| Platform | What to select manually | Driver for a read-only path |
+| Platform | What to select manually | What provides a read-only path |
 | --- | --- | --- |
-| Windows x64 | The viewer’s `.exe`, such as `7zFM.exe` | [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2) |
+| Windows x64 | The viewer’s `.exe`, such as `7zFM.exe` | Built-in Windows Cloud Files support and a local NTFS temporary folder. Borrow Space prefers [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2) if installed. |
 | macOS | The `.app` bundle in Applications | [macFUSE](https://macfuse.github.io/) |
 | Ubuntu | The executable, often in `/usr/bin` | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` and access to `/dev/fuse` |
 
-**Open with…** works without rclone. The separate [Open as folder](WIRELESS.md#open-as-folder)
-option needs rclone as well as a driver. If a sandboxed viewer cannot read
-the mounted path, try another viewer or **Save a copy**.
+**Windows without WinFsp.** Windows requests data as the viewer reads
+the file. This uses your local temporary folder and requires no cloud
+account or upload. Windows may cache **the entire file** there in readable
+form. Close the viewer and end access to remove the temporary file. A
+crash or a busy file can [leave cached data behind](PRIVACY.md#open-with).
+If local space is tight, look for **Direct stream** or use WinFsp for a
+read-only path without the Windows file cache. Viewers can still cache data.
+
+**Open with…** works without rclone. [Open as folder](WIRELESS.md#open-as-folder)
+needs rclone and a driver. [Mount drive](VIRTUAL-DRIVE.md#writable-mounts)
+also requires a driver.
+
+### Save and open
+
+If an app needs write access or cannot read a temporary path, use these
+steps on any platform without installing a filesystem driver.
+
+1. In **Open with…**, select a compatible app without the **Direct stream**
+   label. Check **Save a full copy in a folder I choose**. The box is
+   already checked if a temporary path is unavailable.
+2. Choose **Save and open…**. Pick a private folder where the name is
+   available. Allow space for the whole file plus 64 MiB.
+3. Borrow Space saves and verifies a **complete, unencrypted copy** before
+   opening it. The copy stays there after the viewer closes, even if the
+   app fails to launch. Edits stay separate from the stored file. Remove
+   the copy yourself when finished.
 
 ### What the viewer can read
 
-Borrow Space verifies blocks on demand. Only the selected file is available
-through this link or mount. For external subtitles, linked images or other
+Borrow Space verifies blocks on demand. For a file inside a folder snapshot,
+it also reads that entire entry to check its checksum before launching the
+viewer. You can stop the check. Only the selected file is available
+through the temporary link or path. For external subtitles, linked images or other
 companion files, save those separately. A viewer can read and cache the
 whole file, keep recent items or write extracted files. Other local programs
 may see a temporary link. [Keep it private](PRIVACY.md#open-with).

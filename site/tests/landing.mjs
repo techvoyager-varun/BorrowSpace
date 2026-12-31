@@ -265,16 +265,30 @@ for (const mobile of [false, true]) {
     assert.deepEqual(await viewers.getByRole('link').evaluateAll(links => links.map(a => a.getAttribute('href'))), [
       '#virtual-drive', '#wireless', project + '/blob/main/docs/USING-FILES.md#open-with',
     ])
-    for (const label of ['Open with…', '7-Zip File Manager', 'PDF reader', 'VLC', 'mpv', 'Direct stream', 'Save a copy']) {
+    for (const label of ['Open with…', 'Tools → Folders', '7-Zip File Manager', 'PDF reader', 'VLC', 'mpv']) {
       assert.ok(await viewers.getByText(label).first().isVisible(), label)
     }
+    const examples = viewers.locator('dd')
+    assert.match(await examples.filter({ hasText: '7-Zip' }).innerText(), /without installing WinFsp/)
+    assert.match(await examples.filter({ hasText: 'PDF reader' }).innerText(), /browser marked Direct stream/)
+    assert.match(await examples.filter({ hasText: 'VLC' }).innerText(), /mpv marked Direct stream/)
     for (const topic of await viewers.locator('details').all()) {
       await topic.locator('summary').click()
       assert.ok(await topic.locator('p').first().isVisible())
     }
-    const driver = viewers.getByRole('link', { name: 'filesystem driver' })
-    assert.equal(await driver.getAttribute('href'), project + '/blob/main/docs/USING-FILES.md#desktop-app-requirements')
-    for (const label of ['WinFsp 2.2 or later', 'macFUSE', 'FUSE 3', 'Choose another app…',
+    const requirements = viewers.getByRole('link', { name: 'desktop app requirements' })
+    assert.equal(await requirements.getAttribute('href'), project + '/blob/main/docs/USING-FILES.md#desktop-app-requirements')
+    const windowsHelp = await viewers.locator('details').filter({ hasText: 'Windows Cloud Files' }).innerText()
+    for (const text of ['Edge', 'Chrome', 'Firefox', 'Brave', 'Safari', 'local NTFS', 'unencrypted']) {
+      assert.ok(windowsHelp.includes(text), text)
+    }
+    assert.match(windowsHelp, /no cloud account or upload/i)
+    const copyOptions = await viewers.locator('details').filter({ hasText: 'Save and open…' }).innerText()
+    assert.match(copyOptions, /one full copy plus 64 MiB/)
+    assert.match(copyOptions, /unencrypted copy only after you choose the folder/)
+    assert.match(copyOptions, /Mount drive.*WinFsp.*Open as folder.*rclone/)
+    for (const label of ['WinFsp 2.2 or later', 'macFUSE', 'FUSE 3', 'Save a full copy in a folder I choose',
+      'Save a copy', 'Choose another app…',
       'Always use this app', 'Unmount', 'Close link', 'Close file']) {
       assert.ok(await viewers.getByText(label, { exact: true }).isVisible(), label)
     }
@@ -588,8 +602,12 @@ for (const mobile of [false, true]) {
       const poster = name === 'open-with' ? playOpenWith : playOverview
       await poster.press('Enter')
       await player.waitFor()
+      // A visible dialog can precede its first media request. Wait for that
+      // request before Escape and for cleanup before allowing the next clip.
+      await page.waitForFunction(selector => document.querySelector(selector).videoWidth > 0, hash + ' video')
       await page.keyboard.press('Escape')
       await player.waitFor({ state: 'hidden' })
+      await page.waitForFunction(selector => !document.querySelector(selector).hasAttribute('src'), hash + ' video')
       assert.ok(await poster.evaluate(button => document.activeElement === button))
     }
     await checkStorage(page)

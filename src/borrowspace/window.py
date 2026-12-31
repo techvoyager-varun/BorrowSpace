@@ -1037,6 +1037,14 @@ class Window(QMainWindow):
             self.menu_shortcut()
         for title, copy in [
             (
+                "Open a stored file in your own app",
+                "In Virtual drive → Files or Wireless, select a file and choose Open with… "
+                "For a stored folder, select a file inside its snapshot. Direct stream uses "
+                "a private local link. Windows can supply a temporary read-only file without "
+                "WinFsp and may cache the whole file. Close the viewer before ending access. "
+                "Save and open… keeps a separate unencrypted copy in the folder you choose.",
+            ),
+            (
                 "See every location",
                 "Open Virtual drive → Overview. Select a location to find files stored there. "
                 "Check access before unplugging a drive. Use Tools to choose mount settings. "

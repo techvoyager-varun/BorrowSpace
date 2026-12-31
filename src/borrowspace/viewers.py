@@ -10,6 +10,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QProcess, QProcessEnvironment
 
+from .file_view import _INLINE
 from .viewer_env import external_libraries, launch_env
 
 if sys.platform == "win32":
@@ -22,6 +23,7 @@ _MEDIA = set(
     ".mp3 .mp2 .m4a .m4b .aac .flac .wav .wma .aiff .aif .ogg .oga .opus .alac .ac3".split()
 )
 _ARCHIVES = set(".zip .7z .rar .tar .gz .bz2 .xz .tgz .zst .cab .iso .zipx .jar .cbz .cbr".split())
+_BROWSER_TYPES = {"." + extension for extension in _INLINE}
 # Only routine viewer types can skip the picker. Never automatically invoke a
 # script association, an installer or an archive utility that extracts on launch.
 _ORDINARY = (_MEDIA - {".ts"}) | set(
@@ -33,13 +35,17 @@ AUTO_TYPES = _ORDINARY | (_ARCHIVES - {".jar", ".iso"})
 
 @dataclass(frozen=True)
 class Viewer:
-    kind: str  # desktop association, selected program or known streaming player
+    kind: str  # desktop association, selected program, streaming player or browser
     key: str
     label: str
 
     @property
     def streams(self):
-        return self.kind == "stream"
+        return self.kind in ("stream", "browser")
+
+    @property
+    def browser(self):
+        return self.kind == "browser"
 
 
 def _program(path: Path) -> bool:
@@ -52,12 +58,48 @@ def _program(path: Path) -> bool:
     return path.is_file() and os.access(path, os.X_OK)
 
 
+def _browsers():
+    """Only offer private URLs to browsers at known install paths, never by label."""
+    if sys.platform == "win32":
+        for variable in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            directory = os.getenv(variable)
+            if not directory:
+                continue
+            root = Path(directory)
+            yield root / "Microsoft/Edge/Application/msedge.exe", "Microsoft Edge"
+            yield root / "Google/Chrome/Application/chrome.exe", "Google Chrome"
+            yield root / "BraveSoftware/Brave-Browser/Application/brave.exe", "Brave"
+            if variable == "LOCALAPPDATA":
+                root /= "Programs"
+            yield root / "Mozilla Firefox/firefox.exe", "Firefox"
+    elif sys.platform == "darwin":
+        yield Path("/Applications/Safari.app"), "Safari"
+        for root in (Path("/Applications"), Path.home() / "Applications"):
+            for name in ("Google Chrome", "Firefox", "Microsoft Edge", "Brave Browser"):
+                yield root / f"{name}.app", name
+    elif sys.platform.startswith("linux"):
+        for command, label in (
+            ("firefox", "Firefox"),
+            ("firefox-esr", "Firefox ESR"),
+            ("google-chrome", "Google Chrome"),
+            ("chromium", "Chromium"),
+            ("microsoft-edge", "Microsoft Edge"),
+            ("brave-browser", "Brave"),
+        ):
+            for root in ("/usr/bin", "/usr/local/bin", "/snap/bin"):
+                yield Path(root) / command, label
+
+
 def program(path: Path, suffix: str) -> Viewer:
     if not _program(path):
         raise ValueError("Choose an installed application on this computer.")
     stem = path.stem.lower()
     if suffix in _MEDIA and stem in ("vlc", "mpv"):
         return Viewer("stream", str(path), "VLC media player" if stem == "vlc" else "mpv")
+    if suffix in _BROWSER_TYPES:
+        for browser, label in _browsers():
+            if path == browser:
+                return Viewer("browser", str(path), label)
     label = {"7zfm": "7-Zip File Manager", "winrar": "WinRAR"}.get(stem, path.stem)
     return Viewer("program", str(path), label)
 
@@ -85,6 +127,13 @@ def _known(suffix):
         for root in ("/usr/bin", "/usr/local/bin", "/snap/bin"):
             yield Path(root) / "vlc"
             yield Path(root) / "mpv"
+    if suffix in _BROWSER_TYPES:
+        # A Linux snap may also have a wrapper in /usr/bin.
+        found = set()
+        for path, label in _browsers():
+            if label not in found and _program(path):
+                yield path
+                found.add(label)
 
 
 def _identity(key):
@@ -128,6 +177,9 @@ class Options:
 
     def automatic(self, suffix):
         if suffix in _ORDINARY:
+            # File associations do not imply consent to send a browser a private URL.
+            if self.default and self.default.browser:
+                return self.preferred
             return self.preferred or self.default
         # An archive app must be explicitly chosen first. Other unrecognized
         # and potentially executable formats always require the picker.
@@ -155,10 +207,17 @@ def options(journal, name: str) -> Options:
         identity = _identity(key)
         if suffix in _MEDIA and Path(key).stem.lower() in ("vlc", "mpv") and _program(Path(key)):
             apps.setdefault(identity, program(Path(key), suffix))
-        if sys.platform.startswith("linux") and suffix in _MEDIA:
-            # Prefer direct playback over mounting the file for the same player.
-            player = {"vlc.desktop": "vlc", "vlc_vlc.desktop": "vlc", "mpv.desktop": "mpv"}.get(key)
-            match = next((v for v in apps.values() if Path(v.key).stem == player), None)
+        if sys.platform.startswith("linux") and key.endswith(".desktop"):
+            # GIO reports desktop IDs. Pass links only to executables we found ourselves.
+            command = {
+                "vlc_vlc.desktop": "vlc",
+                "firefox_firefox.desktop": "firefox",
+                "chromium_chromium.desktop": "chromium",
+                "brave_brave.desktop": "brave-browser",
+            }.get(key, key.removesuffix(".desktop"))
+            match = next(
+                (v for v in apps.values() if v.streams and Path(v.key).name == command), None
+            )
             if match:
                 identity = _identity(match.key)
         if suffix in _ARCHIVES and (
@@ -174,13 +233,17 @@ def options(journal, name: str) -> Options:
     if preferred and all(isinstance(part, str) and part for part in preferred):
         kind, key = preferred
         selected = apps.get(_identity(key))
-        if not selected and kind in ("program", "stream"):
+        if not selected and kind in ("program", "stream", "browser"):
             try:
                 selected = program(Path(key), suffix)
-                apps[_identity(key)] = selected
             except (OSError, ValueError):
                 pass
-        if not selected:
+        if selected and selected.browser != (kind == "browser"):
+            # A previously saved path-based choice needs consent for the new handoff.
+            selected = None
+        if selected:
+            apps[_identity(key)] = selected
+        else:
             # Never silently substitute another app for an unavailable preference.
             default = None
     return Options(list(apps.values()), selected, default)
@@ -206,20 +269,28 @@ def _start(path: Path, target: str):
 
 
 def launch(viewer: Viewer, bridge, mount) -> None:
-    """Pass one real path to desktop apps. Only media players receive a private URL."""
+    """Pass one real path to desktop apps or a private URL to a supported viewer."""
     with external_libraries():
         if viewer.streams:
             path = Path(viewer.key)
-            if not program(path, Path(bridge.name).suffix.lower()).streams:
-                raise ValueError("Choose a supported media player.")
+            if program(path, Path(bridge.name).suffix.lower()).kind != viewer.kind:
+                raise ValueError("Choose a supported streaming app.")
             _start(path, bridge.url)
             return
         if not mount or not mount.running:
             raise OSError("The read-only drive is unavailable.")
-        target = mount.path / bridge.name
-        if viewer.kind == "desktop":
-            desktop.launch(viewer.key, target)
-        elif viewer.kind == "program":
-            _start(Path(viewer.key), str(target))
-        else:
-            raise ValueError("Unknown viewer.")
+        _launch_path(viewer, mount.path / bridge.name)
+
+
+def launch_copy(viewer: Viewer, target: Path):
+    with external_libraries():
+        _launch_path(viewer, target)
+
+
+def _launch_path(viewer: Viewer, target: Path):
+    if viewer.kind == "desktop":
+        desktop.launch(viewer.key, target)
+    elif viewer.kind == "program":
+        _start(Path(viewer.key), str(target))
+    else:
+        raise ValueError("Unknown viewer.")

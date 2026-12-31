@@ -161,6 +161,148 @@ def test_driver_error_releases_reader_and_allows_retry(library, window, monkeypa
     assert panel.open_with_button.isEnabled()
 
 
+def test_windows_chooser_discloses_cache_before_remembering(library, monkeypatch, window):
+    panel = library.panel
+    monkeypatch.setattr(open_with, "_driver_detected", lambda: False)
+    monkeypatch.setattr(open_with, "_windows_available", lambda: True)
+    monkeypatch.setattr(open_with, "WindowsView", Mount)
+    launch = Mock()
+    monkeypatch.setattr(viewers.desktop, "launch", launch)
+
+    def pick(dialog):
+        assert "cache part or all" in dialog.hint.text()
+        assert not dialog.copy.isChecked()
+        dialog.always.setChecked(True)
+        dialog.accept()
+        return dialog.result()
+
+    monkeypatch.setattr(open_with.AppPicker, "exec", pick)
+    panel.open_with_button.click()
+    library.finish()
+    assert panel.mount.access.read(3, 8) == library.data[3:11]
+    assert not library.source.exists() and not window.errors
+    launch.assert_called_once_with(VIEWER.key, panel.mount.path / library.source.name)
+    monkeypatch.setattr(open_with.AppPicker, "exec", lambda self: pytest.fail("Unexpected picker"))
+    assert open_with.choose(panel, "new.zip", automatic=True) == open_with.Choice(
+        VIEWER, windows=True
+    )
+    panel.close_file() if library.wireless else panel.stop.click()
+    library.finish()
+
+
+@pytest.mark.parametrize("native", [True, False])
+def test_explicit_copy_is_verified_and_stays_separate(library, window, monkeypatch, native):
+    panel = library.panel
+    folder = library.source.parent / "My copies"
+    folder.mkdir()
+    target = folder / library.source.name
+    monkeypatch.setattr(open_with, "_driver_detected", lambda: False)
+    monkeypatch.setattr(open_with, "_windows_available", lambda: native)
+    launch = Mock()
+    monkeypatch.setattr(viewers.desktop, "launch", launch)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", Mock(side_effect=["", str(folder)]))
+
+    def pick(dialog):
+        assert dialog.copy.isChecked() is not native
+        dialog.copy.setChecked(True)
+        assert not dialog.always.isEnabled()
+        assert dialog.open.text() == "Save and open…"
+        assert "unencrypted" in dialog.hint.text()
+        dialog.accept()
+        assert dialog.choice is None
+        dialog.accept()
+        return dialog.result()
+
+    monkeypatch.setattr(open_with.AppPicker, "exec", pick)
+    panel.open_with_button.click()
+    library.finish()
+    assert not window.errors and target.read_bytes() == library.data
+    launch.assert_called_once_with(VIEWER.key, target)
+    assert not panel.mount and not panel.reader and not panel.bridge
+    assert not library.source.exists() and not viewers.options(window.db, target.name).preferred
+    target.write_bytes(b"keep this")
+    monkeypatch.setattr(
+        open_with, "choose", lambda *a, **kw: open_with.Choice(VIEWER, copy_to=folder)
+    )
+    panel.open_with_button.click()
+    library.finish()
+    assert window.errors and target.read_bytes() == b"keep this" and launch.call_count == 1
+    assert list(folder.iterdir()) == [target]
+
+
+def test_copy_rejects_corruption_stops_and_checks_space(tmp_path, monkeypatch):
+    choice = open_with.Choice(VIEWER, copy_to=tmp_path)
+    access = Access("test.txt", 5, lambda off, n: b"hello")
+    with pytest.raises(open_with.transfer.Conflict):
+        choice.save(access, lambda *a: None, expected="a" * 64)
+    with pytest.raises(InterruptedError):
+        choice.save(access, Mock(side_effect=InterruptedError))
+    with pytest.raises(OSError, match="Incomplete"):
+        choice.save(Access("test.zip", 5, lambda off, n: b"bad"), lambda *a: None)
+    monkeypatch.setattr(open_with.storage, "volume", lambda path: SimpleNamespace(free=1))
+    with pytest.raises(ValueError, match="64 MiB"):
+        choice.save(access, lambda *a: None)
+    assert not list(tmp_path.iterdir())
+
+
+def test_terminated_worker_reports_cache_without_removing_files(tmp_path):
+    view = open_with.WindowsView(Access("sample.txt", 1, lambda off, n: b"A"))
+    view.path = tmp_path / "session" / "Borrow Space"
+    view.path.mkdir(parents=True)
+    target = view.path / "sample.txt"
+    target.write_bytes(b"keep")
+    view.close()
+    assert target.read_bytes() == b"keep"
+    assert "readable copy" in view.cleanup_warning
+    assert str(view.path) in view.cleanup_warning
+
+
+def test_stop_after_publish_keeps_verified_copy_and_skips_launch(library, monkeypatch, window):
+    panel = library.panel
+    target = library.source
+    choice = open_with.Choice(VIEWER, copy_to=target.parent)
+    monkeypatch.setattr(open_with, "choose", lambda *a, **kw: choice)
+    launch = Mock()
+    monkeypatch.setattr(viewers, "launch_copy", launch)
+    verify = open_with.transfer.inspect_copy
+
+    def cancel_during_readback(path, *args):
+        if path == target:
+            panel.job.stop.set()
+        return verify(path, *args)
+
+    monkeypatch.setattr(open_with.transfer, "inspect_copy", cancel_during_readback)
+    panel.open_with_button.click()
+    library.finish()
+    assert not window.errors
+    assert target.read_bytes() == library.data and str(target) in panel.note.text()
+    launch.assert_not_called()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows built-in file service")
+def test_native_windows_process_with_real_reader(library, window, monkeypatch):
+    if not open_with._windows_available():
+        pytest.skip("Cloud Files or a private local NTFS temp directory unavailable")
+    panel = library.panel
+    monkeypatch.setattr(
+        open_with, "choose", lambda *a, **kw: open_with.Choice(VIEWER, windows=True)
+    )
+    launch = Mock()
+    monkeypatch.setattr(viewers.desktop, "launch", launch)
+    panel.open_with_button.click()
+    library.finish()
+    assert not window.errors
+    path = panel.mount.path / library.source.name
+    launch.assert_called_once_with(VIEWER.key, path)
+    try:
+        assert path.read_bytes() == library.data
+        assert not library.source.exists()
+    finally:
+        panel.close_file() if library.wireless else panel.stop.click()
+        library.finish()
+    assert not window.errors and not path.parent.exists() and not panel.reader
+
+
 def test_direct_stream_needs_no_mount_or_export(library, monkeypatch, window):
     panel = library.panel
     monkeypatch.setattr(open_with, "choose", lambda *a, **kw: open_with.Choice(PLAYER))

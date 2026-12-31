@@ -106,7 +106,7 @@ See [how much data a seek uses](PERFORMANCE.md#wireless-reads-in-020).
 | I want to… | Choose | What to expect |
 | :--- | :--- | :--- |
 | Inspect any eligible file | **Read** | A 4 KiB page of text or bytes. Enter a byte offset and choose **Go** to jump. |
-| Choose an installed viewer | [Open with…](USING-FILES.md#open-with) | VLC or mpv marked **Direct stream** gets a temporary media link. Other viewers get a read-only path using a [driver on the borrower](USING-FILES.md#desktop-app-requirements). |
+| Choose an installed viewer | [Open with…](USING-FILES.md#open-with) | A browser or player marked **Direct stream** gets a temporary local link. Other viewers can use a [read-only path](USING-FILES.md#desktop-app-requirements). Windows can provide one without WinFsp. |
 | Check a text file | **Show text** | UTF-8 text. A character split across two pages may display as a replacement character. |
 | Play a video or audio file | **Open in browser** | The default browser can seek in supported formats. A player may buffer ahead. |
 | View a PDF or image | **Open in browser** | Browser support and preferences determine whether it opens or downloads. |
@@ -118,8 +118,13 @@ See [how much data a seek uses](PERFORMANCE.md#wireless-reads-in-020).
 **Direct stream**, **Open in browser** and **Open as folder** use a temporary
 link on the borrowing computer. Close the viewer and choose **Close file** when done.
 Apps may cache data, read a whole file, keep recent items or record links
-in browser history. Never share the link. Wi-Fi quality, the host drive,
-the viewer and file format affect playback and seeking.
+in browser history. Never share the link. Without WinFsp, Windows may cache
+the whole file in a local NTFS temporary folder on the borrower. Wi-Fi
+quality, the host drive, the viewer and file format affect playback and seeking.
+
+If a viewer needs a working copy, [Save and open…](USING-FILES.md#save-and-open)
+writes a verified, unencrypted file to a private folder you choose. The local
+copy stays there and the encrypted file stays on the host.
 
 **Installed games and applications** depend on other files, write access
 and their launchers. Use the launcher’s move or reinstall tools. For a

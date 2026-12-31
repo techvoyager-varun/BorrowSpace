@@ -57,10 +57,15 @@ before opening or extracting it.
 | Make room for an update | **[Update calculator](UPDATES.md)** estimates how much to [move](#make-room-for-an-update) and whether the files will fit afterward. |
 | Keep whole files on a second computer | **[Wireless](WIRELESS.md)** stores each complete encrypted file on the host. |
 
-**Direct stream** in VLC or mpv, **Open in browser**, downloads and imports
-work without a filesystem driver. For other **Open with…** viewers, install
-[WinFsp, macFUSE or FUSE 3](USING-FILES.md#desktop-app-requirements) on
-the computer opening the file. Borrow Space does not install these drivers.
+**Open with… on Windows needs no separate WinFsp installation.** For an app
+that needs a file path, Windows can cache the entire file in a temporary
+folder on a local NTFS disk. Borrow Space uses WinFsp if already installed.
+On macOS and Linux, read-only paths require [macFUSE or FUSE 3](USING-FILES.md#desktop-app-requirements).
+
+**Direct stream** in a supported browser, VLC or mpv, **Open in browser**,
+downloads and imports work without a filesystem driver. On all platforms,
+[Save and open…](USING-FILES.md#save-and-open) can open a verified working
+copy in the folder you choose. The copy stays there after use.
 
 The [storage tools guide](STORAGE-TOOLS.md) covers extra copies, returning
 space, swapping files and recovery.

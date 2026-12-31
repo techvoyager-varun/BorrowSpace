@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from .. import APP_NAME
+from .. import APP_NAME, open_with
 from ..transfer import Halt
 from ..widgets import amount, box, button, line, row, text
 from ..window import Worker, short
@@ -94,6 +94,7 @@ class Folders(QDialog):
         super().__init__(parent)
         self.pool = parent.pool
         self.source = self.snapshot = self.job = self.after = None
+        self.open_request = None
         self.imported = None
         self.importing = None
         self.changed = False
@@ -170,10 +171,18 @@ class Folders(QDialog):
         self.tree.header().setSectionResizeMode(1, QHeaderView.Fixed)
         self.tree.header().resizeSection(1, 126)
         panel.addWidget(self.tree, 1)
+        self.open_with_button = button("Open with…", self.choose_app, "outline", "open")
+        self.open_with_button.setToolTip("Choose an app to read the selected file")
+        open_with.attach(
+            self.tree,
+            lambda: self.choose_app(automatic=True),
+            self.choose_app,
+            self.open_with_button.isEnabled,
+        )
         self.one = button("Save selected", lambda: self.export(True))
         self.all = button("Save all", self.export, "dark", "folder")
         self.meta = text("", "strong", True)
-        panel.addWidget(row((self.meta, 1), self.one, self.all))
+        panel.addWidget(row((self.meta, 1), self.open_with_button, self.one, self.all))
         self.tree.selectionModel().selectionChanged.connect(self.selection)
         self.bar = QProgressBar()
         self.bar.setTextVisible(False)
@@ -193,8 +202,28 @@ class Folders(QDialog):
         if self.choices.currentIndex():
             self.open_item()
 
+    def selected(self):
+        rows = self.tree.selectionModel().selectedRows()
+        if rows:
+            return self.model.nodes[rows[0].internalId()][0]
+
     def selection(self):
-        self.one.setEnabled(self.tree.selectionModel().hasSelection())
+        entry = self.selected()
+        self.one.setEnabled(entry is not None)
+        self.open_with_button.setEnabled(entry is not None and entry.size is not None)
+
+    def choose_app(self, *, automatic=False):
+        entry = self.selected()
+        if self.job or not self.snapshot or entry is None or entry.size is None:
+            return
+        file = folders.SnapshotFile(self.source, self.snapshot, entry)
+        if not file.online:
+            self.note.setText("Reconnect the storage locations and reopen the snapshot.")
+            return
+        choice = open_with.choose(self.parent(), file.name, automatic=automatic)
+        if choice and not self.job and self.snapshot is file.snapshot and self.selected() is entry:
+            self.open_request = file, choice
+            self.accept()
 
     def refresh_paused(self, name=None):
         self.paused.clear()
@@ -215,7 +244,7 @@ class Folders(QDialog):
         self.source = self.snapshot = None
         self.model.replace([])
         self.meta.clear()
-        self.one.setEnabled(False)
+        self.selection()
         self.all.setEnabled(False)
 
     def open_item(self):
@@ -246,9 +275,9 @@ class Folders(QDialog):
             self.meta.setText(f"{snapshot.files:,} files  ·  {amount(snapshot.payload)}")
             self.all.setEnabled(True)
             self.note.setText(
-                "This local copy is unencrypted. Save only trusted files."
+                "This local copy is unencrypted. Open or save only trusted files."
                 if isinstance(source, Path)
-                else "Choose a new destination. Existing folders and files are never overwritten."
+                else "Select a file to open it read-only, or save a copy to a new destination."
             )
 
         self.start("Reading folder index", lambda tick: folders.browse(self.pool, source), loaded)
@@ -304,10 +333,10 @@ class Folders(QDialog):
             return
         key = None
         if selected:
-            rows = self.tree.selectionModel().selectedRows()
-            if not rows:
+            entry = self.selected()
+            if entry is None:
                 return
-            key = self.model.nodes[rows[0].internalId()][0].path
+            key = entry.path
         directory = self.choose_directory("Save a readable copy in a private folder")
         if directory:
             self.start(
@@ -417,8 +446,11 @@ def open_folders(parent):
     if parent.job or parent.mount or parent.bridge:
         return
     dialog = Folders(parent)
-    dialog.exec()
-    if dialog.imported:
+    if dialog.exec() and dialog.open_request:
+        # The drive owns access and refreshes after closing it, including new imports.
+        entry, choice = dialog.open_request
+        parent.open_file(as_folder=False, choice=choice, entry=entry)
+    elif dialog.imported:
         parent.refresh("Folder stored. Back up the updated library.", select_id=dialog.imported)
     elif dialog.changed:
         parent.refresh()

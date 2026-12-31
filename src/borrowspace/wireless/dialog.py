@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from contextlib import closing
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Slot
@@ -711,6 +712,19 @@ class Wireless(QDialog):
         # Polling can disconnect a host while the picker is visible.
         if not choice or self.peer is not peer or peer.closed or self.reader is not reader:
             return
+        if choice.copy_to:
+
+            def save(tick):
+                with closing(Reader(peer, item, streaming=False)) as source:
+                    file = Access(item.name, item.size, source.read)
+                    return choice.save(file, tick, expected=item.digest)
+
+            def saved(path):
+                choice.open_saved(self, path, stopped=job.stop.is_set())
+
+            self.work("Saving a verified copy", save, saved)
+            job = self.job
+            return
         if not reader:
             self.prepare_reader(item)
             self.body.setPlainText("Choose Go to preview bytes here while the file is open.")
@@ -760,7 +774,7 @@ class Wireless(QDialog):
                 else:
                     self.work(
                         "Opening in app",
-                        lambda tick: FileMount(access).start(),
+                        lambda tick: choice.mount(access, FileMount),
                         opened,
                         cleanup=failed,
                     )
@@ -885,8 +899,11 @@ class Wireless(QDialog):
             self.note.setText("Close apps using the folder, then choose Retry unmount.")
             self._release_reader()
             return False
+        warning = getattr(self.mount, "cleanup_warning", None)
         self.mount = None
         self.pages.setEnabled(True)
+        if isinstance(warning, str) and warning:
+            self.parent().warn(warning)
         self.stop.setText("Disconnect" if self.peer else "Close")
         return True
 

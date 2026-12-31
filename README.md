@@ -20,8 +20,8 @@
 </p>
 
 **New in 0.7.0** · [Open a stored file in your own app](#open-with).
-Play a movie split across USB drives and Wi-Fi, read a PDF or browse a
-ZIP without restoring the whole file first.
+Play a movie split across USB drives and Wi-Fi, read a PDF or open a photo
+inside a folder snapshot. **Open with… works on Windows without WinFsp.**
 
 ## Downloads
 
@@ -89,11 +89,15 @@ Borrow Space leaves your usual Downloads folder on the same disk.
 
 | What you’re opening | What to choose |
 | :--- | :--- |
-| An MP4, MKV or MP3 | Choose VLC or mpv marked **Direct stream**. The player uses a temporary link on this computer without a filesystem driver. |
-| A PDF, photo or ZIP | Choose a reader, image viewer or archive manager. A [filesystem driver](docs/USING-FILES.md#desktop-app-requirements) gives the app a read-only path to just that file. Extract archive entries to a separate folder. |
+| A movie, PDF, photo or text file | Look for **Direct stream** next to a compatible browser or media player such as VLC or mpv. The app gets a temporary link on this computer. |
+| A document, ZIP or another file type | Choose an installed app that reads that format. It gets a [read-only path](docs/USING-FILES.md#desktop-app-requirements) to one file. Extract archive entries to a separate folder. |
+| A file inside a [folder snapshot](docs/FOLDERS.md#browse-and-save) | Choose **Open with…** on the `.bsfolder`, expand the tree, select the file and choose **Open with…** again. |
 
-Borrow Space verifies the parts it reads. The viewer may cache the whole
-file. Use **Save a copy** for edits.
+**Check local space first.** Without WinFsp, Windows uses a local NTFS
+temporary folder and may cache the entire file. Viewers can keep their
+own copies. If you need an editable copy or an app cannot use the temporary
+path, choose [Save and open…](docs/USING-FILES.md#save-and-open). The
+verified, unencrypted copy stays in the private folder you choose.
 
 [Choosing and remembering apps](docs/USING-FILES.md#open-with) · [Privacy](docs/PRIVACY.md#open-with) · [Troubleshooting](SUPPORT.md#open-with)
 

@@ -121,8 +121,8 @@
           <div>
             <span class="micro">New in 0.7.0</span>
             <h2 id="open-with-title">Open with your apps</h2>
-            <p>Read a file without restoring it first. Select one file in <a href="#virtual-drive">Virtual drive → Files</a> or your <a href="#wireless">Wireless</a> library. Choose <strong>Open with…</strong>, pick an installed app and click <strong>Open</strong>.</p>
-            <p>Borrow Space verifies the parts your app requests. Keep the drives connected and computers awake. The file is read-only. For edits, choose <strong>Save a copy</strong>.</p>
+            <p>Select a file in <a href="#virtual-drive">Virtual drive → Files</a> or your <a href="#wireless">Wireless</a> library. For a folder snapshot, open <strong>Tools → Folders</strong> and select one file inside it.</p>
+            <p>Choose <strong>Open with…</strong> and pick an installed app. Click <strong>Open</strong> for read-only access. Borrow Space verifies the parts your app requests. Keep the drives connected and computers awake.</p>
             <a class="guide-link" href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md#open-with">
               Open with guide <svg class="arrow" aria-hidden="true"><use href="#external"/></svg>
             </a>
@@ -144,7 +144,7 @@
                 </svg>
                 Browse a ZIP
               </dt>
-              <dd>Choose <strong>7-Zip File Manager</strong> or another archive viewer. Extract just the entry you need to a separate folder. Some apps unpack the entire ZIP.</dd>
+              <dd>On compatible Windows 10 and 11 PCs, <strong>7-Zip File Manager</strong> can browse a ZIP without installing WinFsp. Extract the files you need to a separate folder.</dd>
             </div>
             <div>
               <dt>
@@ -155,7 +155,7 @@
                 </svg>
                 Read a PDF
               </dt>
-              <dd>Pick your PDF reader and jump to the page you need. Borrow Space mounts just the selected file. The reader may still read or cache the whole PDF.</dd>
+              <dd>Choose a browser marked <strong>Direct stream</strong> to read without a filesystem driver. You can also pick an installed PDF reader. Either app may cache the whole file.</dd>
             </div>
             <div>
               <dt>
@@ -170,19 +170,27 @@
           </dl>
         </div>
         <details>
-          <summary>Do ZIPs and PDFs need a driver?</summary>
-          <p>Yes. For apps without <strong>Direct stream</strong>, install the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md#desktop-app-requirements">filesystem driver</a> on the computer opening the file. Use <strong>WinFsp 2.2 or later</strong> on Windows, <strong>macFUSE</strong> on macOS or <strong>FUSE 3</strong> with <code>fusermount3</code> and access to <code>/dev/fuse</code> on Linux.</p>
-          <p><strong>Open with…</strong> mounts one file read-only without rclone. The separate <strong>Open as folder</strong> option also needs rclone. Without a driver, try <strong>Open in browser</strong> for a supported PDF, image or video.</p>
+          <summary>Can I open files without installing WinFsp?</summary>
+          <p>Yes. For PDFs, images, plain text and supported media, choose Edge, Chrome, Firefox, Brave or Safari when marked <strong>Direct stream</strong>. The browser receives a temporary link that works only on this computer. It may download the file depending on your settings.</p>
+          <p>For apps like 7-Zip, Windows 10 and 11 can use the built-in <strong>Windows Cloud Files</strong> feature. It needs a local NTFS temporary folder outside synced folders. No cloud account or upload is involved. If you already have <strong>WinFsp 2.2 or later</strong>, Borrow Space uses it.</p>
+          <p>Windows may cache unencrypted data on disk, including the entire file. Protect that disk and check the free space. Some archive apps also unpack the entire ZIP.</p>
+        </details>
+        <details>
+          <summary>What if a read-only file path is unavailable?</summary>
+          <p>For apps that require a file path on macOS, install <strong>macFUSE</strong>. On Linux use <strong>FUSE 3</strong> with <code>fusermount3</code> and access to <code>/dev/fuse</code>. Check the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/USING-FILES.md#desktop-app-requirements">desktop app requirements</a> for the computer opening the file.</p>
+          <p>On any platform, select an app without the <strong>Direct stream</strong> label. Tick <strong>Save a full copy in a folder I choose</strong>. This box is already checked if a temporary path is unavailable.</p>
+          <p>Choose <strong>Save and open…</strong> and pick a private folder with room for one full copy plus 64 MiB. Borrow Space saves a verified, unencrypted copy only after you choose the folder. The copy stays there and edits stay separate. To save without opening, use <strong>Save a copy</strong>.</p>
+          <p>The writable <strong>Mount drive</strong> option still requires a filesystem driver, including WinFsp on Windows. <strong>Open as folder</strong> also needs rclone.</p>
         </details>
         <details>
           <summary>How do I choose or remember a viewer?</summary>
           <p>Right-click a file in either library or in <strong>Virtual drive → Overview</strong> and select <strong>Open with…</strong>. You can also start from the Wireless <strong>Read</strong> screen. If your viewer is missing, use <strong>Choose another app…</strong> and select a trusted installed program.</p>
-          <p>Tick <strong>Always use this app</strong> to remember it for that extension in Borrow Space. Double-click a PDF or video to use your saved viewer or the system default when available. For ZIPs, choose a viewer first.</p>
+          <p>Tick <strong>Always use this app</strong> to remember a viewer for that extension in Borrow Space. Double-click a PDF or video to use a saved viewer or a compatible system default. For automatic browser streaming or opening ZIPs by double-click, save your choice first.</p>
         </details>
         <details>
           <summary>How do I end access?</summary>
-          <p>Keep Borrow Space open while you read. Close the file in the viewer first. In <strong>Virtual drive</strong>, choose <strong>Unmount</strong> for a mounted file or <strong>Close link</strong> for a stream. In <strong>Wireless</strong>, choose <strong>Close file</strong>.</p>
-          <p>Other programs on this computer may see a temporary link. Closing access leaves any copies, extracted files and viewer caches in place.</p>
+          <p>Keep Borrow Space open while you read. Close the file in the viewer first. In <strong>Virtual drive</strong>, choose <strong>Unmount</strong> to remove the temporary file or <strong>Close link</strong> for a stream. In <strong>Wireless</strong>, choose <strong>Close file</strong>.</p>
+          <p>Other programs on this computer may see a temporary link. A crash or a busy file can leave temporary data behind. Closing access leaves saved copies, extracted files and viewer caches in place.</p>
         </details>
       </section>
 
@@ -271,7 +279,7 @@
           </a>
           <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/FOLDERS.md">
             <strong>Store a folder</strong><svg class="arrow" aria-hidden="true"><use href="#external"/></svg>
-            <span>Keep a snapshot of a project. Export a single file, a subfolder or the whole tree.</span>
+            <span>Open one file from a project snapshot in your usual app. Export a file, a subfolder or the whole tree.</span>
           </a>
           <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/TRUSTED.md">
             <strong>Remember a computer</strong><svg class="arrow" aria-hidden="true"><use href="#external"/></svg>

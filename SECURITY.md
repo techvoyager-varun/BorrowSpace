@@ -156,7 +156,7 @@ files. The host can stop sharing, lose the drive or remove stored data.
 | **Keep sharing** | The current host stays accessible after the main window closes. Use the tray or small sharing window to stop it. Return to **Wireless** to revoke a saved pairing. |
 | **Connect** | Exchange the single-use invitation privately. Anyone with the code and network access could connect first. If the code reached the wrong person, choose **Stop sharing** and start again. |
 | **Free space** | Keep a separate file backup. Use **Back up keys** after adding files. Save the `.bskeys` file on a separate private drive. Choose a unique password of at least 12 characters and keep it elsewhere. |
-| [Open a file in another app](docs/PRIVACY.md#open-with) | Choose a trusted viewer. Local apps with the temporary link or access to the mounted path can read the selected file and keep a full copy. Close the viewer, then choose **Close file**. |
+| [Open a file in another app](docs/PRIVACY.md#open-with) | Choose a trusted viewer. Programs with access to the temporary link or path can keep a copy. Windows may cache the whole file in readable form. Close the viewer, then choose **Close link**, **Unmount** or **Close file**. **Save and open…** leaves an unencrypted copy in the folder you choose. |
 
 ### What the checks cover
 
