@@ -56,3 +56,49 @@ def test_downloads_match_published_site_and_build_outputs_match_source():
     assert "powershell" not in guide.lower() and "```" not in guide
     assert guide.index("windows-x64-setup.exe") < guide.index("windows-x64.zip")
     assert f"/releases/tag/v{stable}" in changelog
+
+
+def test_guides_refer_to_existing_site_sections_and_downloadable_videos():
+    """Catch missing fragment targets, which an HTTP status check cannot detect."""
+    site = ROOT / "site"
+    html = (site / "index.html").read_text(encoding="utf-8")
+    ids = set(re.findall(r'\bid="([^"]+)"', html))
+    for page in DOCS:
+        for href in LINK.findall(page.read_text(encoding="utf-8")):
+            link = urlsplit(href)
+            if link.netloc != "techvoyager-varun.github.io":
+                continue
+            assert link.path.startswith("/BorrowSpace/"), (page.name, href)
+            path = link.path.removeprefix("/BorrowSpace/")
+            if path:
+                assert (site / "public" / path).is_file(), (page.name, href)
+            elif link.fragment:
+                assert link.fragment in ids, (page.name, href)
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for name in ("demo", "virtual-drive", "wireless-drive"):
+        video = f"{name}.mp4"
+        section = "demo" if name == "demo" else f"{name}-demo"
+        assert f"/BorrowSpace/#{section}" in readme
+        assert f"/BorrowSpace/{video}" in readme
+        assert f'href="./{video}"' in html
+        with (site / "public" / video).open("rb") as stream:
+            assert stream.read(8)[4:] == b"ftyp"
+
+
+def test_current_downloads_stay_on_the_same_release():
+    stable = json.loads((ROOT / "site/package.json").read_text(encoding="utf-8"))["version"]
+    prefix = f"https://github.com/techvoyager-varun/BorrowSpace/releases/download/v{stable}/"
+    expected = {"SHA256SUMS.txt"} | {
+        f"BorrowSpace-{stable}-{suffix}"
+        for suffix in (
+            "windows-x64-setup.exe",
+            "windows-x64.zip",
+            "macos-universal2.zip",
+            "linux-x64.tar.gz",
+        )
+    }
+    for file in ("README.md", "docs/INSTALL.md", "site/index.html"):
+        links = LINK.findall((ROOT / file).read_text(encoding="utf-8"))
+        downloads = {href for href in links if "/releases/download/" in href}
+        assert downloads == {prefix + name for name in expected}, file
