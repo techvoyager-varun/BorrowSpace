@@ -69,7 +69,8 @@ For the interactive app, run `uv run --frozen python -m borrowspace`.
 A normal launch uses the current account's [local journal](docs/INSTALL.md#where-recovery-data-lives).
 Use the isolated smoke test or automated tests if the account has an
 active session. For interactive development, use a separate account and
-disposable data. Creating a resumable job or an extra copy can upgrade a
+disposable data. Starting a resumable transfer, importing a folder or
+creating an extra copy can upgrade a
 real library to [format 3](docs/INSTALL.md#what-changes-for-an-existing-library),
 which 0.4.0 cannot reopen.
 

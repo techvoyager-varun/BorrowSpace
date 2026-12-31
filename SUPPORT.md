@@ -24,7 +24,7 @@
 | Ubuntu has no Applications shortcut | [Launch the extracted app](docs/INSTALL.md#ubuntu). Choose **Guide → Add to Applications**. Keep the extracted folder in place. |
 | Windows cannot start the app | [Check the download](docs/INSTALL.md#verify-the-download). If Windows blocks it, leave protections enabled. For the [portable ZIP](docs/INSTALL.md#windows-portable), extract the whole folder and keep `_internal` beside the executable. |
 | The Mac download will not open | The same ZIP contains code for both processors. The app is not notarized. Leave Gatekeeper on. See [Mac setup](docs/INSTALL.md#macos). |
-| A previous version cannot open my library | Launch [0.5.0](docs/INSTALL.md#upgrade) under the original account. Starting a resumable transfer or storing extra blocks can [upgrade the catalog to format 3](docs/INSTALL.md#what-changes-for-an-existing-library). Keep the current catalog and all storage folders intact. |
+| A previous version cannot open my library | Launch [0.5.0](docs/INSTALL.md#upgrade) under the original account. Starting a resumable transfer, importing a folder or storing extra blocks can [upgrade the catalog to format 3](docs/INSTALL.md#what-changes-for-an-existing-library). Keep the current catalog and all storage folders intact. |
 | **Checksum mismatch** | Do not open the file. Download the same version again from the [official release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest). If a fresh copy still fails, report the version and package name privately. |
 | Linux reports a missing Qt platform plugin | Check [Ubuntu dependencies](docs/BUILD.md#ubuntu-dependencies). Extract the entire TAR.GZ on a local filesystem with permissions and links intact. |
 

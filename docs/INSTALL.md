@@ -27,8 +27,8 @@ before opening or extracting it.
 
 > [!IMPORTANT]
 > **Upgrading an existing virtual drive?** Back up the files and save a
-> current recovery kit first. Install 0.5.0 on both computers. Starting a
-> resumable transfer or storing extra copies upgrades the catalog to
+> current recovery kit first. Install 0.5.0 on every computer. Starting a
+> resumable transfer, importing a folder or storing extra copies upgrades the catalog to
 > format 3. **0.4.0 cannot reopen it.** Read the [upgrade steps](#upgrade).
 
 ## Choose what to try first

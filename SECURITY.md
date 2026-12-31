@@ -92,7 +92,7 @@ See [what each computer can see](docs/PRIVACY.md#wireless-locations).
 ### Before changing where data lives
 
 Back up the files and save a current kit before using [0.5.0 storage tools](docs/STORAGE-TOOLS.md).
-The first resumable job or extra block copy upgrades the catalog to
+Starting a resumable transfer, importing a folder or storing an extra block copy upgrades the catalog to
 [format 3](docs/INSTALL.md#what-changes-for-an-existing-library). Version
 0.4.0 cannot open it.
 

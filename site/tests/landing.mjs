@@ -322,6 +322,7 @@ for (const mobile of [false, true]) {
     const downloads = page.getByRole('region', { name: 'Downloads' })
     const warning = downloads.locator('#upgrade')
     assert.ok(await warning.isVisible())
+    assert.match(await warning.textContent(), /resumable transfer, importing a folder or storing extra copies/)
     assert.match(await warning.textContent(), /0\.4\.0 cannot reopen it/)
     assert.ok(await warning.evaluate(el => el.getBoundingClientRect().bottom <=
       document.querySelector('.packages').getBoundingClientRect().top))

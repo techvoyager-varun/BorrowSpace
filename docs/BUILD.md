@@ -27,8 +27,8 @@ published downloads. The release checksums apply to GitHub's four packages.
 
 > [!IMPORTANT]
 > Test in a separate account with disposable files. A normal launch uses
-> your account's existing library. Saving a resumable transfer or an extra
-> block copy upgrades the catalog to [format 3](INSTALL.md#what-changes-for-an-existing-library),
+> your account's existing library. Starting a resumable transfer, importing a
+> folder or storing extra copies upgrades the catalog to [format 3](INSTALL.md#what-changes-for-an-existing-library),
 > which 0.4.0 cannot open.
 
 ## App names in current builds

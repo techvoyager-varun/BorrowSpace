@@ -67,8 +67,8 @@ Keep backups of your files and preserve the original `pool.sqlite`.
 ### If the library includes computers
 
 1. Use [0.5.0](INSTALL.md#upgrade) on each computer. Wireless locations
-   require at least format 2. Catalogs with resumable jobs or extra
-   copies use format 3, which 0.4.0 cannot open. Keep working catalogs intact.
+   require at least format 2. Resumable jobs, folder imports and extra
+   copies require format 3, which 0.4.0 cannot open. Keep working catalogs intact.
 2. If your file list still appears, select the original computer in
    **Storage → Reconnect**. Match its **Storage ID** on the host, paste
    a fresh invitation and choose **Connect**. Repeat for other offline
