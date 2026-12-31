@@ -7,10 +7,10 @@ import time
 import unicodedata
 from threading import Lock
 
+from .file_view import FileView
 from .pool import relay
 from .pool.blocks import BLOCK
 from .pool.mount import _MAC, _WINDOWS, _callback, _MountProcess, _WorkerControl
-from .wireless.access import Access
 
 
 class FileMount(_MountProcess):
@@ -18,7 +18,7 @@ class FileMount(_MountProcess):
 
     _request_code = b"F"
 
-    def __init__(self, bridge: Access):
+    def __init__(self, bridge: FileView):
         super().__init__()
         self._file = bridge
 
@@ -45,7 +45,7 @@ class _OneFile(_WorkerControl):
         self.path = path
         self._channel = channel
         # Revalidate the portable leaf name and length inside the worker.
-        self._file = Access(name, size, channel.read_range)
+        self._file = FileView(name, size, channel.read_range)
         self._modified = time.time_ns()
         self._lock = Lock()
         self._stopping = False
