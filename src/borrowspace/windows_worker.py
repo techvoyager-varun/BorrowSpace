@@ -32,10 +32,15 @@ def serve(path, channel, name, size):
         while channel.wait_close():
             try:
                 view.close()
-            except OSError:
+            except ViewerBusy:
                 # A viewer still has the document open. Keep the registration
                 # alive until the user closes that viewer and retries.
                 channel.send(b"B")
+            except OSError:
+                # An unrelated file or a changed placeholder cannot be
+                # removed by waiting for the viewer. End the session so the
+                # parent can report the retained folder instead of looping.
+                break
             else:
                 channel.send(b"S")
                 acknowledged = True

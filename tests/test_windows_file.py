@@ -52,6 +52,17 @@ def test_orphaned_worker_retries_only_verified_locks(monkeypatch):
     assert {call.args[0] for call in delay.call_args_list} == {1, 2, 4, 8, 10}
 
 
+def test_worker_only_requests_retry_for_a_real_viewer_lock(tmp_path, monkeypatch):
+    view = Mock()
+    view.close.side_effect = [win.ViewerBusy(), OSError("changed"), OSError("changed")]
+    monkeypatch.setattr(windows_worker, "WindowsFile", Mock(return_value=Mock(start=lambda: view)))
+    channel = Mock()
+    channel.wait_close.side_effect = [True, True]
+    with pytest.raises(OSError, match="changed"):
+        windows_worker.serve(tmp_path / "Borrow Space", channel, "one.txt", 6)
+    assert [call.args[0] for call in channel.send.call_args_list] == [b"R", b"B"]
+
+
 @pytest.mark.parametrize("problem", [None, "identity", "space", "short", "offline"])
 def test_fetch_bounds_identity_disk_reserve_and_failure_status(monkeypatch, problem):
     free = SimpleNamespace(free=win._RESERVE + 4 * BLOCK)
