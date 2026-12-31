@@ -81,6 +81,10 @@ class Mount:
                 raise RuntimeError("This mount has already started or closed.")
             program, env = _programs()
             env["RCLONE_HTTP_URL"] = self._root_url
+            # Ubuntu 24.04 ships rclone 1.60, which rejects --max-buffer-memory.
+            # Older builds ignore the environment option. Keep the per-file
+            # read buffer and disk cache disabled explicitly on every version.
+            env["RCLONE_MAX_BUFFER_MEMORY"] = "8M"
             self._parent = Path(tempfile.mkdtemp(prefix="BorrowSpace-"))
             self.path = self._parent / "File"
             try:
@@ -100,7 +104,6 @@ class Mount:
                     "--buffer-size=0",
                     "--vfs-read-chunk-size=1M",
                     "--vfs-read-chunk-size-limit=1M",
-                    "--max-buffer-memory=8M",
                     "--contimeout=3s",
                     "--timeout=15s",
                     "--retries=1",

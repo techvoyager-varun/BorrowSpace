@@ -20,6 +20,11 @@ Install the preview on both computers to try it with backed-up files.
 | Safer writes | The app checks block sizes against the available space before importing and keeps the previous revision if an edit fails before commit. |
 | Compatibility | Adding a computer upgrades that library to a format that requires 0.4.0. Keep a current library backup and independent file backups. Local-only libraries keep their original format. |
 
+**Mount fixes** · On Linux, unmounting gives the driver time to finish
+closing the last file. **Open as folder** also works with rclone builds
+that lack the newer memory-limit flag. On WSL, use a
+[current rclone release](docs/WIRELESS.md#open-as-folder).
+
 ## [0.3.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.3.0) · 31 December 2026
 
 **One file can now span several local drives.** A video larger than either

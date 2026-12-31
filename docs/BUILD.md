@@ -120,8 +120,10 @@ uv run --frozen python -m borrowspace --wireless-smoke-test
 The wireless check starts a loopback-only host in a temporary directory,
 stores synthetic bytes through TLS, reads across a block boundary and
 returns the host space. It requires neither Wi-Fi nor a mount driver.
-The [optional mount test](../tests/test_wireless_mount.py) uses a locally
-installed rclone and driver when `BORROWSPACE_TEST_MOUNT=1`.
+The [read-only folder tests](../tests/test_wireless_mount.py) use a locally
+installed rclone and driver when `BORROWSPACE_TEST_MOUNT=1`. Ubuntu CI
+enables them for both a whole wireless file and a split virtual file.
+Use a [current build on WSL](WIRELESS.md#open-as-folder).
 
 The offline smoke test renders the sample screen and moves a generated
 file out and back in a temporary folder. It also imports the file into a

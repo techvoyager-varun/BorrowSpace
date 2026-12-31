@@ -56,7 +56,11 @@ def test_lifecycle_and_private_environment(tools):
     env = options["env"]
     assert env["RCLONE_HTTP_URL"] == URL
     assert all("PROXY" not in key.upper() for key in env)
-    assert [key for key in env if key.startswith("RCLONE_")] == ["RCLONE_HTTP_URL"]
+    assert not any(flag.startswith("--max-buffer-memory") for flag in args)
+    assert {key: env[key] for key in env if key.startswith("RCLONE_")} == {
+        "RCLONE_HTTP_URL": URL,
+        "RCLONE_MAX_BUFFER_MEMORY": "8M",
+    }
     assert (item.path / "example.txt").is_file()
     process.terminate.side_effect = lambda: (item.path / "example.txt").unlink()
     item.close()
@@ -184,3 +188,36 @@ def test_real_mount_seeks_over_loopback_tls_and_disconnects(tmp_path, monkeypatc
     assert process.poll() is not None
     assert not drive.path.exists() and not drive.path.parent.exists()
     assert reader.closed and not reader.cache
+
+
+@pytest.mark.skipif(
+    os.environ.get("BORROWSPACE_TEST_MOUNT") != "1",
+    reason="Set BORROWSPACE_TEST_MOUNT=1 with rclone and a mount driver installed.",
+)
+def test_read_only_folder_for_one_mixed_virtual_file(tmp_path):
+    from borrowspace.pool.blocks import BLOCK, OVERHEAD
+    from borrowspace.pool.store import Pool
+    from borrowspace.wireless.access import Access
+    from borrowspace.wireless.peer import Host, PoolPeer
+
+    root = tmp_path.resolve()
+    pool = Pool(root / "index.sqlite")
+    pool.add_drive(root, limit=BLOCK + OVERHEAD)
+    data = os.urandom(3 * BLOCK + 27)
+    with ExitStack() as stack:
+        host = stack.enter_context(closing(Host(root, "127.0.0.1", loopback=True).start()))
+        peer = stack.enter_context(closing(PoolPeer.connect(host.invite, loopback=True)))
+        pool.add_wireless(peer)
+        item = pool.write(pool.create("First trip #1.mp4"), 0, data)
+        assert item.drives == 2
+        reader = stack.enter_context(closing(pool.reader(item)))
+        link = stack.enter_context(closing(Access(item.name, item.size, reader.read).start()))
+        folder = stack.enter_context(closing(mount.Mount(link.root_url).start()))
+        with (folder.path / item.name).open("rb") as file:
+            for offset in (item.size - 128, BLOCK - 51, 0, 2 * BLOCK):
+                file.seek(offset)
+                assert file.read(128) == data[offset : offset + 128]
+        with pytest.raises(OSError):
+            (folder.path / item.name).write_bytes(b"read only")
+        pool.verify(item)
+    assert not folder.path.exists() and not reader.cache
