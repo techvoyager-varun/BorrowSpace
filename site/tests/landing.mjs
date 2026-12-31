@@ -96,9 +96,21 @@ test('Download checker stays hidden if a package link belongs to a different rel
     return route.fulfill({ response, body })
   })
   await page.goto(base)
-  assert.ok(await page.getByRole('link', { name: /Watch the walkthrough/ }).isVisible())
+  assert.ok(await page.getByRole('link', { name: /Watch the Open with demo/ }).isVisible())
   assert.ok(await page.locator('#verify').isHidden())
   await checkStorage(page)
+})
+
+test('The Open with walkthrough has an MP4 fallback without JavaScript', async t => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 640 } })
+  t.after(() => page.close())
+  await page.goto(server.resolvedUrls.local[0])
+  for (const label of ['Watch the Open with demo (MP4)', 'Download the Open with demo (MP4)']) {
+    const fallback = page.getByRole('link', { name: label })
+    assert.equal(await fallback.getAttribute('href'), './open-with.mp4')
+    assert.ok(await fallback.isVisible())
+  }
+  assert.ok(await page.locator('#open-with .watch').isHidden())
 })
 
 for (const mobile of [false, true]) {
@@ -114,8 +126,6 @@ for (const mobile of [false, true]) {
     const recording = base + 'demo.mp4'
     const virtualRecording = base + 'virtual-drive.mp4'
     const wifiRecording = base + 'wireless-drive.mp4'
-    const offlineRecording = base + 'offline.mp4'
-    const overviewRecording = base + 'overview.mp4'
     let watching = null
     // Refuse unexpected traffic before it leaves the browser. Also surface
     // CSP violations, which Chrome can block before a request is made.
@@ -186,8 +196,8 @@ for (const mobile of [false, true]) {
     assert.equal(await version.getAttribute('href'), project + '/releases/tag/v' + pkg.version)
     assert.equal((await version.innerText()).trim(), 'v' + pkg.version)
     assert.ok(await page.getByText('Unsigned x64 EXE', { exact: true }).isVisible())
-    const preview = page.getByRole('link', { name: /Watch the walkthrough/ })
-    assert.equal(await preview.getAttribute('href'), '#overview-demo')
+    const preview = page.getByRole('link', { name: /Watch the Open with demo/ })
+    assert.equal(await preview.getAttribute('href'), '#open-with-demo')
     assert.ok(await preview.isVisible())
     const overview = page.getByRole('region', { name: 'Where’s that file?' })
     const playOverview = overview.getByRole('button', { name: /Play walkthrough/ })
@@ -249,6 +259,9 @@ for (const mobile of [false, true]) {
     await page.waitForURL('**/BorrowSpace/#open-with')
     const viewers = page.getByRole('region', { name: 'Open with your apps' })
     assert.ok(await viewers.getByText('New in ' + pkg.version).isVisible())
+    const playOpenWith = viewers.getByRole('button', { name: /Play Open with demo/ })
+    assert.ok(await playOpenWith.locator('img').evaluate(image => image.complete &&
+      image.naturalWidth === 1600 && image.naturalHeight === 900))
     assert.deepEqual(await viewers.getByRole('link').evaluateAll(links => links.map(a => a.getAttribute('href'))), [
       '#virtual-drive', '#wireless', project + '/blob/main/docs/USING-FILES.md#open-with',
     ])
@@ -275,6 +288,17 @@ for (const mobile of [false, true]) {
     const virtual = page.getByRole('region', { name: 'Virtual drive' })
     const virtualGuide = project + '/blob/main/docs/VIRTUAL-DRIVE.md'
     assert.equal(await virtual.getByRole('link', { name: 'Setup guide' }).getAttribute('href'), project + '/blob/main/docs/WIRELESS-DRIVE.md')
+    await virtual.getByRole('link', { name: 'Before or after starting a download?' }).click()
+    await page.waitForURL('**/BorrowSpace/#file-downloads')
+    const transfers = virtual.getByRole('region', { name: 'When to use Borrow Space' })
+    for (const label of ['Files → Transfers → Download', 'Save as', 'Mount drive', 'Unmount', 'other closed files',
+      'Files → Add files', 'Verify', 'Open with…']) {
+      assert.ok(await transfers.getByText(label, { exact: true }).isVisible(), label)
+    }
+    assert.match(await transfers.innerText(), /can’t take over another app’s partial file/)
+    assert.deepEqual(await transfers.getByRole('link').evaluateAll(links => links.map(a => a.getAttribute('href'))), [
+      project + '/blob/main/docs/TRANSFERS.md#which-links-work', virtualGuide + '#writable-mounts', '#how', '#open-with',
+    ])
     await virtual.getByRole('link', { name: 'Using three or more computers?' }).click()
     await page.waitForURL('**/BorrowSpace/#more-computers')
     const hosts = virtual.getByRole('region', { name: 'Three computers, one file' })
@@ -510,74 +534,64 @@ for (const mobile of [false, true]) {
     await page.waitForFunction(() => !document.querySelector('#wireless-drive-demo video').hasAttribute('src'))
     assert.notEqual(new URL(page.url()).hash, '#wireless-drive-demo')
 
-    const travel = page.locator('#offline-demo')
-    const travelVideo = travel.locator('video')
-    assert.equal(await travelVideo.getAttribute('src'), null)
-    assert.ok(!requests.includes(offlineRecording), 'Only an explicit action can load the offline MP4')
-    watching = offlineRecording
-    if (mobile) {
-      await page.goto('about:blank')
-      await page.goto(base + '#offline-demo')
-    } else {
-      await trigger.click()
+    // Poster previews, incoming video links and the hero link share one player.
+    for (const [name, opener, close, seconds, tolerance] of [
+      ['offline', trigger, 'Close offline demo', 59.1, 0.05],
+      ['overview', playOverview, 'Close overview', 38.5, 0.1],
+      ['open-with', preview, 'Close Open with demo', 24, 0.05],
+    ]) {
+      const hash = '#' + name + '-demo'
+      const player = page.locator(hash)
+      const clip = player.locator('video')
+      assert.equal(await clip.getAttribute('src'), null)
+      if (name === 'open-with') {
+        assert.equal(await playOpenWith.locator('small').textContent(), '0:' + seconds)
+        assert.equal(await preview.locator('span').textContent(), seconds + 's')
+      }
+      watching = base + name + '.mp4'
+      assert.ok(!requests.includes(watching), 'Never preload ' + name + '.mp4')
+      if (mobile) {
+        await page.goto('about:blank')
+        await page.goto(base + hash)
+      } else {
+        await opener.click()
+      }
+      await player.waitFor()
+      const download = player.getByRole('link', { name: 'Download MP4' })
+      assert.equal(await download.getAttribute('href'), './' + name + '.mp4')
+      assert.equal(await clip.getAttribute('poster'), './' + name + '.webp')
+      await page.waitForFunction(selector => {
+        const video = document.querySelector(selector)
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+        return video.error || (video.videoWidth > 0 && (reduced || video.currentTime > 0))
+      }, hash + ' video')
+      assert.ok(requests.includes(watching))
+      assert.ok(await clip.evaluate(v => v.controls && !v.error && v.videoWidth === 1600 && v.videoHeight === 900))
+      assert.ok(Math.abs(await clip.evaluate(v => v.duration) - seconds) < tolerance, name + ' duration')
+      assert.equal(await clip.evaluate(v => v.paused), mobile)
+      assert.ok(await player.evaluate(node => {
+        const box = node.getBoundingClientRect()
+        return node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight
+          && box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+      }))
+      if (name === 'open-with') {
+        const description = await clip.getAttribute('aria-describedby')
+        const steps = await player.locator('#' + description).textContent()
+        for (const word of ['PDF', 'Unmount', 'VLC', 'Direct stream', 'Close link']) assert.ok(steps.includes(word))
+      }
+      await player.getByRole('button', { name: close }).click()
+      await player.waitFor({ state: 'hidden' })
+      await page.waitForFunction(selector => !document.querySelector(selector).hasAttribute('src'), hash + ' video')
+      assert.ok(await clip.evaluate(v => v.paused))
+      assert.notEqual(new URL(page.url()).hash, hash)
+      if (name === 'offline') continue
+      const poster = name === 'open-with' ? playOpenWith : playOverview
+      await poster.press('Enter')
+      await player.waitFor()
+      await page.keyboard.press('Escape')
+      await player.waitFor({ state: 'hidden' })
+      assert.ok(await poster.evaluate(button => document.activeElement === button))
     }
-    await travel.waitFor()
-    assert.equal(await travel.getByRole('link', { name: 'Download MP4' }).getAttribute('href'), './offline.mp4')
-    assert.equal(await travelVideo.getAttribute('poster'), './offline.webp')
-    await page.waitForFunction(() => {
-      const video = document.querySelector('#offline-demo video')
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-      return video.error || (video.videoWidth > 0 && (reduced || video.currentTime > 0))
-    })
-    assert.ok(requests.includes(offlineRecording))
-    assert.ok(await travelVideo.evaluate(v => v.controls && !v.error && v.videoWidth === 1600 &&
-      v.videoHeight === 900 && Math.abs(v.duration - 59.1) < 0.05))
-    assert.equal(await travelVideo.evaluate(v => v.paused), mobile)
-    assert.ok(await travel.evaluate(node => {
-      const box = node.getBoundingClientRect()
-      return node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight
-        && box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
-    }))
-    await travel.getByRole('button', { name: 'Close offline demo' }).click()
-    await travel.waitFor({ state: 'hidden' })
-    await page.waitForFunction(() => !document.querySelector('#offline-demo video').hasAttribute('src'))
-    assert.notEqual(new URL(page.url()).hash, '#offline-demo')
-    const latest = page.locator('#overview-demo')
-    const latestVideo = latest.locator('video')
-    assert.equal(await latestVideo.getAttribute('src'), null)
-    assert.ok(!requests.includes(overviewRecording), 'Never preload the 0.6.0 walkthrough')
-    watching = overviewRecording
-    if (mobile) {
-      await page.goto('about:blank')
-      await page.goto(base + '#overview-demo')
-    } else {
-      await preview.click()
-    }
-    await latest.waitFor()
-    assert.equal(await latest.getByRole('link', { name: 'Download MP4' }).getAttribute('href'), './overview.mp4')
-    assert.equal(await latestVideo.getAttribute('poster'), './overview.webp')
-    await page.waitForFunction(() => {
-      const video = document.querySelector('#overview-demo video')
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-      return video.error || (video.videoWidth > 0 && (reduced || video.currentTime > 0))
-    })
-    assert.ok(requests.includes(overviewRecording))
-    assert.ok(await latestVideo.evaluate(v => v.controls && !v.error && v.videoWidth === 1600 &&
-      v.videoHeight === 900 && Math.abs(v.duration - 38.5) < 0.1))
-    assert.equal(await latestVideo.evaluate(v => v.paused), mobile)
-    assert.ok(await latest.evaluate(node => {
-      const rect = node.getBoundingClientRect()
-      return node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight
-        && rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
-    }))
-    await latest.getByRole('button', { name: 'Close overview' }).click()
-    await latest.waitFor({ state: 'hidden' })
-    await page.waitForFunction(() => !document.querySelector('#overview-demo video').hasAttribute('src'))
-    assert.notEqual(new URL(page.url()).hash, '#overview-demo')
-    await playOverview.click()
-    await latest.waitFor()
-    await page.keyboard.press('Escape')
-    await latest.waitFor({ state: 'hidden' })
     await checkStorage(page)
     assert.deepEqual(errors, [])
   })

@@ -232,7 +232,7 @@ h2 { font-size: clamp(48px, 4.5vw, 68px); line-height: 1.06; letter-spacing: -.0
 .watch svg { color: var(--orange) }
 .watch span { border-left: 1px solid var(--rule); padding-left: .72em; color: var(--muted); font-size: .9em }
 
-/* Both walkthroughs include short instructions for people without video. */
+/* Walkthroughs include short instructions for people without video. */
 .offline { border-bottom: 1px solid var(--rule) }
 .travel { display: grid; grid-template-columns: 40% 54%; gap: 6%; align-items: center }
 .travel h2 { margin: 14px 0 22px; font-size: clamp(39px, 4vw, 63px) }
@@ -240,12 +240,11 @@ h2 { font-size: clamp(48px, 4.5vw, 68px); line-height: 1.06; letter-spacing: -.0
 .travel p + p { margin-top: 14px }
 .travel strong { font-weight: 600; color: var(--ink) }
 .travel .guide-link { margin-top: 19px }
-#open-with .travel { margin-bottom: 32px }
+#open-with .travel { row-gap: clamp(32px, 4vw, 56px); margin-bottom: 32px }
 #open-with details:first-of-type { border-top: 1px solid var(--rule) }
 #open-with details p { max-width: 75ch }
-.viewers { margin: 0 }
+.viewers { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 4%; margin: 0 }
 .viewers div { position: relative; padding-left: clamp(58px, 5vw, 78px) }
-.viewers div + div { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--rule) }
 .viewers dt { font: 750 clamp(18px, 1.48vw, 23px)/1.36 var(--title); letter-spacing: -.035em }
 .viewers .diagram { position: absolute; left: 0; width: clamp(35px, 3.2vw, 48px); height: auto; stroke-width: 2 }
 .viewers dd { margin: 6px 0 0; color: var(--body); font-size: clamp(16px, 1.2vw, 18px); text-wrap: pretty }
@@ -289,18 +288,18 @@ h2 { font-size: clamp(48px, 4.5vw, 68px); line-height: 1.06; letter-spacing: -.0
 
 /* Split planner. Track marks are percentages. The handle moves in whole GB. */
 .faq.virtual { border-top: 0; border-bottom: 1px solid var(--rule) }
-.more-hosts { display: block; width: fit-content; margin-top: 12px; color: var(--body); text-decoration: underline; text-underline-offset: 3px }
-.more-hosts:hover { color: #b63610 }
-.hosts { padding-block: 28px; border-bottom: 1px solid var(--rule) }
-.hosts h3 { margin: 0 0 12px }
-.hosts p { font-size: clamp(16px, 1.24vw, 18px); color: var(--body); text-wrap: pretty }
-.hosts p + p { margin-top: 12px }
-.hosts figure { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-block: 23px }
-.hosts figure > * { border-top: 12px solid var(--ink); padding-top: 9px; color: var(--body); font-size: clamp(14px, 1.2vw, 17px) }
-.hosts figure > :first-child { border-color: var(--orange) }
-.hosts figure > :last-child { border-color: #81867a }
-.hosts strong { color: var(--ink); font-weight: 600 }
-.hosts figure strong { display: block; font: 760 clamp(18px, 1.6vw, 23px)/1.3 var(--title); letter-spacing: -.035em }
+.setup-link { display: block; width: fit-content; margin-top: 12px; color: var(--body); text-decoration: underline; text-underline-offset: 3px }
+.setup-link:hover { color: #b63610 }
+.setup-note { padding-block: 28px; border-bottom: 1px solid var(--rule) }
+.setup-note h3 { margin: 0 0 12px }
+.setup-note p { font-size: clamp(16px, 1.24vw, 18px); color: var(--body); text-wrap: pretty }
+.setup-note p + p { margin-top: 12px }
+.setup-note figure { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-block: 23px }
+.setup-note figure > * { border-top: 12px solid var(--ink); padding-top: 9px; color: var(--body); font-size: clamp(14px, 1.2vw, 17px) }
+.setup-note figure > :first-child { border-color: var(--orange) }
+.setup-note figure > :last-child { border-color: #81867a }
+.setup-note strong { color: var(--ink); font-weight: 600 }
+.setup-note figure strong { display: block; font: 760 clamp(18px, 1.6vw, 23px)/1.3 var(--title); letter-spacing: -.035em }
 .walkthroughs { display: grid; justify-items: start; gap: 10px; margin-top: 22px }
 .walkthroughs .watch { width: min(100%, 255px); justify-content: start }
 .walkthroughs .watch span { margin-left: auto }
@@ -512,8 +511,8 @@ summary:hover::after, details[open] summary::after { color: #c3380b }
 details[open] summary::after { background-size: 100% 2px, 0 0 }
 details p { margin: 0 6% 14px 0; overflow-wrap: anywhere }
 details p:last-child { margin-bottom: 28px }
-details a, .download-options p a, .travel p a, .pairing a { text-decoration: underline; text-underline-offset: 3px }
-details a:hover, .download-options p a:hover, .travel p a:hover, .pairing a:hover { color: #b63610 }
+details a, .download-options p a, .travel p a, .setup-note a { text-decoration: underline; text-underline-offset: 3px }
+details a:hover, .download-options p a:hover, .travel p a:hover, .setup-note a:hover { color: #b63610 }
 code { font-size: .91em; color: var(--ink) }
 footer { padding-block: 33px 38px; border-top: 1px solid var(--rule) }
 footer .brand { font-size: 21px }
@@ -548,6 +547,8 @@ footer .brand { font-size: 21px }
   .state { display: flex; align-items: center; gap: 14px; grid-column: 1/-1; border: 0; padding: 0; margin-bottom: 18px }
   .state strong { font-size: 15px }
   .meter { gap: 8px }
+  .viewers { grid-template-columns: 100%; row-gap: 22px }
+  .viewers div + div { padding-top: 22px; border-top: 1px solid var(--rule) }
   .faq { grid-template-columns: 29% 1fr }
   .virtual { grid-template-columns: 35% 1fr }
   .virtual .watch { padding-inline: .7em }
@@ -599,7 +600,7 @@ footer .brand { font-size: 21px }
   .preview-link:not([hidden]) { font-size: 15px; margin-top: 8px }
   .virtual h2 { font-size: clamp(40px, 8.4vw, 50px) }
   .split { width: 100%; margin-top: 22px }
-  .more-hosts { width: 100%; margin-top: 4px }
+  .setup-link { width: 100%; margin-top: 4px }
   .downloads > div:first-child, .faq > div:first-child {
     display: flex;
     justify-content: space-between;

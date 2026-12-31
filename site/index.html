@@ -83,11 +83,11 @@
             </a>
             <a class="upgrade-link" href="#upgrade">Upgrading?</a>
           </div>
-          <a class="preview-link" href="#overview-demo" aria-haspopup="dialog" hidden>
+          <a class="preview-link" href="#open-with-demo" aria-haspopup="dialog" hidden>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 18 10 4 18Z" fill="currentColor"/></svg>
-            Watch the walkthrough <span>39s</span>
+            Watch the Open with demo <span>24s</span>
           </a>
-          <noscript><a href="./overview.mp4">Watch the 0.6.0 walkthrough</a></noscript>
+          <noscript><a href="./open-with.mp4">Watch the Open with demo (MP4)</a></noscript>
         </div>
         <figure class="model" id="stack" aria-label="Three stacked drives. The orange drive moves files to the white and graphite drives in this simulation.">
           <div class="registration" aria-hidden="true"></div>
@@ -127,6 +127,14 @@
               Open with guide <svg class="arrow" aria-hidden="true"><use href="#external"/></svg>
             </a>
           </div>
+          <figure>
+            <button class="watch film" type="button" aria-controls="open-with-demo" aria-haspopup="dialog" hidden>
+              <img src="./open-with.webp" alt="" width="1600" height="900">
+              <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 18 10 4 18Z" fill="currentColor"/></svg>Play Open with demo <small>0:24</small></span>
+            </button>
+            <noscript><a href="./open-with.mp4">Download the Open with demo (MP4)</a></noscript>
+            <figcaption>Choose a PDF reader and stream a video with VLC. This 0.7.0 walkthrough simulates storage and app launches.</figcaption>
+          </figure>
           <dl class="viewers">
             <div>
               <dt>
@@ -298,7 +306,8 @@
           <a class="guide-link" href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/WIRELESS-DRIVE.md">
             Setup guide <svg class="arrow" aria-hidden="true"><use href="#external"/></svg>
           </a>
-          <a class="more-hosts" href="#more-computers">Using three or more computers?</a>
+          <a class="setup-link" href="#file-downloads">Before or after starting a download?</a>
+          <a class="setup-link" href="#more-computers">Using three or more computers?</a>
           <figure class="split">
             <figcaption>
               <span class="micro">Two locations</span>
@@ -342,10 +351,16 @@
             <li class="wifi-step">On the second computer, open <strong>Wireless</strong>. Allow <span id="host-cap">16 GB</span>, choose <strong>Share space</strong> and pick a private folder. Send the single-use invitation privately to your laptop.</li>
             <li class="wifi-step">Back in Storage on the laptop, set the limit to <span id="wifi-cap">16 GB</span>. Choose <strong>Add computer</strong>, paste the invitation within 10 minutes and connect. Compare the Storage ID on both screens.</li>
             <li id="usb-step" hidden>Connect your USB drive. Set the next limit to <span id="usb-cap">16 GB</span> and choose <strong>Add folder</strong> again. Pick a private folder on the USB drive.</li>
-            <li>In <strong>Tools → New file placement</strong>, select <strong>Spread across locations</strong> for this example. Choose <strong>Files → Transfers</strong> for resumable imports or supported public HTTPS downloads. For a one-time transfer, use <strong>Files → Download</strong> or <strong>Add files</strong>.</li>
-            <li>Choose <strong>Verify</strong>, then <a href="#open-with">Open with…</a> to pick an installed app. For supported media and PDFs, you can also use <strong>Open in browser</strong>. Keep the temporary link private and choose <strong>Close link</strong> when finished.</li>
+            <li>In <strong>Tools → New file placement</strong>, select <strong>Spread across locations</strong> for this example. Check <strong>Available</strong> before starting your download or import.</li>
           </ol>
-          <section class="hosts" id="more-computers" aria-labelledby="hosts-title">
+          <section class="setup-note" id="file-downloads" aria-labelledby="file-downloads-title">
+            <h3 id="file-downloads-title">When to use Borrow Space</h3>
+            <p><strong>Before downloading.</strong> Choose <strong>Files → Transfers → Download</strong>. Paste a direct public HTTPS link that works without sign-in or cookies. The server must supply a file size and a strong version tag (ETag). <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/TRANSFERS.md#which-links-work">Resuming</a> also needs byte ranges. For a one-time download with a known size, use <strong>Files → Download</strong>.</p>
+            <p><strong>Need a browser?</strong> Install the <a href="https://github.com/techvoyager-varun/BorrowSpace/blob/main/docs/VIRTUAL-DRIVE.md#writable-mounts">filesystem driver</a> and choose <strong>Mount drive</strong> first. In the browser’s <strong>Save as</strong> dialog, select the mounted drive. Resume support depends on the browser. Wait for the download to finish and close the file before choosing <strong>Unmount</strong>.</p>
+            <p><strong>Already downloading elsewhere?</strong> Borrow Space can’t take over another app’s partial file. Leave it in place. If space is tight, pause the download and use <a href="#how">Make space</a> on a separate folder of <strong>other closed files</strong> you’ve backed up. Resume in the original app.</p>
+            <p><strong>After downloading.</strong> If the file is in your usual Downloads folder, close it and choose <strong>Files → Add files</strong>. The original stays in place. Once the file is in Virtual drive, select it and choose <strong>Verify</strong>, then <a href="#open-with">Open with…</a> or <strong>Open in browser</strong> for supported media and PDFs.</p>
+          </section>
+          <section class="setup-note" id="more-computers" aria-labelledby="hosts-title">
             <h3 id="hosts-title">Three computers, one file</h3>
             <p>Your laptop owns the library and opens the file. Two desktops can lend space at the same time. For example, a <strong>24 GB</strong> video could use about <strong>8 GB</strong> on each computer.</p>
             <figure aria-label="Example distribution of a 24 GB file across three computers">
@@ -597,7 +612,7 @@
           <details>
             <summary>Can one file span several computers and drives?</summary>
             <p>Yes. Install Borrow Space 0.7.0 on every computer. Open <a href="#virtual-drive">Virtual drive</a> on the laptop and <strong>Wireless → Share space</strong> on each computer lending space. Follow the <a href="#more-computers">three-computer example</a>. By default, each part has one location. Keep separate backups.</p>
-            <p>Start the download inside Borrow Space. A normal browser download still goes to your usual folder. The separate <strong>Make space</strong> and <strong>Wireless → Connect</strong> workflows keep files whole.</p>
+            <p>Start the download in Borrow Space or select the mounted drive in your browser. See <a href="#file-downloads">when to use Borrow Space</a> if the download has already started. The separate <strong>Make space</strong> and <strong>Wireless → Connect</strong> workflows keep files whole.</p>
           </details>
           <details>
             <summary>What happens to my originals?</summary>
@@ -626,6 +641,18 @@
         </div>
       </section>
     </main>
+    <dialog class="recording wide" id="open-with-demo" aria-labelledby="open-with-recording-title">
+      <header>
+        <h2 id="open-with-recording-title">Open with</h2>
+        <a href="./open-with.mp4" download>Download MP4</a>
+        <button type="button" aria-label="Close Open with demo" autofocus>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 3 14 14M3 17 17 3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </header>
+      <div class="sr-only" id="open-with-walkthrough">This silent walkthrough simulates storage and app launches. In Virtual drive, open Files and select Trip/Map.pdf. Choose Open with, pick Adobe Acrobat Reader and tick Always use this app for PDFs in Borrow Space. Choose Open to read the file. Close the PDF in the reader before choosing Unmount. Select Trip/Bay.mp4 and choose Open with again. Pick VLC marked Direct stream. Close the video in VLC before choosing Close link in Borrow Space.</div>
+      <video controls muted playsinline preload="metadata" poster="./open-with.webp" aria-label="Open with, silent video" aria-describedby="open-with-walkthrough"></video>
+      <p role="status" hidden>Playback unavailable. Download the MP4 to watch it on your device.</p>
+    </dialog>
     <dialog class="recording wide" id="overview-demo" aria-labelledby="overview-recording-title">
       <header>
         <h2 id="overview-recording-title">Overview</h2>
