@@ -164,7 +164,7 @@ def test_worker_checkpoints_reach_disk_before_returning(tmp_path):
         j.begin(session)
         assert observer.has_active()
         with j.connect() as first:
-            assert first.execute("PRAGMA synchronous").fetchone() == (2,)
+            assert first.execute("PRAGMA synchronous").fetchone() == (3,)  # EXTRA
         with j.connect() as second:
             assert first is second
         j.record(session.id, 0, replace(session.moves[0], issue="paused"))

@@ -11,6 +11,8 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from uuid import uuid4
 
+from . import transfer
+
 
 @dataclass(frozen=True)
 class Move:
@@ -106,7 +108,9 @@ class Journal:
     @contextmanager
     def _open(self):
         with closing(sqlite3.connect(self.path, timeout=10)) as db:
-            db.execute("PRAGMA synchronous=FULL")
+            # In rollback mode also sync the directory after journal removal.
+            # A lost digest commit can otherwise strand a published copy.
+            db.execute("PRAGMA synchronous=EXTRA")
             if sys.platform == "darwin":
                 db.execute("PRAGMA fullfsync=ON")
             db.execute("PRAGMA foreign_keys=ON")
@@ -153,6 +157,14 @@ class Journal:
             db.execute("BEGIN IMMEDIATE")
             if db.execute("SELECT 1 FROM jobs WHERE phase!='done'").fetchone():
                 raise ValueError("Finish restoring the active session first.")
+            # On first launch the application directory may itself be new.
+            # SQLite syncs entries inside it, not its name in its parent.
+            # Retry on each new job, leaving reads and recovery independent.
+            if os.name == "posix":
+                folder = self.path.absolute().parent
+                transfer._sync_dir(folder)
+                if not folder.is_mount():
+                    transfer._sync_dir(folder.parent)
             db.execute(
                 "INSERT INTO jobs VALUES(?,?,?,?)",
                 (session.id, session.created, json.dumps(header), session.phase),

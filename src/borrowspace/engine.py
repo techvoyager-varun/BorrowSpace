@@ -199,8 +199,10 @@ def _prepare(job, key, home):
     else:
         # The recovery map may have been published just before an interruption.
         transfer._sync_dir(home)
-    if index.stat().st_size != len(data) or index.read_bytes() != data:
+    info = index.lstat()
+    if info.st_size != len(data) or index.read_bytes() != data:
         raise Conflict(f"The recovery map in {home} differs from this session.")
+    return transfer._identity(info)
 
 
 def _cleanup(job):
@@ -517,12 +519,12 @@ class _Transfer:
         with self.map_lock:
             if key not in self.maps:
                 try:
-                    _prepare(self.job, key, home)
-                    self.maps[key] = ""
+                    self.maps[key] = _prepare(self.job, key, home)
                 except (OSError, ValueError) as exc:
                     self.maps[key] = str(exc) or type(exc).__name__
-            if self.maps[key]:
+            if isinstance(self.maps[key], str):
                 raise Conflict(self.maps[key])
+            return self.maps[key]
 
     def _claim(self, target, size, key):
         disk = storage.volume(target.parent)
@@ -574,9 +576,15 @@ class _Transfer:
                     or storage.volume_key(dst.parent) != m.volume
                 ):
                     raise Conflict("A drive changed during transfer.")
+                if not restore:
+                    # Keep the full map comparison once per volume, but catch
+                    # removal or replacement before retiring each original.
+                    info = _stat(dst.parent.parent / INDEX)
+                    if info is None or transfer._identity(info) != map_identity:
+                        raise Conflict("The recovery map changed during transfer. Check the drive.")
 
             if not restore:
-                self._ensure_map(m.volume, dst.parent.parent)
+                map_identity = self._ensure_map(m.volume, dst.parent.parent)
             a, b = (dst, src) if restore else (src, dst)
             if not _stat(a):
                 if not m.digest or not _stat(b):
