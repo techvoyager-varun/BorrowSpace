@@ -99,6 +99,8 @@ h1 span { color: var(--orange) }
   color: var(--body);
   text-wrap: pretty;
 }
+.lede a { text-decoration: underline; text-underline-offset: .2em; text-decoration-color: var(--orange) }
+.lede a:hover { color: #b63610 }
 .actions { display: flex; align-items: stretch; gap: 12px }
 .button {
   display: inline-flex;
@@ -215,13 +217,68 @@ h2 { font-size: clamp(48px, 4.5vw, 68px); line-height: 1.06; letter-spacing: -.0
 .watch { border-color: #acaea4; min-height: 48px; font-size: 16px; padding-inline: 1.2em }
 .watch:hover { background-color: #ebeae2; border-color: #82857c }
 .watch svg { color: var(--orange) }
+.watch span { border-left: 1px solid var(--rule); padding-left: .72em; color: var(--muted); font-size: .9em }
 
-/* Fit the recording's 4:3 frame and the playback controls on short screens. */
-body:has(#demo[open]) { overflow: hidden }
-#demo {
+/* A 20 GB example. Each square of the track represents one GB. */
+.faq.virtual { border-top: 0; border-bottom: 1px solid var(--rule) }
+.virtual .watch { margin-top: 24px }
+.split {
+  width: min(100%, 345px);
+  margin-top: clamp(38px, 4.5vw, 76px);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.split figcaption, .split-values { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem }
+.split figcaption strong { font: 700 1.1em/1.3 var(--title); letter-spacing: -.03em }
+.split-track { --share: 25%; height: 50px; position: relative; margin: 7px 0 }
+.split-track::before {
+  content: '';
+  position: absolute;
+  inset: 11px 0;
+  background: linear-gradient(to right, var(--orange) var(--share), var(--ink) var(--share));
+  mask-image: linear-gradient(90deg, #000 calc(100% - 2px), transparent 0);
+  mask-size: 5% 100%;
+}
+#share {
+  appearance: none;
+  position: absolute;
+  inset: 0 auto;
+  left: calc(5% - 10px);
+  width: calc(90% + 20px);
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  cursor: ew-resize;
+}
+#share::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 42px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: linear-gradient(var(--muted),var(--muted)) center/2px 12px no-repeat var(--paper);
+}
+#share::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 20px;
+  height: 42px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: linear-gradient(var(--muted),var(--muted)) center/2px 12px no-repeat var(--paper);
+}
+.split-values span:last-child { text-align: right }
+.split-values strong { display: block; margin-top: 3px; font: 750 1.7em/1.15 var(--title); letter-spacing: -.04em }
+.split-values #laptop { color: #b63610 }
+#split-help { margin-top: 18px; color: var(--muted); line-height: 1.42; text-wrap: pretty }
+
+/* Fit each recording and the native playback controls on short screens. */
+body:has(.recording[open]) { overflow: hidden }
+.recording {
+  --aspect: 4 / 3;
   color: var(--ink);
   background: var(--paper);
-  width: min(1152px, 100% - 24px, max(290px, (94dvh - 56px) * 4 / 3));
+  width: min(1280px, 100% - 24px, max(290px, (94dvh - 56px) * var(--aspect)));
   max-width: calc(100% - 24px);
   max-height: calc(100dvh - 24px);
   padding: 0;
@@ -229,18 +286,19 @@ body:has(#demo[open]) { overflow: hidden }
   border-radius: 10px;
   box-shadow: 0 14px 80px #0004;
 }
-#demo::backdrop { background: #141510c9 }
-#demo header { display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 20px }
-#demo h2 { margin-right: auto; font-size: 19px; letter-spacing: -.035em }
-#demo a { font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px }
-#demo a:hover { color: #b63610 }
-#demo button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 6px }
-#demo button:hover { background: #e8e7df }
-#demo button:focus-visible { outline-offset: -3px }
-#demo svg { width: 18px }
-#demo video { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: calc(100dvh - 80px); background: #111 }
-#demo:has(p:not([hidden])) video { display: none }
-#demo p { padding: 12px 20px }
+.recording.wide { --aspect: 16 / 9 }
+.recording::backdrop { background: #141510c9 }
+.recording header { display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 20px }
+.recording h2 { margin-right: auto; font-size: 19px; letter-spacing: -.035em }
+.recording a { font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px }
+.recording a:hover { color: #b63610 }
+.recording button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 6px }
+.recording button:hover { background: #e8e7df }
+.recording button:focus-visible { outline-offset: -3px }
+.recording svg { width: 18px }
+.recording video { display: block; width: 100%; aspect-ratio: var(--aspect); max-height: calc(100dvh - 80px); background: #111 }
+.recording:has(p:not([hidden])) video { display: none }
+.recording p { padding: 12px 20px }
 
 .steps {
   list-style: none;
@@ -363,6 +421,10 @@ footer .brand { font-size: 21px }
   .state strong { font-size: 15px }
   .meter { gap: 8px }
   .faq { grid-template-columns: 29% 1fr }
+  .virtual { grid-template-columns: 35% 1fr }
+  .virtual .watch { padding-inline: .7em }
+  .virtual h2 { font-size: 4.85vw }
+  .split { font-size: 14px }
 }
 
 @media (max-width: 740px) {
@@ -390,9 +452,9 @@ footer .brand { font-size: 21px }
   h2 { font-size: clamp(40px, 8.4vw, 50px) }
   .guide-title { gap: 10px }
   .guide-title .watch { font-size: 14px; min-height: 44px; padding-inline: .75em; gap: .4em }
-  #demo header { padding-inline: 14px 6px; gap: 8px }
-  #demo h2 { font-size: 16px }
-  #demo a { font-size: 13px }
+  .recording header { padding-inline: 14px 6px; gap: 8px }
+  .recording h2 { font-size: 16px }
+  .recording a { font-size: 13px }
   .steps { grid-template-columns: 100%; row-gap: 32px; margin-top: 36px }
   .steps li { display: grid; grid-template-columns: min(19vw, 88px) 1fr; gap: 9px clamp(16px, 4vw, 25px) }
   .diagram { width: 100%; height: auto; grid-row: span 2 }
@@ -400,6 +462,9 @@ footer .brand { font-size: 21px }
   .pairing { padding-right: 0 }
   h3 { font-size: 21px; margin: 0 }
   .downloads, .faq { grid-template-columns: 100%; gap: 28px }
+  .virtual .watch { margin-top: 10px }
+  .virtual h2 { font-size: clamp(40px, 8.4vw, 50px) }
+  .split { width: 100%; margin-top: 22px }
   .downloads > div:first-child, .faq > div:first-child {
     display: flex;
     justify-content: space-between;
@@ -415,6 +480,9 @@ footer .brand { font-size: 21px }
   details p { margin-right: 0 }
   footer { flex-direction: column; gap: 16px; padding-block: 28px }
   .foot-links { font-size: 14px; gap: clamp(14px, 5vw, 24px); flex-wrap: wrap; justify-content: center }
+}
+@media (max-width: 580px) {
+  nav a[href="#virtual-drive"] { display: none }
 }
 @media (max-width: 475px) {
   nav a[href="#how"] span { display: none }

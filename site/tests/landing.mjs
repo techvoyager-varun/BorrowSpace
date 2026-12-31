@@ -90,7 +90,8 @@ for (const mobile of [false, true]) {
     const errors = []
     const requests = []
     const recording = base + 'demo.mp4'
-    let watching = false
+    const virtualRecording = base + 'virtual-drive.mp4'
+    let watching = null
     // Refuse unexpected traffic before it leaves the browser. Also surface
     // CSP violations, which Chrome can block before a request is made.
     await page.route('**/*', route => {
@@ -98,7 +99,7 @@ for (const mobile of [false, true]) {
       const url = request.url()
       requests.push(url)
       const staticAsset = staticTypes.includes(request.resourceType()) || url === base + 'icon.svg'
-        || (watching && url === recording && request.resourceType() === 'media')
+        || (url === watching && request.resourceType() === 'media')
       if (staticAsset && url.startsWith(base) && !new URL(url).search && request.method() === 'GET') {
         return route.continue()
       }
@@ -190,6 +191,36 @@ for (const mobile of [false, true]) {
       assert.ok(await fallback.isVisible())
       assert.ok(!requests.some(url => url.includes('/sculpture-')))
     }
+    const splitLink = mobile
+      ? page.getByRole('link', { name: 'one file across several drives' })
+      : page.getByRole('navigation').getByRole('link', { name: 'Virtual drive' })
+    await splitLink.click()
+    await page.waitForURL('**/BorrowSpace/#virtual-drive')
+    const virtual = page.getByRole('region', { name: 'Virtual drive' })
+    const virtualGuide = project + '/blob/main/docs/VIRTUAL-DRIVE.md'
+    assert.equal(await virtual.getByRole('link', { name: 'Virtual drive guide' }).getAttribute('href'), virtualGuide)
+    assert.deepEqual(await virtual.locator('.split-values strong').allTextContents(), ['5 GB', '15 GB'])
+    const share = virtual.getByRole('slider')
+    for (const [key, laptop] of [['Home', 1], ['ArrowRight', 2], ['End', 19], ['ArrowLeft', 18]]) {
+      await share.press(key)
+      assert.deepEqual(await virtual.locator('.split-values strong').allTextContents(), [laptop + ' GB', (20 - laptop) + ' GB'])
+      assert.equal(await share.getAttribute('aria-valuetext'), laptop + ' GB on the laptop and ' + (20 - laptop) + ' GB on the external drive')
+    }
+    for (const topic of await virtual.locator('details').all()) {
+      await topic.locator('summary').click()
+      assert.ok(await topic.locator('p').first().isVisible())
+    }
+    const tip = virtual.locator('#split-tip')
+    assert.match(await tip.textContent(), /external drive limit to 2 GB/)
+    await share.fill('10')
+    assert.match(await tip.textContent(), /over 10 GB on each drive/)
+    await share.fill('5')
+    assert.match(await tip.textContent(), /laptop limit to 5 GB/)
+    for (const label of ['Add folder', 'Files → Download', 'Open in browser', 'Storage → Change limit', 'Recovery → Back up library', 'Mount drive']) {
+      assert.ok(await virtual.getByText(label, { exact: true }).isVisible())
+    }
+    assert.equal(await virtual.getByRole('link', { name: 'Check driver requirements' }).getAttribute('href'), virtualGuide + '#writable-mounts')
+    await checkWidth()
     await page.getByRole('navigation').getByRole('link', { name: 'Wireless' }).click()
     await page.waitForURL('**/BorrowSpace/#wireless')
     const wireless = page.getByRole('region', { name: 'Wireless' })
@@ -248,7 +279,8 @@ for (const mobile of [false, true]) {
     const setupGuide = page.getByRole('link', { name: 'Windows setup guide' })
     assert.equal(await setupGuide.getAttribute('href'), project + '/blob/main/docs/INSTALL.md#windows')
     assert.ok(await page.getByText('Borrow Space.exe', { exact: true }).isVisible())
-    assert.ok(await page.getByText('BorrowSpace.exe', { exact: true }).isVisible())
+    assert.ok(await page.getByText('Guide → Add to Applications', { exact: true }).isVisible())
+    assert.equal(await page.getByText('BorrowSpace.exe', { exact: true }).count(), 0)
     await checkWidth()
     // Chrome can revalidate the favicon on hash navigation with routing enabled.
     assert.deepEqual(requests.slice(initialRequests).filter(url => url !== base + 'icon.svg'), [])
@@ -257,7 +289,7 @@ for (const mobile of [false, true]) {
     assert.equal(await video.getAttribute('src'), null)
     assert.ok(!requests.includes(recording), 'The MP4 must wait for an explicit open')
 
-    watching = true
+    watching = recording
     if (mobile) {
       // Simulate an incoming README link, with playback left to the viewer.
       await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -288,6 +320,37 @@ for (const mobile of [false, true]) {
     await page.waitForFunction(() => !document.querySelector('#demo video').hasAttribute('src'))
     assert.ok(await video.evaluate(v => v.paused))
     assert.notEqual(new URL(page.url()).hash, '#demo')
+
+    const driveDialog = page.locator('#virtual-drive-demo')
+    const driveVideo = driveDialog.locator('video')
+    assert.equal(await driveVideo.getAttribute('src'), null)
+    assert.ok(!requests.includes(virtualRecording), 'Opening the original demo must not request the second video')
+    watching = virtualRecording
+    if (mobile) {
+      await page.goto(base + '#virtual-drive-demo')
+    } else {
+      await virtual.getByRole('button', { name: /Watch the video/ }).click()
+    }
+    await driveDialog.waitFor()
+    assert.equal(await driveDialog.getByRole('link', { name: 'Download MP4' }).getAttribute('href'), './virtual-drive.mp4')
+    await page.waitForFunction(() => {
+      const video = document.querySelector('#virtual-drive-demo video')
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+      return video.error || (video.videoWidth > 0 && (reduced || video.currentTime > 0))
+    })
+    assert.ok(requests.includes(virtualRecording))
+    assert.ok(await driveVideo.evaluate(v => v.controls && !v.error && v.videoWidth === 1600 && v.videoHeight === 900))
+    assert.equal(await driveVideo.evaluate(v => v.paused), mobile)
+    assert.ok(await driveDialog.evaluate(node => {
+      const box = node.getBoundingClientRect()
+      return node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight
+        && box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+    }))
+    await driveDialog.getByRole('button', { name: 'Close walkthrough' }).click()
+    await driveDialog.waitFor({ state: 'hidden' })
+    await page.waitForFunction(() => !document.querySelector('#virtual-drive-demo video').hasAttribute('src'))
+    assert.ok(await driveVideo.evaluate(v => v.paused))
+    assert.notEqual(new URL(page.url()).hash, '#virtual-drive-demo')
     await checkStorage(page)
     assert.deepEqual(errors, [])
   })

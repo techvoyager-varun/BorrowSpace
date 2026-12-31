@@ -7,10 +7,7 @@ const action = button.querySelector('span')
 const status = document.querySelector('#status')
 const announcement = document.querySelector('#announcement')
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-const recording = document.querySelector('#demo')
-const watch = document.querySelector('.watch')
-const video = recording.querySelector('video')
-const playbackError = recording.querySelector('[role="status"]')
+const recordings = Array.from(document.querySelectorAll('dialog.recording'))
 const meters = Array.from(simulation.querySelectorAll('.meter'), meter => ({
   number: meter.querySelector('strong span'),
   track: meter.querySelector('.track'),
@@ -26,7 +23,7 @@ let frame = 0
 // The static image and controls work without Three.js. Load it only once
 // the illustration is in view and the browser can use the animation.
 function refreshModel() {
-  const animate = !recording.open && !reduced.matches && !navigator.connection?.saveData
+  const animate = !recordings.some(dialog => dialog.open) && !reduced.matches && !navigator.connection?.saveData
   if (sculpture) {
     model.classList.toggle('ready', animate)
     sculpture.setVisible(animate && inView)
@@ -109,9 +106,32 @@ function toggleMove() {
 button.hidden = false
 button.addEventListener('click', toggleMove)
 
-function showRecording() {
+// This illustration is an estimate. It never reads the visitor's storage.
+const share = document.querySelector('#share')
+const laptop = document.querySelector('#laptop')
+const external = document.querySelector('#external-drive')
+const tip = document.querySelector('#split-tip')
+function updateShare() {
+  const gb = share.valueAsNumber
+  laptop.textContent = gb + ' GB'
+  external.textContent = (20 - gb) + ' GB'
+  const [smaller, larger] = gb < 10 ? ['laptop', 'external drive'] : ['external drive', 'laptop']
+  tip.textContent = gb === 10
+    ? 'For an even split, allow a little over 10 GB on each drive.'
+    : 'For this example, set the ' + smaller + ' limit to ' + Math.min(gb, 20 - gb) +
+      ' GB and allow a little over ' + Math.max(gb, 20 - gb) + ' GB on the ' + larger + '.'
+  share.parentElement.style.setProperty('--share', gb * 5 + '%')
+  share.setAttribute('aria-valuetext', gb + ' GB on the laptop and ' + (20 - gb) + ' GB on the external drive')
+}
+share.hidden = false
+document.querySelector('#split-help').hidden = false
+share.addEventListener('input', updateShare)
+updateShare()
+
+function showRecording(recording) {
   if (recording.open) return
-  playbackError.hidden = true
+  const video = recording.querySelector('video')
+  recording.querySelector('[role="status"]').hidden = true
   recording.showModal()
   refreshModel()
   // Attaching the source only here keeps the MP4 out of normal page loads.
@@ -123,30 +143,39 @@ function showRecording() {
 }
 
 function followFragment() {
-  if (location.hash === '#demo') showRecording()
-  else if (recording.open) recording.close()
+  const selected = recordings.find(dialog => location.hash === '#' + dialog.id)
+  for (const dialog of recordings) {
+    if (dialog !== selected && dialog.open) dialog.close()
+  }
+  if (selected) showRecording(selected)
 }
 
-watch.hidden = false
-watch.addEventListener('click', showRecording)
-recording.querySelector('button').addEventListener('click', () => recording.close())
-video.addEventListener('error', () => { playbackError.hidden = false })
-recording.addEventListener('close', () => {
-  if (recording.open) return
-  video.pause()
-  video.removeAttribute('src')
-  video.load()
-  if (location.hash === '#demo') {
-    history.replaceState(history.state, '', location.pathname + location.search)
-  }
-  refreshModel()
-})
+for (const recording of recordings) {
+  const watch = document.querySelector('.watch[aria-controls="' + recording.id + '"]')
+  const video = recording.querySelector('video')
+  watch.hidden = false
+  watch.addEventListener('click', () => showRecording(recording))
+  recording.querySelector('button').addEventListener('click', () => recording.close())
+  video.addEventListener('error', () => { recording.querySelector('[role="status"]').hidden = false })
+  recording.addEventListener('close', () => {
+    if (recording.open) return
+    video.pause()
+    video.removeAttribute('src')
+    video.load()
+    if (location.hash === '#' + recording.id) {
+      history.replaceState(history.state, '', location.pathname + location.search)
+    }
+    refreshModel()
+  })
+}
 window.addEventListener('hashchange', followFragment)
 followFragment()
 
 reduced.addEventListener('change', () => {
   refreshModel()
-  if (reduced.matches && recording.open) video.pause()
+  if (reduced.matches) {
+    for (const dialog of recordings) if (dialog.open) dialog.querySelector('video').pause()
+  }
   if (reduced.matches && frame) {
     cancelAnimationFrame(frame)
     finish()
