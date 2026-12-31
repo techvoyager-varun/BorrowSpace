@@ -21,6 +21,7 @@ from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontDatabase,
     QFontMetrics,
     QImage,
     QPainter,
@@ -39,13 +40,13 @@ from borrowspace.widgets import ASSETS
 from borrowspace.window import Window
 
 ROOT = Path(__file__).resolve().parents[1]
-MOVIE = ROOT / "site/public/virtual-drive.mp4"
-PREVIEW = ROOT / "docs/images/virtual-drive.gif"
 WIDTH, HEIGHT, FPS, DURATION = 1600, 900, 30, 21.4
 APP = QRectF(454, 60, 1100, 780)
 ORANGE = "#ff663b"
 WHITE = "#f6f6f2"
 MUTED = "#c7c9bf"
+LAPTOP_LIMIT, HOST_LIMIT = 5 * GB, 16 * GB
+STORAGE_ID = "a1b2c3d4" * 4
 VIDEO = SimpleNamespace(
     name="Coastal walk.mp4",
     id="video",
@@ -309,6 +310,13 @@ def inside(p, frame):
 
 
 class Walkthrough:
+    stem = "virtual-drive"
+    duration = DURATION
+    chapter = staticmethod(chapter)
+    pool_type = ExamplePool
+    cursor_start = QPointF(1130, 570)
+    cursor_fade = 20.04
+
     def __init__(self, drive):
         self.drive = drive
         self.moves = []
@@ -320,8 +328,8 @@ class Walkthrough:
         d = self.drive
         return point(w, d, APP, x, y)
 
-    def wait(self):
-        d = self.drive
+    def wait(self, panel=None):
+        d = panel or self.drive
         deadline = time.monotonic() + 8
         while d.job and time.monotonic() < deadline:
             QApplication.processEvents()
@@ -334,14 +342,16 @@ class Walkthrough:
         self.wait()
         self.shots.append((t, duration, image(self.drive), overlay))
 
-    def wireless_still(self):
+    def wireless_still(self, target):
         """Show a fictional Storage panel without a real host, invitation or network."""
         self.wait()
         d = self.drive
         d.resize(938, 656)
-        d.limit.setValue(15)
-        local = Drive("1" * 32, Path("C:/Laptop space"), 5 * GB, 0, 5 * GB, True, "local")
-        remote = Drive("2" * 32, None, 15 * GB, 0, 15 * GB, True, WIRELESS + "a1b2c3d4" * 4)
+        d.limit.setValue(HOST_LIMIT / GB)
+        local = Drive(
+            "1" * 32, Path("C:/Laptop space"), LAPTOP_LIMIT, 0, LAPTOP_LIMIT, True, "local"
+        )
+        remote = Drive("2" * 32, None, HOST_LIMIT, 0, HOST_LIMIT, True, WIRELESS + STORAGE_ID)
         with patch.object(d.pool, "drives", return_value=[local, remote]):
             d.refresh(
                 "Computer connected. Back up your updated library in Recovery.", drive_id=remote.id
@@ -349,7 +359,7 @@ class Walkthrough:
             self.wait()
         d.tabs.button(1).clearFocus()
         assert d.locations.selected() == remote and d.connection.isVisible()
-        if not image(d).save(str(PREVIEW.with_name("wireless-drive.png"))):
+        if not image(d).save(str(target)):
             raise OSError("Failed to render wireless-drive.png")
 
     def move(self, start, end, point, click=False):
@@ -440,7 +450,7 @@ class Walkthrough:
         self.move(19.7, 20.25, self.pt(d.back_up, 1.22, 1.32))
 
     def cursor(self, p, t):
-        position = QPointF(1130, 570)
+        position = QPointF(self.cursor_start)
         pulse = 0
         for start, end, target in sorted(self.moves, key=lambda x: x[0]):
             if t < start:
@@ -451,7 +461,7 @@ class Walkthrough:
                 1 - k
             )
         p.save()
-        p.setOpacity(ease((t - 1.42) / 0.28) * (1 - ease((t - 20.04) / 0.26)))
+        p.setOpacity(ease((t - 1.42) / 0.28) * (1 - ease((t - self.cursor_fade) / 0.26)))
         p.translate(position)
         for ts in self.clicks:
             if 0 <= t - ts < 0.4:
@@ -478,7 +488,7 @@ class Walkthrough:
         p = QPainter(canvas)
         try:
             p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-            chapter(p, t)
+            self.chapter(p, t)
             p.save()
             mask = QPainterPath()
             mask.addRoundedRect(APP, 21, 21)
@@ -523,7 +533,7 @@ class Walkthrough:
             str(movie),
         ]
         with subprocess.Popen(FFMPEG + args, stdin=subprocess.PIPE) as encoder:
-            for n in range(round(DURATION * FPS)):
+            for n in range(round(self.duration * FPS)):
                 frame = self.frame(n / FPS)
                 encoder.stdin.write(frame.constBits())
         if encoder.returncode:
@@ -531,19 +541,32 @@ class Walkthrough:
 
 
 def animated_preview(movie, preview):
-    filters = (
-        "fps=10,scale=960:-1:flags=lanczos,split[a][b];"
-        "[a]palettegen[p];[b][p]paletteuse=dither=none:diff_mode=rectangle"
+    """Compute a shared palette first so FFmpeg needn't buffer the whole film in RAM."""
+    scale = "fps=10,scale=960:-1:flags=lanczos"
+    palette = preview.with_suffix(".palette.png")
+    source = FFMPEG + ["-protocol_whitelist", "file", "-f", "mov", "-i", str(movie)]
+    subprocess.run(
+        source
+        + [
+            "-vf",
+            scale + ",palettegen",
+            "-frames:v",
+            "1",
+            "-update",
+            "1",
+            str(palette),
+        ],
+        check=True,
     )
     subprocess.run(
-        FFMPEG
+        source
         + [
             "-i",
-            str(movie),
+            str(palette),
             "-filter_complex_threads",
             "2",
             "-filter_complex",
-            filters,
+            f"[0:v]{scale}[v];[v][1:v]paletteuse=dither=none:diff_mode=rectangle",
             "-loop",
             "0",
             str(preview),
@@ -552,52 +575,86 @@ def animated_preview(movie, preview):
     )
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--wireless-still", action="store_true", help="Only render wireless-drive.png"
-    )
-    args = parser.parse_args()
-    if os.name != "nt" or os.environ.get("QT_QPA_PLATFORM") == "offscreen":
-        raise SystemExit("Use Qt's Windows platform for system fonts.")
+def capture(film_type, folder, *, still=None):
+    if os.name != "nt":
+        raise SystemExit("Render the walkthrough on Windows with Segoe UI installed.")
     app = QApplication([])
+    if app.platformName() == "offscreen":
+        # The Qt offscreen backend on Windows does not discover system fonts.
+        fonts = Path(os.environ["WINDIR"]) / "Fonts"
+        for name in ("segoeui", "seguisb", "segoeuib", "seguisym", "consola"):
+            if QFontDatabase.addApplicationFont(str(fonts / f"{name}.ttf")) < 0:
+                raise SystemExit(f"Missing Windows font {name}.ttf.")
     app.setStyle("Fusion")
     app.setPalette(QPalette(app.style().standardPalette()))
     app.setFont(QFont("Segoe UI", 10))
     with (
-        tempfile.TemporaryDirectory() as scratch,
         patch.object(storage, "list_volumes", return_value=[]),
-        patch.object(dialog, "Pool", ExamplePool),
+        patch.object(dialog, "Pool", film_type.pool_type),
     ):
-        folder = Path(scratch)
         window = Window(Journal(folder / "journal.sqlite"), animate=False)
         window.setAttribute(Qt.WA_DontShowOnScreen)
         drive = dialog.VirtualDrive(window)
         drive.resize(880, 624)
         floating(drive)
-        film = Walkthrough(drive)
-        if args.wireless_still:
-            film.wireless_still()
+        film = film_type(drive)
+        try:
+            if still is not None:
+                film.wireless_still(still)
+                return
+            film.scenes()
+            film.wait()
+            assert drive.pages.currentIndex() == 2 and not drive.bridge
+            assert film.shots == sorted(film.shots, key=lambda item: item[0])
+        finally:
             drive.reject()
             window.close()
             app.processEvents()
-            return
-        film.scenes()
-        film.wait()
-        assert drive.pages.currentIndex() == 2
-        drive.reject()
-        window.close()
-        app.processEvents()
+        film.render(folder / f"{film.stem}.mp4")
 
-        # Finish encoding both files before replacing the tracked media.
-        movie = folder / MOVIE.name
-        preview = folder / PREVIEW.name
-        film.render(movie)
+
+def main(film_type=Walkthrough, description=__doc__):
+    sys.addaudithook(offline)
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        help="Write all outputs here instead of the repository media paths",
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--gif-from", type=Path, metavar="MP4", help="Only make the GIF using an existing local MP4"
+    )
+    if film_type is Walkthrough:
+        mode.add_argument(
+            "--wireless-still", action="store_true", help="Only render wireless-drive.png"
+        )
+    args = parser.parse_args()
+    images = args.output_dir or ROOT / "docs/images"
+    movies = args.output_dir or ROOT / "site/public"
+    if args.output_dir:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as scratch:
+        folder = Path(scratch)
+        if getattr(args, "wireless_still", False):
+            still = folder / "wireless-drive.png"
+            capture(film_type, folder, still=still)
+            (images / still.name).write_bytes(still.read_bytes())
+            return
+        if args.gif_from:
+            movie = args.gif_from.resolve()
+            if not movie.is_file() or movie.suffix.lower() != ".mp4":
+                parser.error("--gif-from requires a local MP4 file.")
+        else:
+            capture(film_type, folder)
+            movie = folder / f"{film_type.stem}.mp4"
+        preview = folder / f"{film_type.stem}.gif"
         animated_preview(movie, preview)
-        MOVIE.write_bytes(movie.read_bytes())
-        PREVIEW.write_bytes(preview.read_bytes())
+        # Finish encoding before replacing any tracked media.
+        if not args.gif_from:
+            (movies / movie.name).write_bytes(movie.read_bytes())
+        (images / preview.name).write_bytes(preview.read_bytes())
 
 
 if __name__ == "__main__":
-    sys.addaudithook(offline)
     main()
