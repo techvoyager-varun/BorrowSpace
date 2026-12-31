@@ -64,11 +64,18 @@ Each file needs a verified copy of every part. A kit contains keys and
 the storage map, without the actual file data or unfinished jobs.
 Keep backups of your files and preserve the original `pool.sqlite`.
 
+### If a device failed
+
+If the catalog still opens, check **Virtual drive → Overview**. Select the
+unavailable location and use **Replace device** to preview what can be
+rebuilt. Read the [replacement guide](BALANCE.md#replace-a-missing-device)
+before retiring anything. A kit cannot recreate missing file bytes.
+
 ### If the library includes computers
 
-1. Use [0.5.0](INSTALL.md#upgrade) on each computer. Wireless locations
+1. Use [0.6.0](INSTALL.md#upgrade) on each computer. Wireless locations
    require at least format 2. Resumable jobs, folder imports and extra
-   copies require format 3, which 0.4.0 cannot open. Keep working catalogs intact.
+   copies require format 3, which 0.4.0 cannot open. Mounted folders require format 4. Keep working catalogs intact.
 2. If your file list still appears, select the original computer in
    **Storage → Reconnect**. Match its **Storage ID** on the host, paste
    a fresh invitation and choose **Connect**. Repeat for other offline

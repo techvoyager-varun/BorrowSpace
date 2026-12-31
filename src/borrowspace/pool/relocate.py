@@ -70,7 +70,7 @@ def preview_return(pool, source, destinations, requested=0):
         return _plan(db, _members(db, pool.peers), source, destinations, requested)[0]
 
 
-def _commit(pool, db, drives, steps, tick, done, total):
+def _commit(pool, db, drives, steps, tick, done, total, *, balance_reserve=None):
     staged = []
     keys = {}
     for ident, part, destination in steps:
@@ -83,8 +83,27 @@ def _commit(pool, db, drives, steps, tick, done, total):
         staged.append((ident, part, new))
         done += part.length + OVERHEAD
         tick(done, total)
-    for disk in {p.disk for _, _, p in staged}:
+    # A balance rule may run unattended. Re-read earlier writes before
+    # retiring anything, even when the destination stayed connected.
+    targets = {p.disk for _, _, p in staged}
+    if balance_reserve is not None:
+        for ident, _, new in staged:
+            read_block(keys[ident], ident, new, drives[new.disk])
+            done += new.length + OVERHEAD
+            tick(done, total)
+    for disk in targets:
         confirm_online(drives[disk])
+    if balance_reserve is not None:
+        # The catalog still charges the old location, but physical free
+        # space already includes all staged writes and file allocation.
+        current = _members(db, pool.peers)
+        if any(
+            not current[d].online
+            or current[d].free < balance_reserve
+            or getattr(current[d].peer, "requested_bytes", 0)
+            for d in targets
+        ):
+            raise OSError("A destination needs more space. Review the balance rule again.")
     with pool._verified_change(db):
         for ident, old, new in staged:
             if (

@@ -1,4 +1,4 @@
-"""A private, flat FUSE filesystem backed directly by the encrypted pool.
+"""A private FUSE filesystem backed directly by the encrypted pool.
 
 Run the native driver in a separate process. Two anonymous pipes carry the
 startup parameters, readiness, shutdown signals and encrypted wireless
@@ -26,7 +26,7 @@ from queue import Empty, Queue
 from threading import Condition, Event, Lock, RLock, Thread
 from typing import TYPE_CHECKING
 
-from . import relay
+from . import relay, tree
 
 if TYPE_CHECKING:
     from .store import Item, Pool
@@ -49,9 +49,9 @@ _BUSY = "Close files and downloads on the virtual drive, then try again."
 def _name(path: str) -> str:
     if path == "/":
         raise IsADirectoryError(errno.EISDIR, "Expected a file.")
-    if not path or not path.startswith("/") or path.count("/") != 1 or "\\" in path:
-        raise NotADirectoryError(errno.ENOTDIR, "Use the root of the drive.")
-    if path[1:] in (".", "..") or "\0" in path:
+    if not path or not path.startswith("/") or "\\" in path:
+        raise NotADirectoryError(errno.ENOTDIR, "Expected a drive path.")
+    if any(p in ("", ".", "..") for p in path[1:].split("/")) or "\0" in path:
         raise ValueError
     return path[1:]
 
@@ -99,7 +99,13 @@ class _Files:
         self._started = time.time_ns()
 
     def _lookup(self, path: str) -> Item:
-        return self.pool.lookup(_name(path))
+        name = _name(path)
+        try:
+            return self.pool.lookup(name)
+        except FileNotFoundError:
+            if tree.directory(self.pool, name):
+                raise IsADirectoryError(errno.EISDIR, "Expected a file.") from None
+            raise
 
     def _open(self, item: Item, flags: int) -> int:
         if not item.online:
@@ -116,9 +122,13 @@ class _Files:
 
     @_callback
     def getattr(self, path, fh=None):
-        directory = not fh and path == "/"
+        directory = False
+        if not fh:
+            directory = (
+                ("/", self._started) if path == "/" else tree.directory(self.pool, _name(path))
+            )
         if directory:
-            size, modified = 0, self._started
+            size, modified = 0, directory[1]
         else:
             item = self._handle(fh) if fh else self._lookup(path)
             size, modified = item.size, item.mtime_ns
@@ -137,9 +147,7 @@ class _Files:
 
     @_callback
     def readdir(self, path, fh):
-        if path != "/":
-            raise NotADirectoryError(errno.ENOTDIR, "No subdirectories.")
-        return [".", "..", *(item.name for item in self.pool.items())]
+        return [".", "..", *tree.children(self.pool, "" if path == "/" else _name(path))]
 
     @_callback
     def statfs(self, path):
@@ -156,7 +164,7 @@ class _Files:
 
     @_callback
     def create(self, path, mode, flags=os.O_RDWR):
-        return self._open(self.pool.create(_name(path)), flags)
+        return self._open(self.pool.create(_name(path), nested=True), flags)
 
     @_callback
     def open(self, path, flags):
@@ -217,7 +225,10 @@ class _Files:
 
     @_callback
     def rename(self, old, new):
-        self.pool.rename(self._lookup(old), _name(new))
+        if tree.directory(self.pool, _name(old)):
+            tree.move_directory(self.pool, _name(old), _name(new))
+        else:
+            self.pool.rename(self._lookup(old), _name(new), nested=True)
         return 0
 
     def _can_unlink(self, handles: set[int]) -> bool:
@@ -232,10 +243,36 @@ class _Files:
         self.pool.delete(item)
         return 0
 
-    def mkdir(self, *args):
-        raise OSError(errno.ENOTSUP, "Only regular files at the root are supported.")
+    @_callback
+    def mkdir(self, path, mode):
+        tree.mkdir(self.pool, _name(path))
+        return 0
 
-    link = symlink = mknod = rmdir = mkdir
+    @_callback
+    def rmdir(self, path):
+        tree.rmdir(self.pool, _name(path))
+        return 0
+
+    @_callback
+    def chmod(self, path, mode):
+        # Like a fixed private mount mask, never make a file executable or
+        # share data. Accept copy tools preserving a normal owner's access.
+        expected = stat.S_IMODE(self.getattr(path)["st_mode"])
+        if mode & expected != expected or mode & 0o7000:
+            raise OSError(errno.ENOTSUP, "The drive uses fixed owner-only permissions.")
+        return 0
+
+    @_callback
+    def utimens(self, path, times=None):
+        # File managers and recursive copies often set the source mtime last.
+        mtime = time.time_ns() if times is None else times[1]
+        tree.touch(self.pool, _name(path), mtime)
+        return 0
+
+    def link(self, *args):
+        raise OSError(errno.ENOTSUP, "Links and special files are unsupported.")
+
+    symlink = mknod = link
 
     def stop(self, *, force=False):
         with self._lock:
@@ -428,13 +465,42 @@ def worker() -> int:
         return 1
 
 
+def stable_path(database: Path):
+    return database.absolute().parent / "BorrowSpace-mount" / "Borrow Space"
+
+
+def _private_directory(path: Path):
+    info = path.lstat()
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        or not _WINDOWS
+        and (info.st_uid != os.getuid() or info.st_mode & 0o077)
+        or path.is_mount()
+    ):
+        raise OSError("Choose a private mount directory.")
+
+
+def _fixed_location(database: Path):
+    """Never cover existing content, follow a link or reuse an active mount."""
+    path = stable_path(database)
+    path.parent.mkdir(mode=0o700, exist_ok=True)
+    _private_directory(path.parent)
+    if os.path.lexists(path):
+        _private_directory(path)
+        if _WINDOWS or any(path.iterdir()):
+            raise OSError("The remembered mount location is occupied.")
+    return path
+
+
 class DriveMount:
     """Mount once. Keep the worker alive until all file handles have closed."""
 
     path: Path
 
-    def __init__(self, pool: Pool):
+    def __init__(self, pool: Pool, *, persistent=False):
         self._db = pool.path.absolute()
+        self._persistent = persistent
         self._peers = {
             vault: peer
             for vault, peer in getattr(pool, "peers", {}).items()
@@ -502,10 +568,23 @@ class DriveMount:
             else:
                 env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
                 command.extend(["-P", "-m", "borrowspace.pool.mount"])
-            self.path = Path(tempfile.mkdtemp(prefix="BorrowSpace-")) / "Borrow Space"
+            if self._persistent:
+                try:
+                    self.path = _fixed_location(self._db)
+                except OSError:
+                    raise OSError(
+                        "The saved location is unavailable or occupied. Close other mounts, "
+                        "or disable the fixed location in Mount settings. Keep existing files."
+                    ) from None
+            else:
+                self.path = Path(tempfile.mkdtemp(prefix="BorrowSpace-")) / "Borrow Space"
             try:
                 if not _WINDOWS:
-                    self.path.mkdir(mode=0o700)
+                    self.path.mkdir(mode=0o700, exist_ok=self._persistent)
+                    if self._persistent:
+                        _private_directory(self.path)
+                        if any(self.path.iterdir()):
+                            raise OSError(_HELP)
                 self._process = subprocess.Popen(
                     command,
                     stdin=subprocess.PIPE,
@@ -544,7 +623,9 @@ class DriveMount:
                 self._process.wait(timeout=4)
         # Empty directories only. Never recursively clean a mount point.
         if hasattr(self, "path"):
-            for folder in (self.path, self.path.parent):
+            # A remembered parent remains stable for file manager bookmarks.
+            folders = (self.path,) if self._persistent else (self.path, self.path.parent)
+            for folder in folders:
                 with suppress(OSError):
                     folder.rmdir()
 

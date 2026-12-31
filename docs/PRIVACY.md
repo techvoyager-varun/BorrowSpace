@@ -5,11 +5,13 @@
 
 # Privacy in Borrow Space
 
-**Borrow Space 0.5.0 works offline by default.** Local moves and imports
+**Borrow Space 0.6.0 works offline by default.** Local moves and imports
 to local drives work without a network connection. The app has no sign-in,
 analytics or automatic crash reporting. **Download** contacts the website
 you choose. [Wireless](WIRELESS.md) and [Virtual drive → Add computer](WIRELESS-DRIVE.md)
 connect to a computer you pair on your private network.
+You can opt in to [nearby discovery](#nearby-discovery) and
+[checking for updates](#checking-for-updates) separately.
 
 [Trusted computers](#trusted-computers) are optional for virtual drives. The host must
 start sharing explicitly. While it shows **Waiting**, the paired borrower
@@ -64,11 +66,36 @@ counts and timing. It can stop sharing, delete blocks or refuse access.
 It does not receive your catalog, filenames or file keys through this
 protocol. Keep independent copies of important data.
 
-Read-only access can keep eight verified blocks in memory and request
-the next block while you read. Closing the reader releases its cache.
+Read-only access can keep eight verified blocks in memory. Sequential
+reads can request up to six blocks ahead, depending on recent speed and
+read size. Closing the reader releases its cache.
 The optional mount uses private process pipes to exchange encrypted
 blocks with the desktop app. Your operating system or player can still
 cache the readable contents.
+
+[Mount settings](MOUNT.md) store the chosen mount mode in the library.
+If you opt in, the app can reopen the mount at launch. A recovery kit
+can contain folder names and paths inside the virtual drive. It excludes
+mount preferences. [Automatic balance](BALANCE.md#automatic-balance)
+rules last for one session and can change which devices hold a file.
+
+### Nearby discovery
+
+[Make visible](SHARING.md) advertises a temporary random number, mode and
+port on the selected private network for up to two minutes. Other devices
+can see your address. The announcements contain no invitation, saved
+identity, path, storage ID or key. **Find nearby** listens for announcements
+on UDP port 48621. It keeps results in memory and sends no probes.
+
+When you request an invitation, the two computers exchange fresh public
+certificates directly. Compare all eight groups on both screens. After
+both approvals the host sends the invitation through the verified TLS
+connection. A saved pairing uses discovery only to suggest an address.
+It still verifies the certificates saved on both computers.
+
+**Keep sharing** stops discovery and keeps the current host running after
+the main window closes. The tray or small window can show connection
+status and bytes used. Choose **Stop sharing** there to end access.
 
 ### Trusted computers
 
@@ -153,7 +180,7 @@ Opening **Wireless** lists local network adapters. **Share space** starts
 a listener on the chosen private IPv4 address. **Connect** uses a single-use
 invitation containing that address, a port, a certificate fingerprint and a
 secret. The invitation expires after 10 minutes if unused. A paired connection
-can last longer. There is no public directory or discovery service.
+can last longer. No public directory is involved.
 
 | Location | What stays there | When it changes |
 | --- | --- | --- |
@@ -193,13 +220,23 @@ systems may keep records or contact their own services. **Save a copy** leaves
 a readable file in the folder you choose. Borrow Space does not add that path
 to session history.
 
+## Checking for updates
+
+Manual checks in **Guide** and optional daily checks contact
+`api.github.com` over HTTPS. Release metadata, signatures and packages
+come from GitHub release downloads. GitHub can see the connecting IP
+address, request time and requested files, including the platform when
+you download a package. These requests contain no library records, local
+paths, pairing credentials or file contents. [Learn how updates are verified](APP-UPDATES.md).
+
 ## Website and downloads
 
 The [website demo](https://techvoyager-varun.github.io/BorrowSpace/) uses
 fixed examples. It never opens your files. Reloading resets the simulation.
 The [local move demo](https://techvoyager-varun.github.io/BorrowSpace/#demo),
 [virtual drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo),
-[wireless drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo)
+[wireless drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo),
+[virtual drive overview](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo)
 and [offline walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo)
 are MP4 recordings served from the same site.
 The site serves its own assets and uses no analytics, tracking pixels or app
@@ -220,7 +257,8 @@ You can install and use the app directly from GitHub without visiting the site.
 
 [Desktop tests](../tests/test_privacy.py) check imports, remote file drops
 and Python socket events during startup and a local file transfer.
-[Pairing tests](../tests/test_wireless_peer.py) and [virtual drive reconnection tests](../tests/test_pool_peer.py)
+[Discovery](../tests/test_nearby.py), [background sharing](../tests/test_sharing_ui.py),
+[pairing](../tests/test_wireless_peer.py) and [virtual drive reconnection tests](../tests/test_pool_peer.py)
 use loopback connections. [Mixed library tests](../tests/test_pool_wireless.py)
 check the stored catalog, encrypted objects and recovery process.
 [Trusted sharing tests](../tests/test_trusted_hosts.py) exercise approval,

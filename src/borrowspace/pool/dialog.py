@@ -31,11 +31,13 @@ from ..views import GB
 from ..widgets import amount, box, button, line, row, text
 from ..window import Gigabytes, Worker, picture, short
 from ..wireless.access import _INLINE, Access
-from ..wireless.dialog import confirm
+from ..wireless.dialog import confirm, find_nearby
 from ..wireless.library import _safe_name
 from ..wireless.mount import Mount
-from . import availability, jobs, organize
+from . import availability, jobs, organize, overview
 from .availability_ui import open_check
+from .balance_ui import BalanceController
+from .mount_preferences import Remount
 from .store import Pool, file_capacity
 
 
@@ -187,7 +189,9 @@ class Invitation(QDialog):
         self.code.setMaxLength(160)
         self.code.setAccessibleName("Private invitation")
         self.code.setPlaceholderText("Paste a fresh BS1 invitation")
-        form.addWidget(self.code)
+        self.find = button("Find nearby", self.find_host)
+        self.find.setAutoDefault(False)
+        form.addWidget(row((self.code, 1), self.find))
         form.addWidget(
             text(
                 "Use an invitation from the original computer for each shared folder. "
@@ -208,6 +212,12 @@ class Invitation(QDialog):
         self.code.textChanged.connect(lambda value: self.submit.setEnabled(bool(value.strip())))
         self.code.returnPressed.connect(self.submit.click)
         self.code.setFocus()
+
+    def find_host(self):
+        invitation = find_nearby(self)
+        if invitation:
+            self.code.setText(invitation)
+            self.accept()
 
 
 def _connect(code, vault):
@@ -251,6 +261,7 @@ class VirtualDrive(QDialog):
             QPushButton#delete {color:#9d310f;}
             QPushButton#delete:disabled {color:#858882;}
             QPushButton#delete:hover {background:#ffe8dc;}
+            QPushButton#tab {padding:8px 10px;}
         """)
         self.setWindowTitle(f"Virtual drive · {APP_NAME}")
         self.resize(962, 676)
@@ -276,11 +287,12 @@ class VirtualDrive(QDialog):
         self.pages = QStackedWidget()
         self.tabs = QButtonGroup(self)
         actions = []
-        for index, label in enumerate(("Files", "Storage", "Recovery", "Tools")):
+        for index, label in enumerate(("Files", "Storage", "Recovery", "Tools", "Overview")):
             tab = button(label, lambda i=index: self.pages.setCurrentIndex(i), "tab")
             tab.setCheckable(True)
             self.tabs.addButton(tab, index)
             actions.append(tab)
+        actions.insert(0, actions.pop())
         self.pages.currentChanged.connect(lambda i: self.tabs.button(i).setChecked(True))
         self.mount_button = button("Mount drive", self.mount_drive, "dark", "disk")
         self.mount_button.setToolTip("Open the virtual drive in your file manager")
@@ -300,6 +312,8 @@ class VirtualDrive(QDialog):
         self.storage_page()
         self.recovery_page()
         self.tools_page()
+        self.balancing = BalanceController(self)
+        self.overview = overview.Overview(self)
         root.addWidget(line())
         self.note = text("", "muted", True)
         self.note.setAccessibleName("Virtual drive status")
@@ -316,6 +330,7 @@ class VirtualDrive(QDialog):
         from ..wireless.dialog import Reconnect
 
         self.reconnect = Reconnect(self)
+        self.remount = Remount(self)
         self.refresh(initial=True)
 
     def files_page(self):
@@ -477,7 +492,10 @@ class VirtualDrive(QDialog):
             self.placement.addItem(label, value)
         self.placement.setCurrentIndex(self.placement.findData(self.pool.policy))
         self.placement.activated.connect(self.change_policy)
-        top.addWidget(row(text("New file placement", "strong"), None, self.placement))
+        self.mount_settings = button("Mount settings", lambda: self.remount.configure(), "outline")
+        top.addWidget(
+            row(text("New file placement", "strong"), None, self.placement, self.mount_settings)
+        )
         self.priority_hint = text("", "muted", True)
         top.addWidget(self.priority_hint)
         layout.addWidget(options)
@@ -597,14 +615,17 @@ class VirtualDrive(QDialog):
 
         self.work("Checking computers", check, self.refresh, cancellable=True)
 
-    def refresh(self, message="", *, initial=False, select_id=None, drive_id=None):
+    def refresh(self, message="", *, initial=False, select_id=None, drive_id=None, recovered=False):
         previous = self.locations.selected()
         if drive_id is None and previous:
             drive_id = previous.id
 
         def loaded(snapshot):
-            self.drives, self.items, pending, stale, policy, self.history, paused = snapshot
+            self.drives, self.items, pending, stale, policy, self.history, paused, mapping = (
+                snapshot
+            )
             self.connected = {d.id for d in self.drives if d.online}
+            self.overview.update(mapping, pending, stale, paused)
             self.reconnect.update(self.drives)
             self.access_check.setEnabled(bool(self.items))
             self.tabs.button(3).setText(f"Tools · {paused:,}" if paused else "Tools")
@@ -678,10 +699,10 @@ class VirtualDrive(QDialog):
             self.cleanup_row.setVisible(bool(pending))
             self.select_drive()
             if initial or (not self.drives and self.pages.currentIndex() != 2):
-                self.pages.setCurrentIndex(0 if self.drives else 1)
+                self.pages.setCurrentIndex(4 if self.drives else 1)
             if initial:
                 self.tabs.button(self.pages.currentIndex()).setFocus()
-            if select_id:
+            if select_id or recovered:
                 self.pages.setCurrentIndex(0)
             note = message
             if not note and offline:
@@ -698,6 +719,7 @@ class VirtualDrive(QDialog):
                 note
                 or "Imports leave originals in place. Back up your files and library separately."
             )
+            self.remount.ready()
 
         self.work(
             "Checking drives",
@@ -709,6 +731,7 @@ class VirtualDrive(QDialog):
                 self.pool.policy,
                 availability.history(self.pool),
                 jobs.count(self.pool),
+                overview.members(self.pool),
             ),
             loaded,
             refresh_on_error=False,
@@ -1097,7 +1120,7 @@ class VirtualDrive(QDialog):
         self.work(
             "Recovering library",
             recover,
-            lambda _: self.refresh("Library recovered.", initial=True),
+            lambda _: self.refresh("Library recovered.", initial=True, recovered=True),
             cancellable=True,
         )
 
@@ -1131,7 +1154,7 @@ class VirtualDrive(QDialog):
                         failed.set()
                         raise
 
-                bridge = Access(item.name, item.size, read).start()
+                bridge = Access(item.name.rsplit("/", 1)[-1], item.size, read).start()
                 rollback.callback(bridge.close)
                 mount = Mount(bridge.root_url).start() if as_folder else None
                 rollback.pop_all()
@@ -1143,27 +1166,33 @@ class VirtualDrive(QDialog):
             self.access_ready,
         )
 
-    def mount_drive(self):
+    def mount_drive(self, *, automatic=False):
         warning = ""
         if any(not d.online for d in self.drives):
+            if automatic:
+                return
             warning = (
                 "Only online storage is available. Files marked Offline cannot be opened or "
                 "changed. Unmount before reconnecting.\n\n"
             )
-        if not confirm(
+        if not automatic and not confirm(
             self,
             "Mount for reading and writing?",
             warning
             + "Apps can change or permanently delete your files on this drive. Keep a separate "
-            "backup. It supports individual files only. Some apps need folders or replace files "
-            "when saving and may fail. Close files before unmounting. Continue?",
+            "backup and a current recovery kit. Creating the first folder upgrades this library "
+            "to format 4, which 0.5.0 cannot reopen. Apps that replace files by renaming may "
+            "fail to save. Close files before unmounting. Continue?",
         ):
             return
+        self.remount.pending = False
+        persistent = bool(self.remount.mode)
 
         def start(tick):
             from .mount import DriveMount
 
-            return None, DriveMount(self.pool).start(), None
+            drive = DriveMount(self.pool, persistent=True) if persistent else DriveMount(self.pool)
+            return None, drive.start(), None
 
         self.work("Mounting drive", start, self.access_ready)
 

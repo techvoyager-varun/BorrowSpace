@@ -7,6 +7,46 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
+## [0.6.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.0) · 31 December 2026
+
+**See which files depend on each device.** On your laptop, open
+**Virtual drive → Overview** and select the desktop or a USB drive. You can
+check what would still open without it, free space there or move its
+allocation to another device.
+
+[Download](README.md#downloads) · [Watch the walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo) · [Open MP4](https://techvoyager-varun.github.io/BorrowSpace/overview.mp4) · [Changes since 0.5.0](https://github.com/techvoyager-varun/BorrowSpace/compare/v0.5.0...v0.6.0)
+
+| New in 0.6.0 | What changed |
+| --- | --- |
+| [Overview](README.md#explore-your-library) | See usable capacity across local drives and computers. Filter files by location and name. Check access, review pending transfers or open Recovery. |
+| [Nearby computers](docs/SHARING.md#connect-nearby) | A host can make a share visible for two minutes on a private network. Compare all eight code groups and approve on both devices. Private invitations still work. |
+| [Background sharing](docs/SHARING.md#keep-sharing) | A host can keep a share available after closing the main window. Manage it from the tray, menu bar or a small status window. |
+| [Mount settings and folders](docs/MOUNT.md) | Reuse a mount location and optionally mount at startup once all storage is online. Create, move and rename nested folders. New recovery kits preserve folder paths and empty directories. |
+| [Video streaming](docs/WIRELESS-DRIVE.md#open-a-file) | Sequential playback can fetch up to six blocks ahead within the existing eight-block memory cache. Seeking drops queued reads for the previous position. |
+| [Storage balancing](docs/BALANCE.md) | Pick a free-space goal, allowed destinations and a reserve for each. Run once or enable automatic checks with versioned recovery kits for this session. |
+| [Device replacement](docs/BALANCE.md#replace-a-device) | Switch primary parts, protection copies and paused transfer data to another device. Rebuild a missing location only if every required part has another readable copy. |
+| [Signed app updates](docs/APP-UPDATES.md) | Check GitHub on demand or enable daily checks and temporary downloads. The app verifies the signed checksum list and downloaded package. Installation always asks first. |
+
+### Upgrade and recovery
+
+| Before you… | What to know |
+| --- | --- |
+| Upgrade from 0.5.0 | [Install 0.6.0 manually](docs/INSTALL.md#upgrade) on every computer. Save independent file backups and a current recovery kit. |
+| Create a folder through a writable mount | The first folder upgrades the library to format 4. Versions through 0.5.0 cannot reopen it. Installing alone leaves the existing format intact. |
+| Remove an old drive | Wait for cleanup to finish. Verify files, repeat offline tests and save a new kit away from the old device. Keep original transfer sources until jobs finish. |
+| Rely on update signatures | The [signed checksum list](docs/INSTALL.md#verify-the-download) is separate from operating-system signing. Windows and Linux packages remain unsigned. The Mac build is ad hoc signed without notarization. |
+
+### Data protection
+
+- Balance and replacement read the destination back before switching the
+  storage map. If a versioned kit cannot be published after the switch,
+  old parts stay in place until a fresh kit is saved.
+- A balance rule skips paused transfers, files with extra copies and
+  files with a current offline test. It stops when a required device or
+  the active recovery kit becomes unavailable.
+- Replacement refuses a target that already holds a duplicate of the same
+  part. An offline location with paused transfer data must reconnect first.
+
 ## [0.5.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.5.0) · 31 December 2026
 
 **Take files with you.** Check which files will still open when a computer

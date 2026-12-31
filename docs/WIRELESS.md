@@ -7,7 +7,7 @@
 
 Use a second computer as temporary storage. Keep a video on the desktop
 in the next room and read it from your laptop, or open one document from
-a large collection. Install [Borrow Space 0.5.0](INSTALL.md) on both
+a large collection. Install [Borrow Space 0.6.0](INSTALL.md) on both
 computers and use the same trusted private network. Ethernet works too.
 
 The computer with spare space starts in **Wireless → Share space** for
@@ -44,6 +44,10 @@ for each session and has its own controls for returning space.
 
 Install the app on both computers, keep them awake and open **Wireless**.
 This example starts with a desktop that has room and a laptop that needs it.
+
+To skip copying the invitation in steps 3 and 4, choose **Make visible**
+on the desktop and [Find nearby](SHARING.md#connect-nearby) on the laptop.
+Compare all eight groups on both screens before approving.
 
 ![Wireless window with a host adapter, storage limit and private invitation field](images/wireless.png)
 
@@ -142,7 +146,7 @@ reader and browser option work without these components.
 | Ubuntu | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` from the `fuse3` package |
 
 The folder uses rclone’s [read-only HTTP backend](https://rclone.org/http/)
-on this computer with disk caching disabled. Borrow Space 0.5.0 supports
+on this computer with disk caching disabled. Borrow Space 0.6.0 supports
 the rclone package supplied with Ubuntu 24.04. On Ubuntu under WSL,
 use a current official rclone build. Earlier builds can fail while reading
 [WSL mount names containing spaces](https://forum.rclone.org/t/fatal-error-failed-to-mount-fuse-fs-cannot-read-proc-mounts-expected-integer/40034/).
@@ -152,8 +156,10 @@ a separate driver integration.
 ## Reconnect or change computers
 
 **Disconnect** on the borrower or **Stop sharing** on the host ends access.
-Closing the window also ends the connection. Stored files remain on the
-host. Sharing does not restart automatically.
+Closing Wireless ends the connection unless the host chose
+[Keep sharing](SHARING.md#keep-sharing). In that case, use the tray
+or sharing window to stop the host. Stored files remain on the host.
+Sharing does not restart automatically.
 
 - **Same computer** — Share the same parent folder again. If the host
   originally chose `D:\Spare`, select `D:\Spare` again. Check the

@@ -5,7 +5,7 @@
 
 # Split one file across two computers
 
-[Install 0.5.0](INSTALL.md) · [Watch the 37-second simulation](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Open the video (MP4)](https://techvoyager-varun.github.io/BorrowSpace/wireless-drive.mp4)
+[Install 0.6.0](INSTALL.md) · [Watch the overview](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo) · [Watch the earlier Wi-Fi simulation](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Open the simulation (MP4)](https://techvoyager-varun.github.io/BorrowSpace/wireless-drive.mp4)
 
 [Set up both computers](#set-up-both-computers) · [Use multiple hosts](#use-more-than-one-host) · [Open a file](#open-a-file) · [Reconnect](#reconnect-a-computer) · [Recover a library](#recover-a-library) · [Developer checks](#developer-checks)
 
@@ -27,10 +27,12 @@ download and playback speeds depend on both computers and the network.
 
 > [!IMPORTANT]
 > **Before upgrading**, back up your library and the original files.
-> [Install 0.5.0 on both computers](INSTALL.md#upgrade). A wireless
+> [Install 0.6.0 on both computers](INSTALL.md#upgrade). A wireless
 > location needs at least catalog format 2. Resumable jobs, folder imports
 > and extra block copies require format 3, which 0.4.0 cannot open.
-> Save a fresh kit after changing storage.
+> Creating a folder in the [mounted drive](MOUNT.md) requires format 4.
+> Borrow Space 0.5.0 and earlier cannot reopen that library. Save a
+> fresh kit after changing storage.
 
 ## Set up both computers
 
@@ -52,6 +54,11 @@ free space. Leave extra room for the filesystem, catalog and other apps.
 | 3 | Other computer | Choose **Share space** and select a folder such as `D:\Spare`. Keep this window open. Send the single-use invitation privately to your laptop. It expires after 10 minutes. |
 | 4 | Laptop | Stay in **Virtual drive → Storage**. Set **Limit** to **16 GB** and choose **Add computer**. Paste the complete `BS1` invitation and choose **Connect**. |
 | 5 | Both | Check that the computer shows **Connected**. Select its row on the laptop and compare the **Storage ID** with the one on the sharing computer. |
+
+To skip copying the code in steps 3 and 4, choose **Make visible** on the
+other computer, then [Add computer → Find nearby](SHARING.md#connect-nearby)
+on the laptop. Check the full comparison code on both screens. Once
+connected, the other computer can [keep sharing in the background](SHARING.md#keep-sharing).
 
 **[Wireless → Connect](WIRELESS.md)** on the laptop opens the separate whole-file library.
 If you used it by mistake, disconnect, start sharing again from the same
@@ -148,15 +155,18 @@ the laptop's own space.
 | Edit a document or take it offline | Choose **Save a copy** and select a private folder with room for the whole file. | Open the verified copy. Changes to that copy stay separate. |
 | Leave the host behind | Choose **Files → Check access → Local only** and select the drives you will carry. | [Prepare and test](STORAGE-TOOLS.md#prepare-for-a-trip) the file before disconnecting. |
 
-**Playback depends on your network, disks and player.** A browser may
+**Playback depends on your network, disks and player.** As you read a
+virtual file in sequence, Borrow Space can fetch up to six more blocks
+in advance. Jumping to a different part of the file resets that work.
+Slow Wi-Fi or a sleeping computer can still interrupt playback. A browser may
 cache a file, download it or lack the codec. Keep temporary links private.
 Anyone on the laptop with a working link can read the file until you close
 the link.
 
 The experimental writable mount gives apps permission to change or delete
-library files. It supports individual files at the top level. Installed
-games, subfolders and editors that replace files by renaming over them
-need a different location.
+library files. Use [nested folders and a saved path](MOUNT.md) for
+ordinary files. Keep installed games and editors that require replacement
+saves on their usual storage.
 
 ## Reconnect a computer
 
@@ -165,7 +175,7 @@ then select the computer under **Storage → Disconnect**. The confirmation
 shows how many files will need this computer. Closing **Virtual drive**
 also ends the session. Stored parts stay on the host.
 
-On 0.5.0 you can opt into
+You can opt into
 [trusted sharing](TRUSTED.md#connect-again) before disconnecting. Once
 both computers save the pairing, start **Wireless → Trusted sharing →
 Share again** on the host and **Virtual drive → Tools → Trusted computers
@@ -255,7 +265,7 @@ contents.
 
 | Symptom | Next step |
 | --- | --- |
-| **Add computer** is missing or pairing fails | Check for [0.5.0](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
+| **Add computer** is missing or pairing fails | Check for [0.6.0](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
 | **Wrong shared folder** | Match the original **Storage ID**. A newly created folder with the same name has a different identity. |
 | Video pauses or seeking fails | Check that the host is awake. Try Ethernet or a stronger Wi-Fi signal. Reconnect and verify the file. For offline playback, save a copy first. |
 | A write or download stopped | Preserve the original. Reconnect and verify completed files. Check [Files → Transfers](TRANSFERS.md) before restarting a one-time download. |
@@ -267,7 +277,9 @@ contents.
 [Pairing](../src/borrowspace/wireless/peer.py) uses TLS 1.3 and a pinned
 certificate. The host sees encrypted object sizes, counts and activity.
 The borrower retains the keys. A reconnect credential rotates in memory.
-The client can retry an interrupted read or capacity check once.
+The client can retry an interrupted read or capacity check once. When
+reconnecting, it can retry the initial TCP connection within the same
+deadline, before sending any credentials. It stops on a failed handshake.
 A user-requested **Refresh** allows up to eight seconds per connected
 computer, including waiting for an active request. Writes and deletions
 are never automatically replayed.
@@ -276,13 +288,14 @@ The [mount worker](../src/borrowspace/pool/mount.py) uses an
 [anonymous pipe relay](../src/borrowspace/pool/relay.py) for encrypted
 blocks. The desktop process owns the paired network connections. The
 worker opens no extra network listener. Wireless locations require catalog
-format 2 or 3. Removing the last empty wireless location can return a
-format 2 catalog to format 1. Format 3 persists even after cleanup.
-Each [recovery kit](../src/borrowspace/pool/recovery.py) uses format 3
-when it includes extra blocks, format 2 for a wireless library without
-extra blocks or format 1 for local storage without extra blocks.
+format 2 or later. Removing the last empty wireless location can return a
+format 2 catalog to format 1. Formats 3 and 4 persist even after cleanup.
+Each [recovery kit](../src/borrowspace/pool/recovery.py) uses format 4
+if it includes a directory tree. Without directories the kit uses format
+3 for extra copies, 2 for wireless storage without extra copies, or 1
+for local storage without extra copies.
 
-Version 0.5.0 negotiates storage requests and optional pairing
+Version 0.5.0 and later negotiate storage requests and optional pairing
 over the virtual drive protocol. [Trusted sessions](TRUSTED.md)
 use separate mutual TLS credentials for exactly one borrower and storage ID.
 Older invitations still work without these options.

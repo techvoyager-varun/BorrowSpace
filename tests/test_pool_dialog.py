@@ -78,6 +78,43 @@ def ui(qtbot, monkeypatch, tmp_path):
     )
 
 
+def test_overview_filters_by_device_and_name_and_keeps_file_selection(ui):
+    panel = ui.panel
+    view = panel.overview
+    ui.add()
+    first = ui.root / "Board notes.pdf"
+    first.write_bytes(b"record")
+    ui.store(first)
+    ui.add(1)
+    second = ui.root / "Family video.mp4"
+    second.write_bytes(b"b" * (BLOCK + 10))
+    ui.store(second)
+    panel.tabs.button(4).click()
+    assert panel.pages.currentIndex() == 4
+    assert view.replace.isEnabled()
+    assert "2 of 2" in view.health.text()
+    assert sum(view.bar.values[:2]) == sum(d.used for d in panel.drives)
+    view.drives.selectRow(1)
+    assert [f.name for f in view.files.model().records] == [second.name]
+    assert all(d.label in view.info.toolTip() for d in panel.drives)
+    assert "internal" in view.info.text() and "external" in view.info.text()
+    view.find.setText("board")
+    assert not view.open.isEnabled()
+    view.all.click()
+    view.find.setText("BOARD")
+    view.open.click()
+    assert panel.pages.currentIndex() == 0
+    assert panel.files.selected().name == first.name
+    panel.tabs.button(4).click()
+    view.drives.selectRow(1)
+    view.device.click()
+    assert panel.pages.currentIndex() == 1
+    assert panel.locations.selected() == panel.drives[1]
+    panel.refresh(initial=True)
+    ui.finish()
+    assert panel.pages.currentIndex() == 4
+
+
 def test_split_file_browser_seek_offline_verify_save_delete(ui, monkeypatch):
     d = ui.panel
     assert d.pages.currentIndex() == 1 and d.restore.isEnabled()
@@ -223,6 +260,95 @@ def test_busy_mount_stays_locked_and_retries_on_close(ui, qtbot, monkeypatch):
     ui.finish()
     assert not d.isVisible() and not d.mount
     assert calls == ["start", "close", "close"]
+
+
+def test_mount_preferences_wait_for_original_drive_and_do_not_restart_on_unmount(
+    ui, qtbot, monkeypatch
+):
+    from borrowspace.pool import mount_preferences
+
+    ui.add()
+    panel = ui.panel
+    path = panel.pool.path
+    assert not mount_preferences.reopening(path)
+    calls = []
+
+    def configure(settings):
+        assert not settings.auto.isEnabled()
+        settings.fixed.click()
+        settings.auto.click()
+        settings.fixed.click()
+        assert not settings.auto.isEnabled() and not settings.auto.isChecked()
+        settings.fixed.click()
+        settings.auto.click()
+        return mount_preferences.QDialog.Accepted
+
+    class Drive:
+        running = True
+
+        def __init__(self, pool, *, persistent):
+            assert persistent
+            self.path = mount.stable_path(pool.path)
+
+        def start(self):
+            calls.append("start")
+            return self
+
+        def close(self):
+            calls.append("close")
+
+    monkeypatch.setattr(mount, "DriveMount", Drive)
+    monkeypatch.setattr(mount_preferences.MountSettings, "exec", configure)
+    panel.mount_settings.click()
+    ui.finish()
+    assert mount_preferences.reopening(path) and not calls
+    marker = panel.drives[0].root / "member.id"
+    disconnected = marker.rename(marker.with_name("disconnected"))
+    panel.close()
+    ui.finish()
+
+    ui.window.show()
+    monkeypatch.setattr(ui.window, "virtual_drive", lambda: calls.append("launch"))
+    mount_preferences.reopen_at_startup(ui.window)
+    qtbot.waitUntil(lambda: calls == ["launch"])
+    new = dialog.VirtualDrive(ui.window)
+    qtbot.addWidget(new)
+    new.show()
+    qtbot.waitUntil(lambda: new.job is None)
+    assert not new.mount and new.remount.pending
+    disconnected.rename(marker)
+    new.refresh()
+    qtbot.waitUntil(lambda: new.job is None)
+    assert new.mount and not new.remount.pending
+    assert ui.opened == [QUrl.fromLocalFile(str(mount.stable_path(path)))]
+    new.stop.click()
+    qtbot.waitUntil(lambda: new.job is None)
+    assert not new.mount and calls == ["launch", "start", "close"]
+    assert not ui.errors
+
+
+def test_nested_file_local_link_hides_parent_folders(ui, monkeypatch):
+    from borrowspace.pool import tree
+
+    ui.add()
+    d = ui.panel
+    tree.mkdir(d.pool, "Family")
+    item = d.pool.create("Family/hello.txt", nested=True)
+    d.pool.write(item, 0, b"hello")
+    d.refresh(select_id=item.id)
+    ui.finish()
+    monkeypatch.setattr(dialog, "confirm", lambda *a: True)
+    d.browser.click()
+    ui.finish()
+    try:
+        url = ui.opened[-1]
+        assert "Family" not in url.path()
+        with closing(HTTPConnection(url.host(), url.port(), timeout=5)) as conn:
+            conn.request("GET", url.path(QUrl.FullyEncoded))
+            assert conn.getresponse().read() == b"hello"
+    finally:
+        d.stop.click()
+        ui.finish()
 
 
 def test_cancel_keeps_finished_import_and_blocks_window_close(ui, qtbot, monkeypatch):

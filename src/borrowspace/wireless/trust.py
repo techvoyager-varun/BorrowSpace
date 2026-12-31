@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from cryptography import x509
-from cryptography.exceptions import InvalidTag
+from cryptography.exceptions import InvalidTag, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID
@@ -50,12 +50,12 @@ def _certificate(der: bytes, role: str) -> x509.Certificate:
     if not 1 <= len(der) <= MAX_CERT:
         raise ValueError("Invalid computer certificate.")
     cert = x509.load_der_x509_certificate(der)
-    if not isinstance(cert.public_key(), ec.EllipticCurvePublicKey):
-        raise ValueError("Unsupported computer certificate.")
     try:
+        if not isinstance(cert.public_key(), ec.EllipticCurvePublicKey):
+            raise ValueError("Unsupported computer certificate.")
         constraints = cert.extensions.get_extension_for_class(x509.BasicConstraints).value
         purpose = cert.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value
-    except x509.ExtensionNotFound:
+    except (x509.ExtensionNotFound, x509.DuplicateExtension, UnsupportedAlgorithm):
         raise ValueError("Invalid computer certificate.") from None
     if constraints.ca or list(purpose) != [_purpose(role)]:
         raise ValueError("Invalid computer certificate role.")
@@ -119,28 +119,35 @@ class Pairing:
         return hashlib.sha256(self.other).digest()
 
     def context(self, role):
-        from .peer import _TRUST_ALPN, _load_chain
+        from .peer import _TRUST_ALPN
 
         if self.role != role or not ssl.HAS_ALPN:
             raise ValueError("Trusted connection unavailable. Use a new invitation.")
         _check(role, self.vault_id)
-        own = _certificate(self.own, role)
-        other = _certificate(self.other, BORROWER if role == HOST else HOST)
-        if role == HOST:
-            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-            context.num_tickets = 0
-        else:
-            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-            # Identity is an exact certificate, independent of local network address.
-            context.check_hostname = False
-        context.minimum_version = ssl.TLSVersion.TLSv1_3
-        context.verify_mode = ssl.CERT_REQUIRED
-        context.load_verify_locations(
-            cadata=other.public_bytes(serialization.Encoding.PEM).decode()
-        )
-        context.set_alpn_protocols([_TRUST_ALPN])
-        _load_chain(context, self.key, own)
-        return context
+        return mutual_context(role, self.key, self.own, self.other, _TRUST_ALPN)
+
+
+def mutual_context(role, key, local_der, remote_der, protocol):
+    """Use the same certificate checks for saved identities and nearby approvals."""
+    from .peer import _load_chain
+
+    if role not in (HOST, BORROWER) or not ssl.HAS_ALPN:
+        raise ValueError("Mutual TLS unavailable.")
+    own = _certificate(local_der, role)
+    other = _certificate(remote_der, BORROWER if role == HOST else HOST)
+    if role == HOST:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.num_tickets = 0
+    else:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        # Identity is an exact certificate, independent of local network address.
+        context.check_hostname = False
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.load_verify_locations(cadata=other.public_bytes(serialization.Encoding.PEM).decode())
+    context.set_alpn_protocols([protocol])
+    _load_chain(context, key, own)
+    return context
 
 
 class TrustStore:

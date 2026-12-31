@@ -128,7 +128,7 @@ def _match(peer, item):
 class Reader:
     """One read-only view with an 8 MiB maximum plaintext cache in memory."""
 
-    def __init__(self, peer, item):
+    def __init__(self, peer, item, *, streaming=True):
         _match(peer, item)
         self.peer = peer
         self.item = item
@@ -136,6 +136,9 @@ class Reader:
         self.cache = OrderedDict()
         self.lock = threading.Lock()
         self.closed = False
+        self._streaming = streaming
+        self._last_end = None
+        self._run = 0
 
     def close(self):
         with self.lock:
@@ -150,6 +153,9 @@ class Reader:
                 raise ValueError("Read outside the file.")
             if not length:
                 return b""
+            sequential = self._streaming and self._last_end == offset
+            self._run = self._run + length if sequential else 0
+            self._last_end = None
             start, end = offset // BLOCK, (offset + length - 1) // BLOCK
             i = start
             while i <= end:
@@ -160,11 +166,19 @@ class Reader:
                 last = i
                 while last < end and last + 1 not in self.cache:
                     last += 1
+                if last == end and sequential:
+                    # Coalesce sequential reads, retain space for recent seeks
+                    # and stay below the protocol's 8 MiB request maximum.
+                    ahead = min(8, self._run // BLOCK)
+                    ceiling = min((self.item.size - 1) // BLOCK, end + ahead)
+                    while last < ceiling and last + 1 not in self.cache:
+                        last += 1
                 self._fetch(i, last)
                 i = last + 1
             result = b"".join(self.cache[n] for n in range(start, end + 1))
             while len(self.cache) > CACHE_BLOCKS:
                 self.cache.popitem(last=False)
+            self._last_end = offset + length
             return result[offset % BLOCK : offset % BLOCK + length]
 
     def _fetch(self, first, last):
@@ -186,7 +200,7 @@ class Reader:
 
 def _verified_chunks(peer, item, tick):
     """Read the full, authenticated object for a restore or explicit local removal."""
-    reader = Reader(peer, item)
+    reader = Reader(peer, item, streaming=False)
     digest = hashlib.sha256()
     for offset in range(0, item.size, 4 * 1024**2):
         data = reader.read(offset, min(item.size - offset, 4 * 1024**2))

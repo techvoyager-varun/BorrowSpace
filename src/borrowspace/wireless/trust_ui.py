@@ -1,4 +1,4 @@
-"""Opt-in, user-initiated trust for virtual drives. No discovery or background sharing."""
+"""Opt-in pairing. Discovered addresses never replace the pinned certificate."""
 
 from pathlib import Path
 
@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..widgets import amount, button, line, row, text
+from .nearby_ui import find_nearby
 from .peer import Host, PoolPeer
 from .trust import BORROWER, HOST, Pairing, TrustStore
 
@@ -105,7 +106,9 @@ class _Chooser(QDialog):
         self.address.setMaxLength(15)
         self.address.setPlaceholderText("Optional · new private IPv4 address")
         self.address.setAccessibleName("New address if the host's address changed")
-        form.addWidget(self.address)
+        self.find = button("Find nearby", self.find_host)
+        self.address_row = row((self.address, 1), self.find)
+        form.addWidget(self.address_row)
         self.automatic = button("Enable automatic reconnect", lambda: self.choose("enable"))
         self.resume = button("Resume automatic reconnect", lambda: self.choose("resume"))
         self.disable = button("Turn off automatic reconnect", lambda: self.choose("disable"))
@@ -121,6 +124,11 @@ class _Chooser(QDialog):
         self.device.currentIndexChanged.connect(self.update_choice)
         self.update_choice()
 
+    def find_host(self):
+        address = find_nearby(self, trusted=True)
+        if address:
+            self.address.setText(address)
+
     def update_choice(self):
         vault = self.device.currentData()
         saved = vault in self.saved
@@ -128,7 +136,7 @@ class _Chooser(QDialog):
         self.device.setVisible(self.device.count() > 0)
         self.forget.setVisible(saved)
         self.address.clear()
-        self.address.setVisible(False)
+        self.address_row.setVisible(False)
         controller = None if self.hosting else self.parent().reconnect
         enabled = active = False
         if controller and saved:
@@ -163,10 +171,10 @@ class _Chooser(QDialog):
             )
         elif saved and not drive.online:
             self.mode = "connect"
-            self.address.setVisible(True)
+            self.address_row.setVisible(True)
             message = (
                 "On the other computer, open Wireless → Trusted sharing → Share again. "
-                "Leave this blank to use the remembered address."
+                "Use Find nearby if the address changed and the host chose Make visible."
             )
         elif saved:
             message = (
@@ -181,7 +189,7 @@ class _Chooser(QDialog):
                 "stop future prompts."
             )
             self.mode = ""
-            self.address.setVisible(False)
+            self.address_row.setVisible(False)
         elif enabled and drive:
             message += " Automatic reconnect is paused until you unlock it."
         if drive:

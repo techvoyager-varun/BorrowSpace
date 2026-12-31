@@ -52,6 +52,7 @@ _EXTENDED = (_POOL_V2, _TRUST_ALPN)
 _U16 = struct.Struct("!H")
 _RECONNECT_GRACE = 30
 _REFRESH_TIMEOUT = 8
+_DIAL_DELAYS = (0.2, 0.5, 1.0, 2.0, 2.0)
 _UPGRADE = "Update Borrow Space on the sharing computer to use a wireless virtual drive."
 _TIMEOUT = 30
 _FOLDER = "BorrowSpace Wireless"
@@ -677,14 +678,30 @@ class Peer:
             if not ssl.HAS_ALPN:
                 raise OSError("This installation needs TLS ALPN support for wireless drives.")
             context.set_alpn_protocols(list(_POOLS))
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as raw:
-            if pool is not None:
-                pool._track(raw)
-            raw.settimeout(8 if deadline is None else _remaining(deadline))
-            raw.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            raw.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-            raw.connect((address, port))
-            sock = context.wrap_socket(raw, do_handshake_on_connect=False)
+        # On network transitions the route may disappear for a few seconds.
+        # Retry only TCP establishment for a dropped pool session, before
+        # sending any bytes. Never repeat an invitation or a failed handshake.
+        resuming = pool is not None and pool._peer is not None
+        delays = iter(_DIAL_DELAYS)
+        while True:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as raw:
+                if pool is not None:
+                    pool._track(raw)
+                timeout = 8 if deadline is None else _remaining(deadline)
+                raw.settimeout(min(1.5, timeout) if resuming else timeout)
+                raw.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                raw.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+                try:
+                    raw.connect((address, port))
+                except OSError:
+                    delay = next(delays, None)
+                    if not resuming or delay is None or delay >= _remaining(deadline):
+                        raise
+                    if pool._closed.wait(delay):
+                        raise OSError("Wireless connection closed.") from None
+                    continue
+                sock = context.wrap_socket(raw, do_handshake_on_connect=False)
+                break
         try:
             if pool is not None:
                 pool._track(sock)

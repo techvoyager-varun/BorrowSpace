@@ -126,11 +126,11 @@ def test_offline_drive_and_quota_failure_keep_prior_revision(files):
     files.release(path, handle)
 
 
-def test_flat_namespace_refuses_invalid_names_and_links(files):
+def test_namespace_refuses_invalid_names_missing_parents_and_links(files):
     for name in ("/", ".", "/..", "/../data", "/a/b", "/a\\b", "/CON", "/installer.exe.part"):
         with pytest.raises(OSError):
             files.create(name, 0o600)
-    for operation in (files.mkdir, files.link, files.symlink, files.mknod):
+    for operation in (files.link, files.symlink, files.mknod):
         with pytest.raises(OSError) as exc:
             operation("/invalid", 0o700)
         assert exc.value.errno == errno.ENOTSUP

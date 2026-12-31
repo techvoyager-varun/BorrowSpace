@@ -122,6 +122,10 @@ def main():
             app.processEvents()
             w.close()
             return 0 if _check_round_trip(folder.resolve()) else 3
+        from .pool.mount_preferences import reopen_at_startup
+
+        w.updates.start()
+        reopen_at_startup(w)
         return app.exec()
     finally:
         lock.unlock()

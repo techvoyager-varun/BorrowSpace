@@ -91,16 +91,19 @@ See [what each computer can see](docs/PRIVACY.md#wireless-locations).
 
 ### Before changing where data lives
 
-Back up the files and save a current kit before using [0.5.0 storage tools](docs/STORAGE-TOOLS.md).
+Back up the files and save a current kit before using [storage tools](docs/STORAGE-TOOLS.md).
 Starting a resumable transfer, importing a folder or storing an extra block copy upgrades the catalog to
 [format 3](docs/INSTALL.md#what-changes-for-an-existing-library). Version
-0.4.0 cannot open it.
+0.4.0 cannot open it. Creating a directory in the [writable mount](docs/MOUNT.md)
+upgrades the catalog to format 4. Borrow Space 0.5.0 and earlier cannot
+open it, even after the last directory is removed.
 
 | Operation | What to protect |
 | --- | --- |
 | [Transfers](docs/TRANSFERS.md) and [Folders](docs/FOLDERS.md) | Keep the original sources and all locations holding unfinished parts. Recovery kits exclude paused jobs. Treat an exported folder or snapshot as readable data. |
 | **Take files offline** and **Protect files** | Test the exact set of devices you will carry. Use physically separate devices for redundancy. Two folders on a single disk can fail together. |
 | **Swap files** and **Give space back** | Keep all locations connected. If the app asks for a new kit, save it before retrying cleanup. Leave any `.bspool.pending` file intact. |
+| [Balance storage or replace a device](docs/BALANCE.md) | Review which devices will hold your data. Check the updated recovery kit before retiring an old drive. Automatic balancing requires versioned kits and applies to one open session. |
 | [Rescue files](docs/STORAGE-TOOLS.md#recover-intact-files) | Unlock only a trusted kit. Export verified files to a private folder. The exported contents are readable outside the app. |
 
 ### Remembering a computer
@@ -132,6 +135,14 @@ queued transfer](docs/TRANSFERS.md#resume-after-a-restart).
 | **Virtual drive** with local or wireless storage | `pool.sqlite` holds file keys and the map of 1 MiB blocks. | A current `.bspool` recovery kit and independent copies of the files |
 | **Wireless** whole files | `wireless.sqlite` holds file keys and records for the separate library. | A current `.bskeys` key backup and independent copies of the files |
 
+## Updates
+
+Use the [official downloads](docs/INSTALL.md) or **Guide** in Borrow Space.
+The in-app updater checks an Ed25519 signature on the release manifest
+against the public key shipped with the app, then checks the package's
+SHA-256 digest. Stop if either check fails. [Update instructions](docs/APP-UPDATES.md)
+cover the separate steps for each platform.
+
 ## Wireless storage
 
 [Wireless](docs/WIRELESS.md) is optional. Use two trusted computers
@@ -141,6 +152,8 @@ files. The host can stop sharing, lose the drive or remove stored data.
 | Before you… | Check this |
 | --- | --- |
 | **Share space** | Choose the intended private IPv4 adapter, storage limit and a private local folder. Existing encrypted files count toward the limit. Keep firewall protections enabled. |
+| **Make visible** | [Nearby discovery](docs/SHARING.md) reveals your network address and a temporary label to others nearby. Approve only a request you expect after comparing all eight groups on both screens. |
+| **Keep sharing** | The current host stays accessible after the main window closes. Use the tray or small sharing window to stop it. Return to **Wireless** to revoke a saved pairing. |
 | **Connect** | Exchange the single-use invitation privately. Anyone with the code and network access could connect first. If the code reached the wrong person, choose **Stop sharing** and start again. |
 | **Free space** | Keep a separate file backup. Use **Back up keys** after adding files. Save the `.bskeys` file on a separate private drive. Choose a unique password of at least 12 characters and keep it elsewhere. |
 | Open a file in another app | Only use a trusted viewer. A temporary local link exposes the selected file to programs with that link on this computer. A viewer may save a full copy. |

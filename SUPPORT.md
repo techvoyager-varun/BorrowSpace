@@ -24,9 +24,21 @@
 | Ubuntu has no Applications shortcut | [Launch the extracted app](docs/INSTALL.md#ubuntu). Choose **Guide → Add to Applications**. Keep the extracted folder in place. |
 | Windows cannot start the app | [Check the download](docs/INSTALL.md#verify-the-download). If Windows blocks it, leave protections enabled. For the [portable ZIP](docs/INSTALL.md#windows-portable), extract the whole folder and keep `_internal` beside the executable. |
 | The Mac download will not open | The same ZIP contains code for both processors. The app is not notarized. Leave Gatekeeper on. See [Mac setup](docs/INSTALL.md#macos). |
-| A previous version cannot open my library | Launch [0.5.0](docs/INSTALL.md#upgrade) under the original account. Starting a resumable transfer, importing a folder or storing extra blocks can [upgrade the catalog to format 3](docs/INSTALL.md#what-changes-for-an-existing-library). Keep the current catalog and all storage folders intact. |
+| A previous version cannot open my library | Launch [0.6.0](docs/INSTALL.md#upgrade) under the original account. [Mounted folders require format 4](docs/INSTALL.md#what-changes-for-an-existing-library). Transfers and extra copies require at least format 3. Keep the current catalog and all storage folders intact. |
 | **Checksum mismatch** | Do not open the file. Download the same version again from the [official release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest). If a fresh copy still fails, report the version and package name privately. |
 | Linux reports a missing Qt platform plugin | Check [Ubuntu dependencies](docs/BUILD.md#ubuntu-dependencies). Extract the entire TAR.GZ on a local filesystem with permissions and links intact. |
+
+### New in 0.6.0
+
+| What you see | What to do |
+| --- | --- |
+| A file disappears from Overview | Clear the search and choose **Show all**. An offline location can still have a stored copy. Use **Check access** to identify missing parts. |
+| A nearby computer is missing | Start [two-minute visibility](docs/SHARING.md) again on the host. Try the original invitation method if the network blocks multicast. |
+| Closing the window leaves sharing active | Use the tray icon or small sharing window to **Stop sharing**. Background sharing is optional. |
+| A mount did not reopen | Reconnect all required locations. Check [mount settings](docs/MOUNT.md) and make sure the fixed path is free. |
+| Balance moved fewer bytes than expected | Check [eligible parts and reserves](docs/BALANCE.md). Offline sets, protection copies and unfinished jobs can limit the move. |
+| A replacement cannot recover all parts | Reconnect the original device or a complete set of copies. Keep every storage folder intact. |
+| The app reports an update problem | Follow [update troubleshooting](docs/APP-UPDATES.md#if-an-update-stops). Never disable system protections. |
 
 ### Local drives
 
@@ -48,12 +60,12 @@
 
 | What you see | What to do |
 | --- | --- |
-| **Virtual drive** or **Add computer** is missing | [Install 0.5.0](docs/INSTALL.md) on both computers. Check that the shortcut points to the updated app. |
+| **Virtual drive** or **Add computer** is missing | [Install 0.6.0](docs/INSTALL.md) on both computers. Check that the shortcut points to the updated app. |
 | A download runs out of space | Check **Storage → Available**. Raise the limit if there is room. For a paused job, [add storage and choose a resume destination](docs/TRANSFERS.md#finish-on-another-drive). Leave room for overhead. |
 | The link fails | Choose a direct public HTTPS file link with a known size. Pages requiring sign-in or browser cookies are unsupported. Avoid sharing the URL in reports. |
 | A file shows **Offline** | Use **Files → Check access** to identify missing parts. Reconnect the required locations, choose **Refresh**, then **Verify**. |
 | **Mount drive** fails | Check the [filesystem driver](docs/VIRTUAL-DRIVE.md#writable-mounts). **Open in browser** and **Save a copy** work without it. |
-| An app cannot save an edit | Some editors require subfolders or replacement saves. Use **Save a copy** to edit a separate file outside the virtual drive. |
+| An app cannot save an edit | Some editors require hidden lock files or replacement saves. Use **Save a copy** to edit locally. See [mount troubleshooting](docs/MOUNT.md#when-something-gets-in-the-way). |
 | You want to split one file across two computers | Use **Wireless → Share space** on the host and **Virtual drive → Storage → Add computer** on the borrower. [Follow the setup guide](docs/WIRELESS-DRIVE.md). |
 | A shared computer went to sleep | Wake it and choose **Refresh**. If needed, share the original folder again and [reconnect the existing location](docs/WIRELESS-DRIVE.md#reconnect-a-computer). |
 | Exactly 5 GB plus 15 GB will not fit a 20 GB download | Encryption and block rounding use space too. Allow 16 GB on the second computer and leave extra free space on both drives. Hover over the available space for the maximum new file size. |

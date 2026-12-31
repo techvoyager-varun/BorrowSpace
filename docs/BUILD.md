@@ -10,18 +10,18 @@ To build it yourself, install [CPython 3.12](https://www.python.org/downloads/)
 and [uv](https://docs.astral.sh/uv/getting-started/installation/) on the
 target operating system. Windows can produce both an installer and a portable ZIP.
 
-The current release is **0.5.0**. [Download the official packages](../README.md#downloads)
+The current release is **0.6.0**. [Download the official packages](../README.md#downloads)
 or use the commands below to build from the corresponding source. Compare
 downloaded packages with the manifest from the same release.
 
 | Build target | CI runner | Files written to `dist/` |
 | --- | --- | --- |
-| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.5.0-windows-x64-setup.exe` |
-| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.5.0-windows-x64.zip` |
-| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.5.0-linux-x64.tar.gz` |
-| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.5.0-macos-universal2.zip` |
+| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.6.0-windows-x64-setup.exe` |
+| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.6.0-windows-x64.zip` |
+| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.6.0-linux-x64.tar.gz` |
+| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.6.0-macos-universal2.zip` |
 
-Use the [0.5.0 tag](https://github.com/techvoyager-varun/BorrowSpace/tree/v0.5.0)
+Use the [0.6.0 tag](https://github.com/techvoyager-varun/BorrowSpace/tree/v0.6.0)
 for the matching source. Independently built binaries may differ from the
 published downloads. The release checksums apply to GitHub's four packages.
 
@@ -29,7 +29,8 @@ published downloads. The release checksums apply to GitHub's four packages.
 > Test in a separate account with disposable files. A normal launch uses
 > your account's existing library. Starting a resumable transfer, importing a
 > folder or storing extra copies upgrades the catalog to [format 3](INSTALL.md#what-changes-for-an-existing-library),
-> which 0.4.0 cannot open.
+> which 0.4.0 cannot open. Creating a directory in the writable mount
+> upgrades the catalog to format 4. This requires 0.6.0 or later.
 
 ## App names in current builds
 
@@ -144,7 +145,7 @@ For tests across separate drives, see [Contributing](../CONTRIBUTING.md#test-fil
 
 The [virtual drive](VIRTUAL-DRIVE.md) suite checks storage, recovery,
 HTTPS imports, mount callbacks and the desktop UI with disposable files.
-For the 0.5.0 workflows, run the [interruption and availability checks](../CONTRIBUTING.md#test-the-virtual-drive)
+For the 0.6.0 workflows, run the [interruption and availability checks](../CONTRIBUTING.md#test-the-virtual-drive)
 before packaging. Include a catalog upgrade and a recovery from a fresh
 kit when testing with physical devices.
 
@@ -246,7 +247,7 @@ Use a fresh output directory to avoid mixing builds.
 
 Prefer a graphical check? Use [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
 for the current release. To verify independently, save the package and its
-matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/SHA256SUMS.txt)
+matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.0/SHA256SUMS.txt)
 in one folder. Run the matching command from that folder. On a mismatch
 or error, stop. A hash match alone cannot identify the publisher.
 
@@ -254,11 +255,11 @@ or error, stop. A hash match alone cannot identify the publisher.
 <summary><strong>Windows · PowerShell</strong></summary>
 
 Choose the setup filename below, or set `$file` to
-`"BorrowSpace-0.5.0-windows-x64.zip"` for the portable build.
+`"BorrowSpace-0.6.0-windows-x64.zip"` for the portable build.
 
 ```powershell
 & {
-    $file = "BorrowSpace-0.5.0-windows-x64-setup.exe"
+    $file = "BorrowSpace-0.6.0-windows-x64-setup.exe"
     $lines = @(Get-Content -LiteralPath ".\SHA256SUMS.txt" -ErrorAction Stop |
         Where-Object { $_.EndsWith("  $file", [StringComparison]::Ordinal) })
     if ($lines.Count -ne 1) { throw "Expected exactly one checksum for $file." }
@@ -276,7 +277,7 @@ Choose the setup filename below, or set `$file` to
 **Ubuntu**
 
 ```sh
-archive=BorrowSpace-0.5.0-linux-x64.tar.gz
+archive=BorrowSpace-0.6.0-linux-x64.tar.gz
 awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
     END { if (n == 1) print line }' SHA256SUMS.txt | sha256sum -c -
 ```
@@ -284,7 +285,7 @@ awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
 **macOS**
 
 ```sh
-archive=BorrowSpace-0.5.0-macos-universal2.zip
+archive=BorrowSpace-0.6.0-macos-universal2.zip
 awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
     END { if (n == 1) print line }' SHA256SUMS.txt | shasum -a 256 -c -
 ```
@@ -311,11 +312,49 @@ see [offline verification](PERFORMANCE.md#offline-access-and-resume-in-050).
    Open the video and seek near the end. Compare a saved copy with the
    generated original.
 
-### Record the other three walkthroughs
+### Record the other walkthroughs
 
 On Windows, install FFmpeg with the `libx264` encoder and put `ffmpeg` on
 your path. Run the recorder for the walkthrough you need from the repository
 root. Review the rendered media before committing it.
+
+#### Overview and storage locations
+
+Use the [Overview recorder](../tools/record_overview.py) on Windows with
+Segoe UI installed. Preview the key frames, then encode the full
+[0.6.0 walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#overview-demo)
+in a separate directory.
+
+```powershell
+uv run --frozen python tools/record_overview.py --stills "$env:TEMP\BorrowSpace-preview"
+uv run --frozen python tools/record_overview.py --output-dir "$env:TEMP\BorrowSpace-video"
+```
+
+The recorder captures hidden Qt widgets. It creates a temporary library
+with generated data, two simulated volumes and an in-memory computer.
+The actual storage engine verifies the file, moves parts to the simulated
+USB drive and checks the file bytes after the move. Timing is illustrative.
+
+| Review point | Expected result |
+| --- | --- |
+| Overview | Select the Wi-Fi computer and search for `bay`. Only `Trip/Bay.mp4` remains. |
+| Balance storage | The laptop starts with about 8.8 MB free. After a reviewed, one-time move, it has at least 18 MB free. |
+| Mount settings | The example saves a fixed path. Automatic mounting stays off. |
+| Output | A silent 38.5-second [H.264 video](../site/public/overview.mp4) and [WebP poster](../site/public/overview.webp), both 1600 × 900. |
+
+After reviewing the preview, run `uv run --frozen python tools/record_overview.py`
+without options to replace both files in `site/public`.
+
+#### Historical walkthroughs
+
+The next three scripts use the controls and sample data from 0.4.0.
+To reproduce that interface, create a separate checkout in a new directory
+and run the relevant command below from there.
+
+```powershell
+git worktree add --detach ..\BorrowSpace-video-040 v0.4.0
+Set-Location ..\BorrowSpace-video-040
+```
 
 #### One file across two computers
 
@@ -380,11 +419,35 @@ versions and checksums in `incoming/`. It verifies the copies in `release/`
 and writes a single `SHA256SUMS.txt` sorted by filename. Missing, extra
 or mismatched files stop assembly. Publication is a separate step.
 
+### Sign the release
+
+The official update key belongs to the maintainer. Build and verify the
+packages on CI, then sign the assembled folder locally under the Windows
+account that owns the key.
+
+```powershell
+uv run --frozen python packaging/sign_update.py release
+```
+
+The [signer](../packaging/sign_update.py) compares the stored public key
+with the app, rehashes all four files and requires the exact checksum list.
+It writes a detached 64-byte `SHA256SUMS.txt.sig`. Keep the Windows profile
+and its protected signing identity backed up privately. Never commit,
+upload or distribute private key material. A copy of the protected file
+alone is insufficient for recovery on an unrelated account.
+
+For a separate fork, use **your own** release service and project ID.
+Run the signer with `--initialize` once in a separate Windows profile,
+update the public key in the checker and website, then build that fork.
+A new key cannot sign a compatible update for existing installations.
+If the original signing identity is lost, distribute a new verified
+manual installation and document the key change.
+
 ### Verify the release folder
 
 - From `release/`, run `sha256sum -c SHA256SUMS.txt` on Ubuntu or
   `shasum -a 256 -c SHA256SUMS.txt` on macOS. Expect **four** successful
-  results. Publish Setup, the three archives and the checksum file together.
+  results. Publish Setup, three archives, the checksum file and its detached signature together.
 - Check that the site version, release tag, changelog and direct downloads
   agree. The [website workflow](../.github/workflows/pages.yml) checks public
   packages before deploying. If the release appeared after the main build,

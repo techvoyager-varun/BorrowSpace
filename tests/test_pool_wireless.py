@@ -226,6 +226,25 @@ def test_interrupted_edit_keeps_previous_revision_and_reclaims_staged_blocks(
     assert pool.read(result, 0, 64) == b"replacement"
 
 
+def test_stream_window_grows_on_contiguous_reads_and_resets_after_a_seek(library):
+    root, pool, connect = library
+    peer, _ = connect(root / "remote")
+    pool.add_wireless(peer)
+    data = b"".join(bytes([n]) * BLOCK for n in range(16))
+    item = pool.write(pool.create("film.bin"), 0, data)
+    reader = pool.reader(item)
+    try:
+        for n in range(10):
+            assert reader.read(n * BLOCK, BLOCK) == data[n * BLOCK : (n + 1) * BLOCK]
+            assert len(reader.cache) <= 8
+        assert reader.ahead == 6
+        assert reader.read(71, 50) == data[71:121]
+        assert reader.ahead == 0
+    finally:
+        reader.close()
+    assert not reader.cache and not reader._worker.is_alive()
+
+
 def test_reader_prefetch_is_bounded_and_rechecks_revision(library, monkeypatch):
     root, pool, connect = library
     peer, _ = connect(root / "other")

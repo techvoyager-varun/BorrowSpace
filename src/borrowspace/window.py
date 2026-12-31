@@ -137,7 +137,11 @@ class Window(QMainWindow):
         bar.addStretch()
         bar.addWidget(button("Virtual drive", self.virtual_drive, "outline"))
         bar.addWidget(button("Wireless", self.wireless, "outline"))
-        bar.addWidget(button("Guide", self.guide, "ghost", "help"))
+        from .app_updates import Updates
+
+        self.guide_button = button("Guide", self.guide, "ghost", "help")
+        bar.addWidget(self.guide_button)
+        self.updates = Updates(self)
         self.layout_root.addWidget(self.nav)
         if db.has_active():
             self.restore_page()
@@ -1009,13 +1013,9 @@ class Window(QMainWindow):
             self.restore_page()
 
     def wireless(self):
-        from .wireless.dialog import Wireless
+        from .wireless.dialog import show_wireless
 
-        dialog = Wireless(self)
-        try:
-            dialog.exec()
-        finally:
-            dialog.deleteLater()
+        show_wireless(self)
 
     def guide(self):
         self.page(-1)
@@ -1024,9 +1024,22 @@ class Window(QMainWindow):
             f"{APP_NAME} {__version__}   /   Local drives, virtual drive and wireless storage",
             button("Back", self.home, "outline", "back"),
         )
+        self.body.addWidget(
+            row(
+                text("Check for a new version or manage automatic downloads.", "muted", True),
+                None,
+                button("App updates", self.updates.show),
+            )
+        )
         if sys.platform == "linux" and getattr(sys, "frozen", False):
             self.menu_shortcut()
         for title, copy in [
+            (
+                "See every location",
+                "Open Virtual drive → Overview. Select a location to find files stored there. "
+                "Check access before unplugging a drive. Use Tools to choose mount settings. "
+                "To pair nearby computers, make the host visible for two minutes and compare codes.",
+            ),
             (
                 "One file across drives and computers",
                 "In Virtual drive → Storage, add local folders. For Wi-Fi, choose Wireless → "
@@ -1107,4 +1120,13 @@ class Window(QMainWindow):
                 self.worker.stop.set()
                 self.status.setText("Pausing safely. Close the window after the transfer stops.")
         else:
+            if getattr(self, "background_sharing", None) is not None:
+                from .wireless.dialog import hide_while_sharing
+
+                if hide_while_sharing(self):
+                    event.ignore()
+                    return
+            if not self.updates.request_close():
+                event.ignore()
+                return
             event.accept()
