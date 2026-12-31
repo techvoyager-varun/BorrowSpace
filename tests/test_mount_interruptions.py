@@ -50,18 +50,19 @@ def test_fuse_rejects_alias_rename_while_open_then_allows_retry(files, old, alia
     assert files.pool.lookup("Moved" + path[len(old) :]).size == 8
 
 
-def test_disconnected_mount_cleanup_does_not_detach_another_mount(monkeypatch):
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux FUSE cleanup")
+@pytest.mark.parametrize("found", [[1, 2], [None], [2]])
+def test_disconnected_mount_cleanup_does_not_detach_another_mount(monkeypatch, found):
     path = Mock()
     statfs = Mock(side_effect=OSError(errno.ENOTCONN, "Disconnected"))
     monkeypatch.setattr(_mount_cleanup.os, "statvfs", statfs, raising=False)
-    ids = Mock(side_effect=["original", "different", "different"])
+    ids = Mock(side_effect=found)
     monkeypatch.setattr(_mount_cleanup, "mount_id", ids)
     call = Mock()
     monkeypatch.setattr(_mount_cleanup.subprocess, "run", call)
-    _mount_cleanup.detach_failed(path, "original")
-    _mount_cleanup.detach_failed(path, None)
-    statfs.side_effect = None
-    _mount_cleanup.detach_failed(path, "different")
+    with pytest.raises(OSError) as error:
+        _mount_cleanup.detach_failed(path, 1, "BorrowSpace-test")
+    assert error.value.errno == errno.EBUSY
     call.assert_not_called()
 
 
@@ -139,6 +140,37 @@ def _cleanup_worker(drive):
     not sys.platform.startswith("linux") or os.environ.get("BORROWSPACE_TEST_POOL_MOUNT") != "1",
     reason="Requires Linux FUSE 3.",
 )
+def test_native_fuse_worker_exit_before_startup_finishes(tmp_path, monkeypatch):
+    root = tmp_path.resolve()
+    with closing(Pool(root / "pool.sqlite")) as pool:
+        pool.add_drive(root, limit=12 * BLOCK)
+        drive = mount.DriveMount(pool, persistent=True)
+        get = drive._status.get
+
+        def interrupt(timeout):
+            assert get(timeout=timeout) == b"R"
+            assert drive._mount_id is None
+            assert _mount_cleanup.mount_id(drive.path, drive._source)
+            assert _mount_cleanup.mount_id(drive.path, "unrelated") is None
+            drive._process.kill()
+            drive._process.wait(timeout=5)
+            return b""
+
+        monkeypatch.setattr(drive._status, "get", interrupt)
+        try:
+            with pytest.raises(OSError, match="Could not mount"):
+                drive.start()
+            assert drive._closed and not drive.path.exists()
+            with closing(mount.DriveMount(pool, persistent=True).start()) as again:
+                assert again.path == drive.path
+        finally:
+            _cleanup_worker(drive)
+
+
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux") or os.environ.get("BORROWSPACE_TEST_POOL_MOUNT") != "1",
+    reason="Requires Linux FUSE 3.",
+)
 def test_native_fuse_failed_worker_can_be_unmounted_and_remounted(tmp_path):
     root = tmp_path.resolve()
     with closing(Pool(root / "pool.sqlite")) as pool:
@@ -175,7 +207,7 @@ def test_native_fuse_failed_worker_can_be_unmounted_and_remounted(tmp_path):
     not sys.platform.startswith("linux") or os.environ.get("BORROWSPACE_TEST_MOUNT") != "1",
     reason="Requires Linux FUSE and rclone.",
 )
-def test_native_read_only_worker_crash_does_not_strand_folder():
+def test_native_read_only_worker_crash_does_not_strand_folder(monkeypatch):
     data = b"exported report"
 
     def read(offset, count):
@@ -188,6 +220,13 @@ def test_native_read_only_worker_crash_does_not_strand_folder():
             folder._process.kill()
             folder._process.wait(timeout=5)
             assert not folder.running
+            assert folder._mount_id
+            with monkeypatch.context() as patch:
+                patch.setattr(_mount_cleanup, "mount_id", lambda *_: None)
+                with pytest.raises(OSError) as error:
+                    folder.close()
+                assert error.value.errno == errno.EBUSY
+                assert folder._parent is not None
             folder.close()
             assert not folder.path.parent.exists()
         finally:

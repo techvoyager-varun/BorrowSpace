@@ -2,41 +2,74 @@
 
 import errno
 import os
+import secrets
 import subprocess
 import sys
 from pathlib import Path
 
 
-def mount_id(path: Path) -> str | None:
-    """O_PATH can still identify the same kernel mount after its worker dies."""
+def source_name() -> str:
+    # Identify this launch even when the worker dies before signalling ready.
+    if sys.platform.startswith("linux"):
+        return "BorrowSpace-" + secrets.token_hex(12)
+    return "BorrowSpace"
+
+
+def mount_id(path: Path, source: str) -> int | None:
+    """Match the exact Linux mount without opening a disconnected filesystem."""
     if not sys.platform.startswith("linux"):
         return None
     try:
-        fd = os.open(path, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            for line in Path(f"/proc/self/fdinfo/{fd}").read_text().splitlines():
-                if line.startswith("mnt_id:"):
-                    return line
-        finally:
-            os.close(fd)
+        target = os.fsencode(path.parent.resolve(strict=True) / path.name)
+        for char in (b"\\", b" ", b"\t", b"\n"):
+            target = target.replace(char, b"\\%03o" % char[0])
+        found = None
+        with Path("/proc/self/mountinfo").open("rb") as entries:
+            for entry in entries:
+                header, _, filesystem = entry.partition(b" - ")
+                fields = header.split()
+                if len(fields) < 6 or fields[4] != target:
+                    continue
+                # Refuse stacked, unrelated and replacement mounts.
+                details = filesystem.split()
+                if (
+                    found is not None
+                    or fields[3] != b"/"
+                    or len(details) < 3
+                    or details[0] not in (b"fuse", b"fuse.rclone")
+                    or details[1] != os.fsencode(source)
+                    or not fields[0].isdigit()
+                ):
+                    return None
+                found = int(fields[0])
+        return found
     except OSError:
-        pass
-    return None
+        return None
 
 
-def detach_failed(path: Path, expected: str | None) -> None:
+def detach_failed(path: Path, expected: int | None, source: str) -> None:
     # Never auto-unmount on crash. Keep the mount inaccessible until explicit
     # close so a sync tool cannot mistake a failed drive for an empty folder.
-    if expected is None or mount_id(path) != expected:
+    if not sys.platform.startswith("linux"):
         return
+    current = mount_id(path, source)
     try:
         # rclone can leave a valid cached stat for a second after a crash.
         # statvfs asks the filesystem itself instead of reading cached attrs.
         os.statvfs(path)
         return
+    except FileNotFoundError:
+        return
     except OSError as exc:
-        if exc.errno != errno.ENOTCONN or mount_id(path) != expected:
-            return
+        if (
+            exc.errno != errno.ENOTCONN
+            or current is None
+            or (expected is not None and current != expected)
+            or mount_id(path, source) != current
+        ):
+            raise OSError(
+                errno.EBUSY, "Cannot confirm the failed mount. Retry unmounting."
+            ) from None
     try:
         # No lazy or forced unmount. A live descriptor must allow retry later.
         subprocess.run(

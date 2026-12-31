@@ -78,6 +78,7 @@ class Mount:
         self._process = None
         self._parent = None
         self._mount_id = None
+        self._source = _mount_cleanup.source_name()
 
     @property
     def running(self) -> bool:
@@ -106,7 +107,7 @@ class Mount:
                     str(self.path),
                     "--config=",
                     "--read-only",
-                    "--devname=BorrowSpace",
+                    f"--devname={self._source}",
                     "--volname=BorrowSpace",
                     "--vfs-cache-mode=off",
                     "--buffer-size=0",
@@ -141,7 +142,7 @@ class Mount:
             try:
                 files = list(self.path.iterdir())
                 if len(files) == 1 and files[0].is_file() and not self._closed.is_set():
-                    self._mount_id = _mount_cleanup.mount_id(self.path)
+                    self._mount_id = _mount_cleanup.mount_id(self.path, self._source)
                     return self
             except OSError:
                 pass  # The mountpoint may not exist until the driver is ready.
@@ -152,7 +153,7 @@ class Mount:
         raise OSError(f"Could not open the read-only folder. {_HELP}")
 
     def _cleanup(self):
-        _mount_cleanup.detach_failed(self.path, self._mount_id)
+        _mount_cleanup.detach_failed(self.path, self._mount_id, self._source)
         # Never traverse or recursively remove a mountpoint.
         for folder in (self.path, self._parent):
             with suppress(OSError):

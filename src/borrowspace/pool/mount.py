@@ -11,6 +11,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import re
 import signal
 import sqlite3
 import stat
@@ -479,7 +480,9 @@ def worker() -> int:
             start = pipe.readline(_MAX_STARTUP)
             if not start.endswith(b"\n"):
                 return 1
-            path, capacities = json.loads(start)
+            path, capacities, source = json.loads(start)
+            if not re.fullmatch(r"BorrowSpace(?:-[0-9a-f]{24})?", source):
+                return 1
             database = Path(path)
         mountpoint = Path.cwd() / "Borrow Space"
         if not database.is_absolute() or not database.is_file():
@@ -492,7 +495,7 @@ def worker() -> int:
             fuse(
                 fs,
                 str(mountpoint),
-                fsname="BorrowSpace",
+                fsname=source,
                 foreground=True,
                 nothreads=True,
                 **options,
@@ -553,6 +556,7 @@ class DriveMount:
         self._relaying = Event()
         self._process = None
         self._mount_id = None
+        self._source = _mount_cleanup.source_name()
         self._status = Queue()
         self._closed = False
 
@@ -600,7 +604,7 @@ class DriveMount:
             capacities = {
                 vault: peer.free for vault, peer in self._peers.items() if not peer.closed
             }
-            start = json.dumps([str(self._db), capacities]).encode("ascii") + b"\n"
+            start = json.dumps([str(self._db), capacities, self._source]).encode("ascii") + b"\n"
             if len(start) > _MAX_STARTUP:
                 raise OSError(_HELP)
             env = os.environ.copy()
@@ -650,7 +654,7 @@ class DriveMount:
                     if not self.running or time.monotonic() >= deadline:
                         raise OSError(_HELP)
                     time.sleep(0.05)
-                self._mount_id = _mount_cleanup.mount_id(self.path)
+                self._mount_id = _mount_cleanup.mount_id(self.path, self._source)
                 return self
             except (OSError, Empty):
                 self._cleanup()
@@ -666,7 +670,7 @@ class DriveMount:
                 self._process.wait(timeout=4)
         # Empty directories only. Never recursively clean a mount point.
         if hasattr(self, "path"):
-            _mount_cleanup.detach_failed(self.path, self._mount_id)
+            _mount_cleanup.detach_failed(self.path, self._mount_id, self._source)
             # A remembered parent remains stable for file manager bookmarks.
             folders = (self.path,) if self._persistent else (self.path, self.path.parent)
             for folder in folders:
