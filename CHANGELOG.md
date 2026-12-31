@@ -7,6 +7,19 @@
 
 [Get the latest release](https://github.com/techvoyager-varun/BorrowSpace/releases/latest) · [Upgrade](docs/INSTALL.md#upgrade) · [Benchmarks](docs/PERFORMANCE.md)
 
+## 0.4.0 · Unreleased
+
+**One file across computers.** Add a trusted computer to your [virtual
+drive](docs/WIRELESS-DRIVE.md) alongside storage on the laptop or USB.
+Install the preview on both computers to try it with backed-up files.
+
+| Change | What it means for you |
+| --- | --- |
+| **Add computer** in Storage | Set a limit on each computer. Extra encrypted blocks go to locations with room. |
+| Playback and recovery | Seek without exporting a full copy. If a connection drops, the app can retry a read once. Reconnect using a fresh invitation when needed. |
+| Safer writes | The app checks block sizes against the available space before importing and keeps the previous revision if an edit fails before commit. |
+| Compatibility | Adding a computer upgrades that library to a format that requires 0.4.0. Keep a current library backup and independent file backups. Local-only libraries keep their original format. |
+
 ## [0.3.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.3.0) · 31 December 2026
 
 **One file can now span several local drives.** A video larger than either
