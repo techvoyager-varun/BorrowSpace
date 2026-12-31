@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build --base=./",
-    "test": "node --test tests/landing.mjs tests/verify-release.mjs",
+    "test": "node --test tests/landing.mjs tests/verify-release.mjs tests/counts.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,4 +1,8 @@
 import './verify.js'
+import { version } from '../package.json'
+import { setupCounts } from './counts.js'
+
+if (__COUNTER_URL__) setupCounts(__COUNTER_URL__, version)
 
 const model = document.querySelector('#stack')
 const simulation = document.querySelector('#simulation')
