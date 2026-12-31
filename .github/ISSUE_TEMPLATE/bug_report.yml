@@ -13,7 +13,7 @@ body:
         Replace real names, paths and drive IDs with invented examples. Keep
         personal files, logs, journals, maps and partial copies out of this issue.
         Never include invitations, private IP addresses, download links, library
-        backups, keys or passwords.
+        backups, pairing records, comparison codes, keys or passwords.
   - type: dropdown
     id: stage
     attributes:
@@ -25,9 +25,15 @@ body:
         - Pausing or resuming
         - Restoring files
         - Virtual drive import or download
+        - Resumable transfer or folder snapshot
+        - Checking access, taking files offline or protecting copies
+        - Requesting or returning space
+        - Swapping virtual files
         - Adding or reconnecting a computer in Virtual drive
+        - Trusted pairing or automatic reconnect
         - Opening or mounting a virtual file
         - Virtual drive backup or recovery
+        - Update calculator or restoring selected files
         - Wireless connection or storage
         - Reading a wireless file
         - Other or unsure
@@ -47,7 +53,9 @@ body:
       description: |
         Use generated examples only. For a planning issue, include approximate file sizes,
         available space and your goal. For a split file, mention the number of
-        locations and what was disconnected. Skip steps that could put files at risk.
+        locations and what was disconnected. For an interrupted download, mention
+        whether you started in Files or Transfers. For an upgrade, include the
+        previous version. Skip steps that could put files at risk.
   - type: dropdown
     id: interruption
     attributes:
@@ -68,7 +76,7 @@ body:
     id: environment
     attributes:
       label: Borrow Space version, build type and operating system
-      placeholder: Borrow Space 0.4.0, portable on Windows 11 x64, host on Ubuntu 24.04
+      placeholder: Borrow Space 0.5.0, portable on Windows 11 x64, host on Ubuntu 24.04
   - type: input
     id: drives
     attributes:

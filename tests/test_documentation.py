@@ -76,7 +76,7 @@ def test_guides_refer_to_existing_site_sections_and_downloadable_videos():
                 assert link.fragment in ids, (page.name, href)
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    for name in ("demo", "virtual-drive", "wireless-drive"):
+    for name in ("demo", "virtual-drive", "wireless-drive", "offline"):
         video = f"{name}.mp4"
         section = "demo" if name == "demo" else f"{name}-demo"
         assert f"/BorrowSpace/#{section}" in readme

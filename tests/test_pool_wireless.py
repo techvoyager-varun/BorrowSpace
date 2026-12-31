@@ -8,7 +8,7 @@ from contextlib import ExitStack, nullcontext
 
 import pytest
 
-from borrowspace.pool import download, recovery
+from borrowspace.pool import availability, download, mobility, recovery
 from borrowspace.pool.blocks import BLOCK, OVERHEAD
 from borrowspace.pool.store import Pool, file_capacity
 from borrowspace.wireless.peer import Host, PoolPeer
@@ -108,6 +108,44 @@ def test_uneven_download_seek_export_and_reconnect(library, monkeypatch):
     reopened.remove_drive(other.id)
     assert fresh.closed and not any(obj.exists() for obj in objects)
     assert version(reopened) == 1
+
+
+def test_prepare_for_travel_across_three_lenders_and_restart(library):
+    root, pool, connect = library
+    local = pool.add_drive(root, 2 * STORED)
+    hosts = []
+    for name, blocks in (("office", 1), ("desktop", 2), ("spare", 3)):
+        peer, _ = connect(root / name, blocks * STORED)
+        hosts.append(pool.add_wireless(peer))
+
+    # Fill each location to its own limit. A seek must read across locations.
+    content = b"".join(bytes([n]) * BLOCK for n in range(8))
+    original = root / "journey.bin"
+    original.write_bytes(content)
+    item = pool.store(original)
+    assert item.drives == 4
+    assert [d.used for d in pool.drives()] == [n * STORED for n in (2, 1, 2, 3)]
+    assert pool.read(item, BLOCK - 17, 6 * BLOCK) == content[BLOCK - 17 : 7 * BLOCK - 17]
+    _, (file,) = availability.snapshot(pool, lambda *_: None)
+    ids = {local.id, *(d.id for d in hosts)}
+    for d, n in zip(hosts, (1, 2, 3), strict=True):
+        assert file.predict(ids - {d.id}).missing == n * BLOCK
+    assert file.predict({local.id}).missing == 6 * BLOCK
+
+    pool.set_limit(local.id, 8 * STORED)
+    mobility.prepare(pool, item, {local.id})
+    for host in hosts:
+        assert not pool.affected(host.id)
+        pool.disconnect(host.id)
+    pool.close()
+    reopened = Pool(pool.path)
+    try:
+        offline = reopened.get(item.id)
+        assert offline.online
+        mobility.verify_set(reopened, offline, {local.id})
+        assert reopened.read(offline, 0, len(content)) == content
+    finally:
+        reopened.close()
 
 
 def test_multiple_peers_and_backup_are_all_or_nothing(library):

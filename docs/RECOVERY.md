@@ -14,6 +14,8 @@
 | --- | --- |
 | **Virtual drive** on local disks | [Reconnect the original drives](#recover-a-virtual-file) and preserve `pool.sqlite`. Use a current `.bspool` backup if you lost the catalog. |
 | **Virtual drive** with computers | [Reconnect the original computer](WIRELESS-DRIVE.md#reconnect-a-computer) if the library opens. If the catalog is lost, [recover the library](WIRELESS-DRIVE.md#recover-a-library) with a current `.bspool` backup and one fresh invitation per shared folder. |
+| **Virtual drive** with an inaccessible device | [Rescue complete files](#rescue-complete-files) from a recovery kit using the remaining locations. |
+| An unfinished virtual file or folder | Check [Files → Transfers](TRANSFERS.md#resume-after-a-restart). Keep your original source, storage and catalog. |
 | Local drive, same computer and account | [Resume or undo](#resume-or-undo-a-transfer) · [Resolve a conflict](#resolve-a-conflict) |
 | Local drive, original computer or journal unavailable | [Manual recovery from the maps](#manual-recovery) |
 | Another computer through **Wireless** | [Reconnect or recover keys](#recover-wireless-files) · [Check interrupted operations](#after-a-wireless-interruption) |
@@ -30,17 +32,43 @@ folder, including `vault-id` and the encrypted `.bsw` objects.
 | --- | --- |
 | A file shows **Offline** | Use **Virtual drive → Refresh** to check storage. For an offline computer, [reconnect its original folder](WIRELESS-DRIVE.md#reconnect-a-computer) with a fresh invitation. Once the file is ready, select it and choose **Verify**, then **Save a copy** on separate storage. |
 | A wireless write stopped | Reconnect and verify the file before retrying. Borrow Space never replays uncertain writes or deletions automatically. Check for obsolete parts in **Storage**. |
-| A direct HTTPS download or import stopped | Check the list first. Completed files stay in the library. Unfinished direct imports must be restarted. For an existing file, the original stays in place. |
+| A download, file batch or folder import stopped | Check **Files → Transfers**. [Resume listed items](TRANSFERS.md#resume-after-a-restart) with the original source. One-time **Add files** or **Download** operations outside the queue require a restart for unfinished files. |
+| Offline preparation stopped | Reconnect your sources. Review the same files and devices in [Take files offline](STORAGE-TOOLS.md#prepare-for-a-trip). Completed batches count toward the new plan. Test again. |
+| A swap or return stopped | Preserve every drive and kit. If prompted, save a fresh kit first. Review the [remaining swap](STORAGE-TOOLS.md#swap-two-files) or [return amount](STORAGE-TOOLS.md#return-space) before repeating it. |
 | An app was writing through a mount | Check the file and any partial download in the application that created it. An interrupted save can leave earlier writes intact. A successful verification alone cannot establish that a download finished. |
 | **Storage** lists obsolete parts | Choose **Retry cleanup** after reconnecting. A changed part can remain in place. Preserve unexpected files while you investigate. |
 | The catalog is missing | Use [Recover library](VIRTUAL-DRIVE.md#recover-the-library) in an empty library with a current `.bspool` backup, its password and all original drives. |
-| A part is missing or damaged | Stop editing. Recover the file contents from an independent copy. An encrypted library backup holds the map and keys only. |
+| A part is missing or damaged | Stop editing. Use [Rescue files](#rescue-complete-files) if you have a current kit and other block copies. Recover any remaining gaps from an independent file backup. |
+
+### Rescue complete files
+
+Use **Rescue files** when some devices are unavailable or you only need
+certain files. This exports readable copies and leaves the active library
+unchanged. **Recover library** requires an empty catalog and every original
+location.
+
+1. Open **Virtual drive → Recovery → Rescue files**. Select a trusted
+   `.bspool` kit and supply its password. A `.bspool.pending` file is
+   unfinished. Leave it in place and use a completed kit.
+2. Connect available local drives. Supply invitations for reachable
+   wireless locations if prompted. Skip hosts you cannot reach.
+3. Review the results. **Needs storage** lists missing locations or
+   alternatives. **Unreadable** indicates a read or verification failure.
+   Reconnect available devices and rerun the check as needed.
+4. Filter by name, location or **Verified**. Check the visible files
+   you want. Confirm the count on **Export selected** and choose an empty
+   private folder with enough space. [Open rescued folder snapshots](FOLDERS.md#open-an-exported-snapshot)
+   separately.
+
+Each file needs a verified copy of every part. A kit contains keys and
+the storage map, without the actual file data or unfinished jobs.
+Keep backups of your files and preserve the original `pool.sqlite`.
 
 ### If the library includes computers
 
-1. Install [0.4.0](INSTALL.md#upgrade) on each computer. A catalog or
-   `.bspool` created with wireless locations uses format 2. Version 0.3.0
-   cannot open it. Keep a working catalog intact.
+1. Use [0.5.0](INSTALL.md#upgrade) on each computer. Wireless locations
+   require at least format 2. Resumable jobs, folder imports and extra
+   copies require format 3, which 0.4.0 cannot open. Keep working catalogs intact.
 2. If your file list still appears, select the original computer in
    **Storage → Reconnect**. Match its **Storage ID** on the host, paste
    a fresh invitation and choose **Connect**. Repeat for other offline
@@ -56,6 +84,9 @@ Neither can restore a virtual drive.
 
 ## Resume or undo a transfer
 
+These steps cover **Make space** sessions. For a virtual drive, use
+[Transfers](TRANSFERS.md) instead.
+
 1. If the transfer is still running, choose **Pause** and wait for it to stop.
    Keep the drives connected.
 2. After a shutdown, reconnect the original drives. Reopen Borrow Space on the
@@ -66,8 +97,8 @@ Neither can restore a virtual drive.
 | Screen | Next action |
 | --- | --- |
 | **Move paused** | Choose **Resume move** to continue or **Undo moves** to return files already moved. |
-| **Files on spare drives** | Check free space on the original drive, then choose **Restore files**. |
-| **Restore paused** | [Resolve the conflict](#resolve-a-conflict) and choose **Resume restore**. |
+| **Files on spare drives** | Check free space. Use **Restore files** for all files or [What fits? → Select files](UPDATES.md#restore-priority-files) and **Restore selected** for a smaller group. |
+| **Restore paused** | After a partial restore, choose another group or **Resume restore** when the rest fits. If a file needs attention, [resolve the conflict](#resolve-a-conflict) first. |
 | **Resume to verify** in a file row | The saved status may be behind the file operation. Reconnect the drives and resume to let Borrow Space check both locations. |
 | **Nothing to restore** while files remain parked | Check your computer and account. If the journal is unavailable, use [manual recovery](#manual-recovery). |
 

@@ -5,8 +5,7 @@
 
 # Remember a computer and request space back
 
-**Development build** · Both computers need a [build from this branch](BUILD.md#run-from-source).
-The 0.4.0 downloads support [single-use invitations](WIRELESS-DRIVE.md#set-up-both-computers).
+[Install 0.5.0 on both computers](INSTALL.md#upgrade) · [Single-use invitations](WIRELESS-DRIVE.md#set-up-both-computers) · [Privacy](PRIVACY.md#trusted-computers)
 
 [Pair](#pair-once) · [Reconnect](#connect-again) · [Automatic reconnect](#automatic-reconnect) · [Stop or revoke](#stop-or-revoke-access) · [Return space](#request-space-back) · [Troubleshooting](#if-something-goes-wrong)
 
@@ -119,7 +118,7 @@ not delete files, move data by itself or give the host access to file names.
 
 1. **Host** · Choose **Request space back** and enter an amount in GB, or
    choose **Request all** to stop accepting new writes and ask for all space
-   in use. Both actions require a connected 0.5 borrower and stored data.
+   in use. Both actions require a connected 0.5.0 borrower and stored data.
    If the folder holds 15 GB and you need 3 GB, request 3 GB. The target
    occupancy is about 12 GB. Further writes are limited to that target.
 2. **Borrower** · Choose **Refresh**, then select the host row in
@@ -146,7 +145,7 @@ to return. Preserve every original if a transfer stops. Reconnect and use
 
 | Symptom | Next step |
 | --- | --- |
-| Only **Share space** is present | Check that both computers run the development build. Use a new invitation for older releases. |
+| Only **Share space** is present | Check that both computers run 0.5.0. Use a new invitation for older releases. |
 | No **Remember** action | First connect an existing virtual drive using **Storage**. The whole-file **Wireless → Connect** workflow uses one-time invitations. |
 | Cannot connect after pairing | Check that the host saved its approval, selected the right adapter and started **Share again**. Enter a changed private address without its port. Keep the firewall enabled. |
 | Password forgotten, approval interrupted or certificate expired | Forget both records and start again using a fresh invitation. The credentials expire after one year. |

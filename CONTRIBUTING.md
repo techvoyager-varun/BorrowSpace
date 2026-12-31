@@ -67,8 +67,12 @@ A successful run exits with status zero.
 
 For the interactive app, run `uv run --frozen python -m borrowspace`.
 A normal launch uses the current account's [local journal](docs/INSTALL.md#where-recovery-data-lives).
-If you have an active session, use the isolated smoke test or the automated
-tests while working on changes.
+Use the isolated smoke test or automated tests if the account has an
+active session. For interactive development, use a separate account and
+disposable data. Starting a resumable transfer, importing a folder or
+creating an extra copy can upgrade a
+real library to [format 3](docs/INSTALL.md#what-changes-for-an-existing-library),
+which 0.4.0 cannot reopen.
 
 **First walkthrough** · Choose **Try a sample**, inspect the six files,
 then choose **Simulate move** and **Simulate restore**. The sample needs
@@ -82,10 +86,15 @@ no spare drive.
 | Improve how whole files fit across drives | [Planner](src/borrowspace/planner.py) | [Exact fits, limits and repeated sizes](tests/test_planner.py) |
 | Change move order, pause or restore | [Engine](src/borrowspace/engine.py) · [File operations](src/borrowspace/transfer.py) | [Groups](tests/test_groups.py) · [Parallel drives](tests/test_parallel_drives.py) · [Recovery](tests/test_recovery.py) |
 | Change virtual drive storage | [Catalog](src/borrowspace/pool/store.py) · [Blocks](src/borrowspace/pool/blocks.py) · [Recovery](src/borrowspace/pool/recovery.py) | [Writes and integrity](tests/test_pool_store.py) · [Catalog recovery](tests/test_pool_recovery.py) |
+| Check offline access or add a protected copy | [Device availability](src/borrowspace/pool/availability.py) · [Copies](src/borrowspace/pool/mobility.py) · [Rescue](src/borrowspace/pool/rescue.py) | [Access results](tests/test_pool_availability.py) · [Offline reads and rescue](tests/test_mobility.py) |
+| Resume an import or download | [Transfer queue](src/borrowspace/pool/jobs.py) · [Folders](src/borrowspace/pool/folders.py) | [Resume](tests/test_pool_jobs.py) · [Folder snapshots](tests/test_pool_folders.py) |
+| Return borrowed space or swap files | [Relocation](src/borrowspace/pool/relocate.py) · [Recovery kits](src/borrowspace/pool/checkpoints.py) | [Moves](tests/test_relocate.py) · [Process exits](tests/test_swap_crash.py) |
+| Estimate an update or restore part of a session | [Space estimates](src/borrowspace/updates.py) · [Window](src/borrowspace/window.py) | [Update calculator and restore](tests/test_updates.py) |
 | Change downloads or mounted access | [HTTPS importer](src/borrowspace/pool/download.py) · [Mount worker](src/borrowspace/pool/mount.py) · [UI](src/borrowspace/pool/dialog.py) | [HTTPS](tests/test_pool_download.py) · [Mounts](tests/test_pool_mount.py) · [UI](tests/test_pool_dialog.py) |
 | Change saved progress or history | [SQLite journal](src/borrowspace/journal.py) | [Migration and retention](tests/test_journal.py) · [Restart](tests/test_process_recovery.py) |
 | Fix a sorted selection or progress display | [Window](src/borrowspace/window.py) · [Tables](src/borrowspace/views.py) · [Widgets](src/borrowspace/widgets.py) | [Working copies](tests/test_access.py) · [Large lists](tests/test_large_ui.py) |
 | Test a wireless connection or a media seek | [Peer connection](src/borrowspace/wireless/peer.py) · [On-demand access](src/borrowspace/wireless/access.py) | [Pairing and storage](tests/test_wireless_peer.py) · [Reading ranges](tests/test_wireless_access.py) |
+| Change pairing or automatic reconnect | [Pairing](src/borrowspace/wireless/trust.py) · [Reconnect](src/borrowspace/wireless/reconnect.py) | [Trusted hosts](tests/test_trusted_hosts.py) · [Unlock and retry](tests/test_reconnect.py) |
 | Check a guide or a release link | [README](README.md) · [Installation](docs/INSTALL.md) · [Build](docs/BUILD.md) | [Document links and filenames](tests/test_documentation.py) |
 
 For the example report above, start with the existing sorted-selection test.
@@ -127,12 +136,12 @@ failure or a power cut.
 ### Test the virtual drive
 
 Use a disposable catalog and generated files. The [virtual drive
-guide](docs/VIRTUAL-DRIVE.md) explains the storage limits and three ways
-to add a file. The [design notes](docs/HOW-IT-WORKS.md#virtual-drive)
+guide](docs/VIRTUAL-DRIVE.md) explains the storage limits and ways to
+add files. The [design notes](docs/HOW-IT-WORKS.md#virtual-drive)
 describe when each revision becomes visible.
 
 ```sh
-uv run --frozen pytest -q -rs -k pool
+uv run --frozen pytest -q -rs -k "pool or mobility or relocate or swap_crash"
 ```
 
 | If you change… | Check |
@@ -140,6 +149,10 @@ uv run --frozen pytest -q -rs -k pool
 | Placement or file reads | Use unequal limits. Read across a 1 MiB boundary and check that disconnecting a drive stops access to affected files. |
 | Publishing and cleanup | Interrupt an edit before and after the catalog commit. Reopen the app and check that the previous or new revision is intact. |
 | Direct downloads | Use the local HTTPS fixtures. Check that a truncated body or cancellation leaves no published file. Keep private URLs and query strings out of logs. |
+| [Resumable jobs](docs/TRANSFERS.md) | Pause partway through a batch. Reopen the catalog, add a destination and resume one selection. Check that changed sources are rejected and unrelated jobs stay queued. |
+| [Offline access](docs/STORAGE-TOOLS.md#check-which-files-will-open) | Choose a device subset, prepare missing parts and verify without the host. Confirm a failed retest invalidates prior success. |
+| [Folder snapshots](docs/FOLDERS.md) | Include empty folders and duplicate basenames in different subfolders. Compare paths and bytes after a resumed import and selective export. |
+| [Swap or return](docs/STORAGE-TOOLS.md#return-space) | Verify both files across a restart. Test a failed kit save and ensure cleanup keeps the prior blocks until the new kit is available. |
 | Catalog backups | Recover into a fresh empty library. Test a wrong password, missing drive and changed block. Verify that failed recovery leaves the library empty. |
 | A writable mount | Check the [native mount test](docs/BUILD.md#test-the-virtual-drive). Close active files before unmounting. Report the filesystem driver, version and platform. |
 
@@ -155,9 +168,18 @@ a fresh invitation from the same folder and verify the exported bytes.
 uv run --frozen pytest -q tests/test_pool_peer.py tests/test_pool_wireless.py tests/test_pool_dialog.py tests/test_pool_relay.py tests/test_pool_mount.py
 ```
 
+For [trusted computers](docs/TRUSTED.md), exercise approval, unlock after
+restart, cancellation and host-side revocation. Verify that a request for
+space changes the limit and leaves all files in place until the borrower
+accepts a move.
+
+```sh
+uv run --frozen pytest -q tests/test_trusted_hosts.py tests/test_trusted_dialog.py tests/test_reconnect.py
+```
+
 Capture the access method, file size and how much storage each location
 used. Label loopback, virtual adapters and physical networks separately.
-The [wireless performance notes](docs/PERFORMANCE.md#wireless-virtual-drive-in-040)
+The [offline and wireless measurements](docs/PERFORMANCE.md#offline-access-and-resume-in-050)
 give an example of reporting a test without sharing device details.
 
 **Whole files.** Use the separate **Wireless** library on both computers.

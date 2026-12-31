@@ -10,24 +10,26 @@ To build it yourself, install [CPython 3.12](https://www.python.org/downloads/)
 and [uv](https://docs.astral.sh/uv/getting-started/installation/) on the
 target operating system. Windows can produce both an installer and a portable ZIP.
 
-The current release is **0.4.0**. [Download the official packages](../README.md#downloads)
+The current release is **0.5.0**. [Download the official packages](../README.md#downloads)
 or use the commands below to build from the corresponding source. Compare
 downloaded packages with the manifest from the same release.
 
 | Build target | CI runner | Files written to `dist/` |
 | --- | --- | --- |
-| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.4.0-windows-x64-setup.exe` |
-| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.4.0-windows-x64.zip` |
-| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.4.0-linux-x64.tar.gz` |
-| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.4.0-macos-universal2.zip` |
+| Windows x64 · Setup | `windows-latest` | `BorrowSpace-0.5.0-windows-x64-setup.exe` |
+| Windows x64 · portable | `windows-latest` | `BorrowSpace-0.5.0-windows-x64.zip` |
+| Ubuntu 24.04 x64 | `ubuntu-24.04` | `BorrowSpace-0.5.0-linux-x64.tar.gz` |
+| macOS, Apple silicon and Intel | `macos-15-intel` builds the ZIP. Both it and `macos-26` run it. | `BorrowSpace-0.5.0-macos-universal2.zip` |
 
-### Development build
+Use the [0.5.0 tag](https://github.com/techvoyager-varun/BorrowSpace/tree/v0.5.0)
+for the matching source. Independently built binaries may differ from the
+published downloads. The release checksums apply to GitHub's four packages.
 
-The current branch builds 0.5.0. Its output filenames are
-`BorrowSpace-0.5.0-windows-x64-setup.exe`, `BorrowSpace-0.5.0-windows-x64.zip`,
-`BorrowSpace-0.5.0-linux-x64.tar.gz` and `BorrowSpace-0.5.0-macos-universal2.zip`.
-Use the [0.4.0 tag](https://github.com/techvoyager-varun/BorrowSpace/tree/v0.4.0)
-to reproduce the published version above.
+> [!IMPORTANT]
+> Test in a separate account with disposable files. A normal launch uses
+> your account's existing library. Starting a resumable transfer, importing a
+> folder or storing extra copies upgrades the catalog to [format 3](INSTALL.md#what-changes-for-an-existing-library),
+> which 0.4.0 cannot open.
 
 ## App names in current builds
 
@@ -142,6 +144,10 @@ For tests across separate drives, see [Contributing](../CONTRIBUTING.md#test-fil
 
 The [virtual drive](VIRTUAL-DRIVE.md) suite checks storage, recovery,
 HTTPS imports, mount callbacks and the desktop UI with disposable files.
+For the 0.5.0 workflows, run the [interruption and availability checks](../CONTRIBUTING.md#test-the-virtual-drive)
+before packaging. Include a catalog upgrade and a recovery from a fresh
+kit when testing with physical devices.
+
 The Windows and Ubuntu CI jobs also exercise native mounts. To include a real
 writable mount, install the [driver for your platform](VIRTUAL-DRIVE.md#writable-mounts)
 and set the following environment variable for the test process.
@@ -240,7 +246,7 @@ Use a fresh output directory to avoid mixing builds.
 
 Prefer a graphical check? Use [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
 for the current release. To verify independently, save the package and its
-matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.4.0/SHA256SUMS.txt)
+matching [checksum file](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/SHA256SUMS.txt)
 in one folder. Run the matching command from that folder. On a mismatch
 or error, stop. A hash match alone cannot identify the publisher.
 
@@ -248,11 +254,11 @@ or error, stop. A hash match alone cannot identify the publisher.
 <summary><strong>Windows · PowerShell</strong></summary>
 
 Choose the setup filename below, or set `$file` to
-`"BorrowSpace-0.4.0-windows-x64.zip"` for the portable build.
+`"BorrowSpace-0.5.0-windows-x64.zip"` for the portable build.
 
 ```powershell
 & {
-    $file = "BorrowSpace-0.4.0-windows-x64-setup.exe"
+    $file = "BorrowSpace-0.5.0-windows-x64-setup.exe"
     $lines = @(Get-Content -LiteralPath ".\SHA256SUMS.txt" -ErrorAction Stop |
         Where-Object { $_.EndsWith("  $file", [StringComparison]::Ordinal) })
     if ($lines.Count -ne 1) { throw "Expected exactly one checksum for $file." }
@@ -270,7 +276,7 @@ Choose the setup filename below, or set `$file` to
 **Ubuntu**
 
 ```sh
-archive=BorrowSpace-0.4.0-linux-x64.tar.gz
+archive=BorrowSpace-0.5.0-linux-x64.tar.gz
 awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
     END { if (n == 1) print line }' SHA256SUMS.txt | sha256sum -c -
 ```
@@ -278,7 +284,7 @@ awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
 **macOS**
 
 ```sh
-archive=BorrowSpace-0.4.0-macos-universal2.zip
+archive=BorrowSpace-0.5.0-macos-universal2.zip
 awk -v name="$archive" 'NF == 2 && $2 == name { line = $0; n++ }
     END { if (n == 1) print line }' SHA256SUMS.txt | shasum -a 256 -c -
 ```
@@ -289,12 +295,29 @@ Expect **OK** beside the exact filename you downloaded.
 
 ## Recreate the walkthrough
 
-All three walkthroughs use the desktop app’s Qt controls and generated examples.
+### Take files offline
+
+The [59-second video](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo)
+uses the app's Qt controls, simulated drives and a TLS connection on one
+computer. It demonstrates the checks in the app. For the actual test sizes,
+see [offline verification](PERFORMANCE.md#offline-access-and-resume-in-050).
+
+1. Split a generated video across a disposable virtual drive and a test
+   host. Add another local drive that can hold the missing parts.
+2. In **Files → Check access**, choose **Local only**, select the video and
+   choose **Prepare offline**. Review the plan and run **Prepare and test**.
+3. Stop sharing on the host. Choose **Refresh**, then **Files → Check
+   access → Local only**. Select the video and choose **Test offline**.
+   Open the video and seek near the end. Compare a saved copy with the
+   generated original.
+
+### Record the other three walkthroughs
+
 On Windows, install FFmpeg with the `libx264` encoder and put `ffmpeg` on
 your path. Run the recorder for the walkthrough you need from the repository
 root. Review the rendered media before committing it.
 
-### One file across two computers
+#### One file across two computers
 
 ```powershell
 $env:QT_QPA_PLATFORM = "windows"
@@ -308,7 +331,7 @@ data and compressed timing. Check the **5 GB** laptop limit, **16 GB** host
 limit, masked invitation, direct download and recovery screen. Use
 `--output-dir` with a separate directory to inspect a test render.
 
-### Move, restore and read over Wi-Fi
+#### Move, restore and read over Wi-Fi
 
 ```powershell
 $env:QT_QPA_PLATFORM = "windows"
@@ -324,7 +347,7 @@ The recorder replaces the header, screenshots and GIF under [docs/images](images
 and the [silent website video](../site/public/demo.mp4). Check the restore,
 wireless screen and final document before committing updated media.
 
-### One file across two drives
+#### One file across two drives
 
 ```powershell
 $env:QT_QPA_PLATFORM = "windows"
@@ -362,6 +385,12 @@ or mismatched files stop assembly. Publication is a separate step.
 - From `release/`, run `sha256sum -c SHA256SUMS.txt` on Ubuntu or
   `shasum -a 256 -c SHA256SUMS.txt` on macOS. Expect **four** successful
   results. Publish Setup, the three archives and the checksum file together.
+- Check that the site version, release tag, changelog and direct downloads
+  agree. The [website workflow](../.github/workflows/pages.yml) checks public
+  packages before deploying. If the release appeared after the main build,
+  run **Website → Run workflow** on `main` after publication. Verify the
+  [live download checker](https://techvoyager-varun.github.io/BorrowSpace/#verify)
+  with an original package and a changed test copy.
 - On each target, check the icon, layout, folder picker and drive list.
   Move and restore disposable files across independent volumes and compare
   their contents. Review [filesystem support](INSTALL.md#choose-compatible-drives)

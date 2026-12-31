@@ -5,29 +5,30 @@
 
 # One file across several drives
 
-[Download Borrow Space 0.4.0](INSTALL.md) · [Watch the local drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Watch the wireless walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
+[Download Borrow Space 0.5.0](INSTALL.md) · [Storage tools](STORAGE-TOOLS.md) · [How the blocks work](HOW-IT-WORKS.md#virtual-drive) · [Recovery](#recover-the-library)
+
+**Watch** · [Local drives](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Wireless storage](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Prepare for offline use](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo)
 
 Say you have 12 GB free on a laptop and 12 GB on a USB drive. A 20 GB
 video fits across them. Open **Virtual drive**, add both locations and
 download the video there. A player can read it as one file and jump to
 the middle while both drives stay connected.
 
-Start with a small, replaceable file. A virtual drive combines space
-without duplicating each part. **Losing a drive can make a whole file
-unreadable.** Keep a separate backup of the actual data.
+Start with a small, replaceable file. By default each part has just one
+location. **Losing a drive can make a whole file unreadable.** You can
+[protect selected files](STORAGE-TOOLS.md#keep-an-extra-copy) with a second
+copy of each block. Keep a separate backup of the actual data.
 
 ![Virtual drive showing an example trail log stored in three parts across two drives](images/virtual-drive.png)
 
 ## Choose the right mode
 
-Trying the **0.5.0 development build**? See [Storage tools](STORAGE-TOOLS.md)
-for offline copies, file placement and recovery when a device is missing.
-
 | Goal | Open | What happens |
 | --- | --- | --- |
-| Download a large file across local drives | **Virtual drive → Storage → Add folder** | Borrow Space alternates encrypted parts across the drives you add. |
-| Split a file between your laptop and another computer | **[Virtual drive → Storage → Add computer](WIRELESS-DRIVE.md)** | The second computer holds encrypted parts. Both computers stay connected while you open the file. |
-| Free room on a laptop before an update | **[Make space](../README.md#make-room-for-an-update)** | Each selected file moves intact to a spare. Restore returns it to its original path. |
+| Split a file across local drives | **Virtual drive → Storage → Add folder** | The default placement alternates encrypted parts across the drives you add. |
+| Split a file between your laptop and another computer | **[Virtual drive → Storage → Add computer](WIRELESS-DRIVE.md)** | The host holds encrypted parts. Keep it connected while you need those parts. |
+| Leave the desktop at home | **[Files → Check access](STORAGE-TOOLS.md#check-which-files-will-open)** | See exactly what would be missing, then prepare and test a local set. |
+| Free room before an update | **[Make space → Update calculator](UPDATES.md)** | Estimate how much to move to spares and how many whole files can return. |
 | Keep a complete file on another computer | **[Wireless → Connect](WIRELESS.md)** | The host stores the whole encrypted file. You can read it on demand. |
 
 Use private local folders on each computer. Network mounts and synced
@@ -42,7 +43,7 @@ The laptop’s normal Downloads folder still uses the laptop’s own disk.
 2. Choose where the other parts should go.
    - **External drive** — Connect the drive, set its limit and choose
      **Add folder** again. Select a folder on that drive.
-   - **Second computer** — [Install 0.4.0 on both computers](INSTALL.md#upgrade).
+   - **Second computer** — [Install 0.5.0 on both computers](INSTALL.md#upgrade).
      On the host, open **Wireless → Share space**. On the laptop, set a
      second limit and choose **Add computer**. Enter the invitation and
      choose **Connect**. [Check the Storage ID](WIRELESS-DRIVE.md#set-up-both-computers).
@@ -52,14 +53,23 @@ The laptop’s normal Downloads folder still uses the laptop’s own disk.
 4. Open **Files**. Use one of the methods below. Select the new file and
    choose **Verify**. Make a [library backup](#recover-the-library).
 
-**Upgrading from 0.3.0?** Back up the current library before adding a
-computer. That step switches the catalog and future backups to format 2,
-which requires 0.4.0. [Check upgrade details](INSTALL.md#what-changes-for-an-existing-library).
+**More than two computers?** Keep the first host connected and repeat
+**Add computer** for each new host with a separate invitation and limit.
+The laptop keeps the catalog and opens the file. [See a three-computer
+example](WIRELESS-DRIVE.md#use-more-than-one-host).
+
+> [!IMPORTANT]
+> **Upgrading?** Save a library backup and separate copies of your files
+> first. Adding a computer requires at least format 2. Starting a resumable
+> job, importing a folder or storing extra copies switches the catalog to
+> format 3. **0.4.0 cannot open format 3.** [Check upgrade details](INSTALL.md#what-changes-for-an-existing-library).
 
 ### Choose a limit for each drive
 
 The default is **10 GB per drive**. There is no 20 GB file-size limit.
-Borrow Space places alternating blocks of up to 1 MiB on available drives.
+The default **Spread across locations** setting alternates blocks of up
+to 1 MiB on available drives. [Choose a different placement rule](STORAGE-TOOLS.md#choose-a-destination-for-new-files)
+in **Tools** to prefer local drives or use the first location last.
 When one reaches its limit, the remaining blocks go to the others. A
 small file can fit entirely on one drive.
 
@@ -84,10 +94,13 @@ Two folders on the same local volume cannot both be added.
 
 | How to add a file | Steps | What stays on the laptop |
 | --- | --- | --- |
+| [Resumable import or download](TRANSFERS.md) | Choose **Files → Transfers → Import files** or **Download**. Resume later with the same source. | The catalog keeps progress. Original local files stay in place. HTTPS resume requires a strong version tag and byte ranges. |
+| [Folder snapshot](FOLDERS.md) | Choose **Tools → Folders → Import folder**. Browse the finished snapshot or export selected paths. | The original folder stays in place. Later edits stay separate. |
 | Direct download | Choose **Download**, paste a direct HTTPS file link, enter a filename with its extension and confirm. | The catalog and any parts assigned to the laptop. Borrow Space streams the response without staging the complete file. |
 | Existing file | Choose **Add files** and select ordinary, closed files. | The original stays exactly where it was. Importing creates an additional copy in the virtual drive. |
 | Browser or another app | Choose **Mount drive**. If the app asks where to save, select the mounted folder. | Other apps can create their own caches and temporary files. |
 
+**Add files** and **Download** outside **Transfers** are one-time actions.
 Direct downloads need a public HTTPS address and a server that supplies
 a complete file with a known length. Sign-in pages, streaming sites,
 private network URLs and downloads that require browser cookies are
@@ -103,6 +116,7 @@ A correct transfer cannot tell you whether a download is safe.
 | **Open as folder** | Open one file read-only in a desktop application | [rclone and a mount driver](WIRELESS.md#open-as-folder). Close the file before choosing **Unmount**. |
 | **Mount drive** | Read and write files directly in the library | A [filesystem driver](#writable-mounts). Any app with access can change or delete files. |
 | **Save a copy** | Edit a document normally or keep it available offline | A private folder with room for the whole file and no file of that name. The virtual copy remains in place. |
+| **[Check access → Local only](STORAGE-TOOLS.md#prepare-for-a-trip)** | Take a file across several local drives | Select the devices you will carry. Prepare any missing parts, test the set and keep the laptop and those drives together. |
 
 Playback speed depends on the player, connection and slower drive. A viewer
 can read ahead or cache the entire file. Close the player and end access
@@ -123,6 +137,9 @@ Space open while using it.
 | macOS | [macFUSE](https://macfuse.github.io/) |
 | Ubuntu / Linux | [FUSE 3](https://github.com/libfuse/libfuse) with `fusermount3` and access to `/dev/fuse` |
 
+- Files with extra copies are read-only for content changes.
+  [Release copies](STORAGE-TOOLS.md#keep-an-extra-copy) only after
+  reconnecting the originals and checking your independent backup.
 - The library has a single namespace. Names that differ only in case can
   conflict. Temporary download suffixes such as `.part` are supported.
 - Subfolders, links, executables and replacing an existing file by rename
@@ -157,6 +174,12 @@ Space open while using it.
    Recovery verifies each part before saving the catalog. Use only one
    active catalog for the same drives.
 
+If a location is unavailable, [Rescue files](STORAGE-TOOLS.md#recover-intact-files)
+can export intact files from a kit without replacing the active catalog.
+Choose **Recovery → Versioned kits** to keep successive snapshots during
+this session. Check for a fresh kit before closing **Virtual drive**.
+Keep the original catalog for [paused transfers](TRANSFERS.md#what-stays-on-disk).
+
 The encrypted backup can contain up to 64 MiB of catalog data including
 the encryption overhead. If the library outgrows this limit, preserve
 `pool.sqlite`, keep every storage folder intact and export verified file
@@ -167,9 +190,10 @@ copies to separate storage. A failed backup does not update an earlier one.
 | What you see | What to do |
 | --- | --- |
 | A file shows **Offline** | Reattach the original local drives or choose **Storage → Reconnect** for a computer. Choose **Refresh**, then **Verify**. A replacement disk at the same letter will not work. |
-| A direct download stops | Keep all drives connected and retry the link. An interrupted direct import starts again from the beginning. |
+| A download stops | Check [Files → Transfers](TRANSFERS.md#resume-after-a-restart) first. Resume a listed job with its original source. A one-time download must start again. |
 | **Storage** shows obsolete parts | Reconnect the drives and choose **Retry cleanup**. Changed parts stay in place. Avoid deleting files inside a storage folder by hand. |
 | Verification fails | Stop editing. Preserve every drive, catalog and backup. Recover missing bytes from an independent copy. |
-| A drive needs to be removed | Export and check the files first. Deleting a virtual file removes its parts from every drive. **Remove empty drive** is available only after the drive is empty and cleanup is complete. |
+| A drive needs to be removed | Use [Give space back](STORAGE-TOOLS.md#return-space) to move eligible parts, then verify files and save a new kit. Choose **Remove empty drive** after cleanup. Deleting a virtual file removes it across all locations. |
+| Two drives are nearly full | [Swap files](STORAGE-TOOLS.md#swap-two-files) exchanges two eligible virtual files in batches. Keep working room for at least one block. |
 
 [View the storage tests](../tests/test_pool_store.py) · [Recovery tests](../tests/test_pool_recovery.py) · [Mount tests](../tests/test_pool_mount.py) · [Get help](../SUPPORT.md)

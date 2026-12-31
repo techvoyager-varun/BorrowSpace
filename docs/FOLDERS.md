@@ -5,7 +5,7 @@
 
 # Store and restore a folder
 
-**Development build** · [Import](#import-a-folder) · [Resume](#resume-an-import) · [Browse and save](#browse-and-save) · [Open an exported snapshot](#open-an-exported-snapshot) · [Limits](#limits)
+[Install 0.5.0](INSTALL.md) · [Import](#import-a-folder) · [Resume](#resume-an-import) · [Browse and save](#browse-and-save) · [Open an exported snapshot](#open-an-exported-snapshot) · [Limits](#limits)
 
 Open **Virtual drive → Tools → Folders** to keep a read-only snapshot of
 a photo album or a finished project. Borrow Space keeps the original folder
@@ -26,8 +26,9 @@ Trip/
 ## Import a folder
 
 > [!IMPORTANT]
-> **Back up your library first.** Creating a transfer checkpoint upgrades
-> older libraries. Borrow Space 0.4.0 cannot reopen the upgraded library.
+> **[Back up your library](VIRTUAL-DRIVE.md#recover-the-library) first.**
+> Creating a transfer checkpoint upgrades the catalog to format 3.
+> Borrow Space 0.4.0 cannot reopen the upgraded library.
 
 1. Save your work and close any apps using the folder. Start with a small
    backed-up folder outside system and cloud-sync locations.
@@ -78,6 +79,10 @@ library after an import finishes.
 
 ## Browse and save
 
+Taking a folder on a trip? In **Files → Check access**, select its
+`.bsfolder` item. [Prepare and test the snapshot](STORAGE-TOOLS.md#prepare-for-a-trip)
+on the devices you will carry before disconnecting the other locations.
+
 Choose a snapshot from the list in **Tools → Folders**. Expand the
 arrows in the tree. The browser initially reads the index. Each file’s
 contents are checked when you export it.
@@ -103,7 +108,7 @@ the snapshot. After correcting the problem, retry in a new destination.
 ## Open an exported snapshot
 
 Use **Virtual drive → Files → Save a copy** on the `.bsfolder` item if
-you want a single portable snapshot. In a compatible Borrow Space build,
+you want a single portable snapshot. In Borrow Space 0.5.0,
 choose **Virtual drive → Tools → Folders → Open local copy**. Select the
 trusted `.bsfolder`, then use **Save selected** or **Save all**. This
 works without the original library or its storage devices.

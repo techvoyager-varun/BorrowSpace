@@ -9,6 +9,8 @@
 | --- | --- |
 | Virtual drive on local disks | [Virtual drive → Files](VIRTUAL-DRIVE.md#open-a-file) opens one file, even when several drives hold its parts. |
 | Virtual drive with a wireless computer | [Reconnect the computer](WIRELESS-DRIVE.md#reconnect-a-computer), then [open or export the file](WIRELESS-DRIVE.md#open-a-file). |
+| Virtual drive before leaving home | [Check access](STORAGE-TOOLS.md#check-which-files-will-open) with only the drives you will carry selected. |
+| Folder stored as a snapshot | [Tools → Folders](FOLDERS.md#browse-and-save) can export a single path or the complete tree. |
 | A local spare drive | [Restore → Save a copy](#find-the-file-in-restore) makes one verified working copy. |
 | Another computer paired through Wireless | [Wireless → Read](#read-a-wireless-file) opens one file on demand while connected. |
 | A drive used with Make space, without the app | [Read the map](#read-the-map-on-each-drive) to find and copy the file manually. |
@@ -16,7 +18,8 @@
 ## Use a virtual file
 
 Connect the drives that hold the file and open **Virtual drive → Files**.
-Find the file by name. **Drives** shows how many locations the file needs.
+Find the file by name. **Drives** counts the original block locations.
+Use **Check access** to see which combination will work with extra copies.
 For **Offline**, reconnect each local drive at its original path. For
 a wireless location, ask the host to share its original folder and use
 **Storage → Reconnect** with the matching **Storage ID**. Choose
@@ -27,7 +30,8 @@ encrypted `.bsc` and `.bsw` parts in their storage folders.
 | --- | --- |
 | Watch a video or view a PDF | Choose **Open in browser**. After viewing, close the browser tab and choose **Close link**. |
 | Read in a desktop app | Choose **Open as folder** to expose a single read-only file. This option requires [rclone and a driver](WIRELESS.md#open-as-folder). |
-| Keep an offline copy or edit a document | Choose **Save a copy** in a folder with room for the whole file. Changes to the saved copy stay separate. |
+| Use a large file offline across smaller drives | Choose **Check access → Local only**, select your devices and [prepare and test the file](STORAGE-TOOLS.md#prepare-for-a-trip). Carry your laptop and the selected drives. |
+| Keep an ordinary copy or edit a document | Choose **Save a copy** in a folder with room for the whole file. Changes to the saved copy stay separate. |
 | Save directly from a compatible app | Choose **Mount drive**. Check [writable mount requirements](VIRTUAL-DRIVE.md#writable-mounts) first. Close all files and choose **Unmount** when finished. |
 
 [Watch the local drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo) · [Watch the wireless walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Back up the library](VIRTUAL-DRIVE.md#recover-the-library)
@@ -112,8 +116,17 @@ restore, pick a different folder. The [local drive](INSTALL.md#choose-compatible
 needs room for the file plus a 64 MiB reserve. A copy on your main drive
 uses some of the space you freed.
 
-**Restore files** returns the entire session, even with a single row
-selected. Wait until you have enough room to bring everything back.
+### When the original drive is still short of space
+
+| Action | What happens to the parked file |
+| --- | --- |
+| **Save a copy** | The original stays on the spare. Available before you start restoring. |
+| **What fits? → Select files** | Suggests a selection based on current free space. Review the highlighted rows before continuing. |
+| **Restore selected** | Returns the selected originals to their original paths. Other files remain on their spares. |
+| **Restore files** or **Resume restore** | Returns **all remaining files**, even if you highlighted one row. Wait until everything fits. |
+
+Keep the journal and all spare drives until the session finishes.
+[Plan a partial restore](UPDATES.md#restore-priority-files).
 
 ## Open the working copy
 
@@ -208,6 +221,15 @@ choose **Store files** on the computer holding that copy. The borrower
 opens the file with the matching keys. The host sees an encrypted file.
 
 ## Watch a movie
+
+**Travelling without the desktop?** Before you leave, open **Virtual drive
+→ Files → Check access**. Choose **Local only**, uncheck any drives you
+will leave behind, then select the movie. Choose **Prepare offline** to
+copy only missing parts. If everything is present, choose **Test offline**.
+After a successful test, disconnect the desktop and try seeking near the
+end. Keep external subtitles and other companion files with you too.
+
+[Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) · [Open MP4](https://techvoyager-varun.github.io/BorrowSpace/offline.mp4) · [See the 20 GB example](STORAGE-TOOLS.md#a-20-gb-video-on-a-laptop-and-desktop)
 
 **Split across drives or computers?** Open **Virtual drive → Files** on
 the computer that created the library. Select the movie and choose **Open

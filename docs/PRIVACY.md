@@ -5,14 +5,13 @@
 
 # Privacy in Borrow Space
 
-**Borrow Space 0.4.0 works offline by default.** Local moves and imports
+**Borrow Space 0.5.0 works offline by default.** Local moves and imports
 to local drives work without a network connection. The app has no sign-in,
 analytics or automatic crash reporting. **Download** contacts the website
 you choose. [Wireless](WIRELESS.md) and [Virtual drive → Add computer](WIRELESS-DRIVE.md)
 connect to a computer you pair on your private network.
 
-The [development build](BUILD.md#run-from-source) adds optional
-[trusted computers](#trusted-computers) for virtual drives. The host must
+[Trusted computers](#trusted-computers) are optional for virtual drives. The host must
 start sharing explicitly. While it shows **Waiting**, the paired borrower
 can connect again without a new invitation. Choose **Stop sharing** to end access.
 
@@ -31,10 +30,11 @@ can connect again without a new invitation. Choose **Stop sharing** to end acces
 | `pool.sqlite` in the [app data folder](INSTALL.md#where-recovery-data-lives) | File names, sizes, timestamps, folders, volume identifiers, block locations and **decryption keys**. Anyone who can read this database and the blocks can recover the data. Protect your account and system disk. |
 | Each `BorrowSpace-pool-…` folder | A member identifier and encrypted blocks with random names. Someone with drive access can observe sizes, counts and activity. |
 | `.bspool` library backup | A password-encrypted snapshot of the catalog and keys. Keep the password and independent file backups separately. |
-| Interrupted versioned kit | A `.bspool.pending` file can remain next to the previous encrypted kit. It contains an encrypted, uncommitted snapshot. Follow [recovery instructions](STORAGE-TOOLS.md#recover-intact-files) before cleaning up. |
+| [Versioned kits](STORAGE-TOOLS.md#recover-intact-files) | Encrypted snapshots remain in the private folder you choose. Names include a timestamp and generation. A `.bspool.pending` file can remain after interruption. Leave it in place and use only completed kits for recovery. |
 | **Save a copy** and **Add files** | Exports and original files remain ordinary files outside the encrypted library. A temporary export can survive a crash. |
-| [Folder snapshots](FOLDERS.md) in development builds | Exported or rescued `.bsfolder` files include readable folder paths and contents. Save them and any extracted files in a private location. |
-| [Check access](STORAGE-TOOLS.md#check-which-files-will-open) in development builds | The catalog records the latest offline and protection test for each file, including the storage IDs, revision and test time. These results stay out of recovery kits. Removing a file removes its test records. |
+| [Folder snapshots](FOLDERS.md) and [rescued files](RECOVERY.md#rescue-complete-files) | Exported files are readable. Exported or rescued `.bsfolder` items contain folder paths and contents. Keep them and any extracted files private. |
+| [Check access](STORAGE-TOOLS.md#check-which-files-will-open) | The catalog records the latest offline and protection test for each file, including the storage IDs, revision and test time. These results stay out of recovery kits. Removing a file removes its test records. |
+| [Offline and protection copies](STORAGE-TOOLS.md#keep-an-extra-copy) | Extra encrypted blocks occupy space on selected storage until released or removed. Their locations are part of new recovery kits. |
 
 <a id="wireless-locations-in-the-040-preview"></a>
 
@@ -54,7 +54,7 @@ Someone with access to a clipboard manager may still see copied text.
   host of a one-time invitation waits up to 30 seconds. A read or explicit capacity check can retry
   once against the same pinned host and folder. **Stop sharing** ends the
   session. Returning later requires a fresh invitation unless you enabled
-  trusted sharing on both computers in the development build.
+  trusted sharing on both computers.
 - **Recovery.** The [encrypted library backup](WIRELESS-DRIVE.md#back-up-the-library)
   contains storage IDs, the block map and keys. Protect it separately from
   the password and preserve the encrypted folders on both computers.
@@ -72,8 +72,7 @@ cache the readable contents.
 
 ### Trusted computers
 
-**Development build** · [Pair, reconnect and revoke access](TRUSTED.md).
-An invitation works once. Remembering a computer requires a separate
+An invitation works once. [Remembering a computer](TRUSTED.md) requires a separate
 approval for the same **Storage ID**. Before approving, compare the
 displayed borrower certificate code on both computers.
 
@@ -99,7 +98,7 @@ see your IP address and requests to them. Borrow Space does not keep a
 download history or store URLs in the catalog. A URL can still be present
 in the clipboard, browser history or the operating system.
 
-In the development build, **Tools → Transfers** keeps unfinished jobs in
+[Files → Transfers](TRANSFERS.md#what-stays-on-disk) keeps unfinished jobs in
 the local catalog. It records file names, sizes, source fingerprints,
 keys, block locations and progress. A job can occupy storage while paused.
 Resume or discard it explicitly. Recovery kits exclude unfinished jobs.
@@ -199,8 +198,9 @@ to session history.
 The [website demo](https://techvoyager-varun.github.io/BorrowSpace/) uses
 fixed examples. It never opens your files. Reloading resets the simulation.
 The [local move demo](https://techvoyager-varun.github.io/BorrowSpace/#demo),
-[virtual drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo)
-and [wireless drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo)
+[virtual drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#virtual-drive-demo),
+[wireless drive walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo)
+and [offline walkthrough](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo)
 are MP4 recordings served from the same site.
 The site serves its own assets and uses no analytics, tracking pixels or app
 cookies. Its production policy blocks script connections with `connect-src 'none'`.

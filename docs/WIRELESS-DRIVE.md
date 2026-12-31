@@ -5,17 +5,20 @@
 
 # Split one file across two computers
 
-[Install 0.4.0](INSTALL.md) · [Watch the 37-second simulation](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Open the video (MP4)](https://techvoyager-varun.github.io/BorrowSpace/wireless-drive.mp4)
+[Install 0.5.0](INSTALL.md) · [Watch the 37-second simulation](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo) · [Open the video (MP4)](https://techvoyager-varun.github.io/BorrowSpace/wireless-drive.mp4)
 
-[Set up both computers](#set-up-both-computers) · [Open a file](#open-a-file) · [Reconnect](#reconnect-a-computer) · [Recover a library](#recover-a-library) · [Developer checks](#developer-checks)
-
-**Development build** · [Remember a computer](TRUSTED.md#pair-once) · [Give space back](TRUSTED.md#request-space-back).
-The published 0.4.0 downloads use single-use invitations.
+[Set up both computers](#set-up-both-computers) · [Use multiple hosts](#use-more-than-one-host) · [Open a file](#open-a-file) · [Reconnect](#reconnect-a-computer) · [Recover a library](#recover-a-library) · [Developer checks](#developer-checks)
 
 You can store about **5 GB on your laptop** and **15 GB on a second
 computer** and open one 20 GB video on the laptop. The player can jump
-to a scene without copying the whole video back. Both computers must stay
-awake and connected while you watch.
+to a scene without copying the whole video back. Keep both computers
+awake and connected while the video needs parts from the host.
+
+| Next step | Use |
+| --- | --- |
+| Watch without the second computer | [Prepare and test the file on your laptop and USB drive](STORAGE-TOOLS.md#prepare-for-a-trip) · [Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) |
+| Reconnect without sending another invitation | [Remember a computer](TRUSTED.md#pair-once) |
+| Return some or all borrowed space | [Request space back](TRUSTED.md#request-space-back) |
 
 [![Simulated walkthrough of sharing 16 GB, adding a computer and opening a 20 GB video from the virtual drive](images/wireless-drive.gif)](https://techvoyager-varun.github.io/BorrowSpace/#wireless-drive-demo)
 
@@ -23,17 +26,19 @@ The walkthrough uses sample files and speeds up the transfer. Actual
 download and playback speeds depend on both computers and the network.
 
 > [!IMPORTANT]
-> **Upgrading from 0.3.0?** [Install 0.4.0 on both computers](INSTALL.md#upgrade)
-> and save a library backup before you start. Adding the first computer
-> switches the catalog and future `.bspool` backups to format 2. Version
-> 0.3.0 cannot open them. Save another backup after changing storage.
+> **Before upgrading**, back up your library and the original files.
+> [Install 0.5.0 on both computers](INSTALL.md#upgrade). A wireless
+> location needs at least catalog format 2. Resumable jobs, folder imports
+> and extra block copies require format 3, which 0.4.0 cannot open.
+> Save a fresh kit after changing storage.
 
 ## Set up both computers
 
 Use your own computers on the same trusted private Wi-Fi or Ethernet
 network. Start with a replaceable file and **keep an independent backup**.
-Each part has one storage location. Losing either disk can make the whole
-file unreadable.
+Each part has one location by default. Losing either disk can make the
+whole file unreadable. [Protect files](STORAGE-TOOLS.md#keep-an-extra-copy)
+can add a second copy of each part on another device.
 
 For this example, start with two empty storage locations. Use private
 local folders outside cloud sync. To allow the full 5 GB and 16 GB
@@ -54,7 +59,9 @@ folder and use the fresh invitation in **Virtual drive → Storage**.
 
 ### Why allow 16 GB for a 15 GB share?
 
-Borrow Space alternates parts of up to 1 MiB between available locations.
+Under **Tools → New file placement**, choose **Spread across locations**
+for this example. Borrow Space alternates parts of up to 1 MiB between
+available locations.
 When the laptop reaches its limit, the remaining parts go to the other
 computer. The split is approximate. **20 GB is an example**, and a small
 file may fit on just one computer.
@@ -75,20 +82,57 @@ listed as **20 GiB** is about **21.47 GB** and needs higher limits. An
 existing library or a busy disk can reduce what fits. Changing the limits
 does not increase the free space in the laptop’s normal Downloads folder.
 
+## Use more than one host
+
+One borrowing computer owns the library, file names and keys. It can
+combine its own drive, external drives and multiple lending computers.
+Each host shares a private folder with one borrower at a time. Only the
+borrower opens the combined file. The hosts store encrypted parts.
+
+For example, here is how a **20 GB file** could fit across three computers
+with **Spread across locations** and enough physical space on each disk.
+
+| Computer | Limit | Approximate file data |
+| --- | ---: | ---: |
+| Laptop with the library | 5 GB | 5 GB |
+| Desktop A | 8 GB | 7.5 GB |
+| Desktop B | 8 GB | 7.5 GB |
+
+1. On the laptop, add its local folder with a 5 GB limit. On desktop A,
+   choose **Wireless → Share space** with an 8 GB limit. On the laptop,
+   set **Limit** to **8 GB** and use **Storage → Add computer** with A’s
+   invitation. Compare the **Storage ID**.
+2. Leave A connected. Repeat with desktop B’s own folder, invitation and
+   **Storage ID**. Choose **Refresh**. Confirm both computers show
+   **Connected** before starting [the transfer](#add-or-download-a-file).
+3. After **Verify**, save a fresh [library kit](#back-up-the-library).
+   Use **Files → Check access** and uncheck one host at a time to see
+   which files would still work if it went offline.
+
+The limits are ceilings. Actual placement depends on free space, block
+rounding and encryption. Keep all required hosts awake. More hosts do
+not guarantee higher speed or protection. [Prepare offline copies](STORAGE-TOOLS.md#prepare-for-a-trip)
+before leaving the network. For a known host, use **Reconnect** with
+the same folder or [remember its pairing](TRUSTED.md#pair-once) separately.
+
 ## Add or download a file
 
 1. **Try a small file first.** On the laptop, open **Files → Add files**.
    Choose a closed, replaceable file of a few megabytes. The original stays
-   in place. With both locations available, check that **Drives** shows
-   **2** and **Status** shows **Ready**.
+   in place. With both locations available and the spread setting, check
+   that **Drives** shows **2** for the two-computer example and **Status**
+   shows **Available**. With more locations, try a file of at least
+   1 MiB per location.
 2. **Check the result.** Select the file and choose **Verify**. Wait for
    **Verified all parts**. Check **Storage → Used** on both rows.
-3. **Download directly.** For a larger file, use **Files → Download**.
+3. **Download with resume.** For a larger file, use **Files → Transfers → Download**.
    Paste a public HTTPS link to the file, enter a unique name including
    its extension under **Save as**, then choose **Download**. Verify the
    completed file and [back up the library](#back-up-the-library).
 
-Direct downloads require a public HTTPS file response with a known size.
+Resuming requires a strong version tag and [support for byte ranges](TRANSFERS.md#which-links-work).
+For a one-time transfer, choose **Files → Download** directly. Both paths
+require a public HTTPS file response with a known size.
 A sign-in page, streaming page or link requiring browser cookies will not work.
 The laptop receives the download and sends encrypted parts to the host as
 it goes. Choosing the normal **Downloads** folder in a browser still uses
@@ -102,6 +146,7 @@ the laptop's own space.
 | Read one file in a desktop app | Choose **Open as folder** and open the read-only file. This requires [rclone and a driver](WIRELESS.md#open-as-folder). | Close the file and choose **Unmount**. |
 | Save directly from another app | Choose **Mount drive** and save in the displayed folder. Review the [driver requirements and limits](VIRTUAL-DRIVE.md#writable-mounts) first. | Finish downloads, close all files, choose **Unmount** and update the library backup. |
 | Edit a document or take it offline | Choose **Save a copy** and select a private folder with room for the whole file. | Open the verified copy. Changes to that copy stay separate. |
+| Leave the host behind | Choose **Files → Check access → Local only** and select the drives you will carry. | [Prepare and test](STORAGE-TOOLS.md#prepare-for-a-trip) the file before disconnecting. |
 
 **Playback depends on your network, disks and player.** A browser may
 cache a file, download it or lack the codec. Keep temporary links private.
@@ -120,7 +165,7 @@ then select the computer under **Storage → Disconnect**. The confirmation
 shows how many files will need this computer. Closing **Virtual drive**
 also ends the session. Stored parts stay on the host.
 
-If both computers use the development build, you can opt into
+On 0.5.0 you can opt into
 [trusted sharing](TRUSTED.md#connect-again) before disconnecting. Once
 both computers save the pairing, start **Wireless → Trusted sharing →
 Share again** on the host and **Virtual drive → Tools → Trusted computers
@@ -141,9 +186,9 @@ Share again** on the host and **Virtual drive → Tools → Trusted computers
 | What was happening | What to do |
 | --- | --- |
 | Reading a file or checking **Refresh** | The app can retry the interrupted request once. A host using a one-time invitation waits up to **30 seconds after detecting the loss** for that session. Playback may pause or require reopening. |
-| A paired host shows **Waiting** in the development build | [Connect again](TRUSTED.md#connect-again) on the borrower. While the host continues trusted sharing, it can accept the paired computer again without another invitation. |
+| A paired host shows **Waiting** | [Connect again](TRUSTED.md#connect-again) or unlock [automatic reconnect](TRUSTED.md#automatic-reconnect) on the borrower. The host must continue trusted sharing. |
 | The computer shows **Connected** but seems unreachable | Choose **Refresh** to check its current capacity. A busy connection may need another check after the transfer finishes. |
-| Writing, deleting or downloading | The app does not replay writes or deletions automatically. Preserve any original, reconnect, inspect the file list and verify completed files. Restart any unfinished direct download. |
+| Writing, deleting or downloading | The app does not replay writes or deletions automatically. Preserve the original, reconnect and verify completed files. [Resume a queued transfer](TRANSFERS.md#resume-after-a-restart) or restart a one-time download. |
 | The host stopped sharing or the window expired | Follow the reconnection steps above with a new invitation. **Stop sharing** ends the old session immediately. |
 
 Close file access and unmount before reconnecting. Files whose parts are
@@ -151,8 +196,8 @@ all on available storage stay accessible while another computer is offline.
 
 ### Return part of the borrowed space
 
-**Development build** · With a virtual drive connected, the owner can
-choose **Request space back**. On the borrower, choose **Refresh** to see
+With a virtual drive connected, the owner can choose **Request space back**
+and enter an amount or choose **Request all**. On the borrower, choose **Refresh** to see
 the amount. Open **Tools → Give space back** and review where the data
 will go. The owner can request a smaller allocation without seeing file
 names. Returning space requires enough room on the selected destinations.
@@ -182,7 +227,9 @@ Use this procedure if the laptop's catalog was lost. For an **Offline**
 file in an existing library, [reconnect the computer](#reconnect-a-computer)
 instead. Never erase a working library to make the recovery button available.
 
-Even with a saved pairing, full library recovery requires fresh invitations.
+If a host is unavailable, try **Recovery → [Rescue files](STORAGE-TOOLS.md#recover-intact-files)**
+to export complete files from the kit and remaining devices. Even with a
+saved pairing, full library recovery requires fresh invitations.
 
 1. Preserve every remaining copy. Reattach **all original local drives**
    at their original paths and drive letters. Prepare each original host
@@ -208,12 +255,12 @@ contents.
 
 | Symptom | Next step |
 | --- | --- |
-| **Add computer** is missing or pairing fails | Check for [0.4.0](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
+| **Add computer** is missing or pairing fails | Check for [0.5.0](INSTALL.md) on both computers and select the host’s private IPv4 adapter. Guest networks may isolate devices. Keep the firewall enabled and use a fresh invitation. |
 | **Wrong shared folder** | Match the original **Storage ID**. A newly created folder with the same name has a different identity. |
 | Video pauses or seeking fails | Check that the host is awake. Try Ethernet or a stronger Wi-Fi signal. Reconnect and verify the file. For offline playback, save a copy first. |
-| A write or download stopped | Preserve the original. Reconnect and verify completed files. Restart an interrupted one-time download. For jobs started in the development build’s [Tools → Transfers](TRANSFERS.md), check the queue before restarting. |
+| A write or download stopped | Preserve the original. Reconnect and verify completed files. Check [Files → Transfers](TRANSFERS.md) before restarting a one-time download. |
 | Obsolete parts appear in **Storage** | Reconnect the original locations and choose **Retry cleanup**. Leave the encrypted folders intact. |
-| You want to stop using the host | Save and check independent copies of every affected file first. **Delete** permanently removes the virtual file across all locations. After cleanup, select the unused location and choose **Remove empty drive**. |
+| You want to stop using the host | Back up affected files. [Move eligible parts](STORAGE-TOOLS.md#return-space) to other storage, verify them and save a fresh kit. After cleanup select **Remove empty drive**. **Delete** removes a file across all locations. |
 
 ## Developer checks
 
@@ -228,16 +275,15 @@ are never automatically replayed.
 The [mount worker](../src/borrowspace/pool/mount.py) uses an
 [anonymous pipe relay](../src/borrowspace/pool/relay.py) for encrypted
 blocks. The desktop process owns the paired network connections. The
-worker opens no extra network listener. Libraries containing wireless
-locations use catalog and [backup](../src/borrowspace/pool/recovery.py)
-format 2 in 0.4.0, which 0.3.0 cannot open. Disconnecting preserves that
-format. In 0.4.0, removing the last empty wireless location returns the
-catalog and future backups to format 1. Existing snapshots keep their
-original format. Newer development features can upgrade the catalog to
-format 3. Keep backups made before and after enabling them.
+worker opens no extra network listener. Wireless locations require catalog
+format 2 or 3. Removing the last empty wireless location can return a
+format 2 catalog to format 1. Format 3 persists even after cleanup.
+Each [recovery kit](../src/borrowspace/pool/recovery.py) uses format 3
+when it includes extra blocks, format 2 for a wireless library without
+extra blocks or format 1 for local storage without extra blocks.
 
-The development build negotiates storage requests and optional pairing
-over the newer virtual drive protocol. [Trusted sessions](TRUSTED.md)
+Version 0.5.0 negotiates storage requests and optional pairing
+over the virtual drive protocol. [Trusted sessions](TRUSTED.md)
 use separate mutual TLS credentials for exactly one borrower and storage ID.
 Older invitations still work without these options.
 
