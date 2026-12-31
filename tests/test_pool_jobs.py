@@ -107,9 +107,53 @@ def test_queue_preflight_rolls_back_all_names_and_version(sample):
         before = db.execute("PRAGMA user_version").fetchone()[0]
     with pytest.raises(FileExistsError):
         jobs.queue_files(pool, [source, source])
+
+    def cancel(done, total):
+        if done:
+            raise Halt
+
+    with pytest.raises(Halt):
+        jobs.queue_files(pool, [source, source], cancel)
     assert jobs.count(pool) == 0
     with pool._db() as db:
         assert db.execute("PRAGMA user_version").fetchone()[0] == before
+
+
+def test_local_checkpoint_rechecks_volume_but_accepts_transient_device_change(sample, monkeypatch):
+    pool, source = sample
+    before = jobs.transfer._identity
+    volume_key = jobs.storage.volume_key
+    with pytest.raises(Halt):
+        jobs.start_file(pool, source, pause)
+    (record,) = jobs.pending(pool)
+
+    def wrong_volume(path):
+        return "another-volume" if path == source else volume_key(path)
+
+    monkeypatch.setattr(jobs.storage, "volume_key", wrong_volume)
+    with pytest.raises(ValueError, match="same source"):
+        jobs.resume(pool, record.id, source)
+    monkeypatch.setattr(jobs.storage, "volume_key", volume_key)
+
+    def remounted(info):
+        meta = before(info)
+        return (*meta[:3], 1234567, *meta[4:])
+
+    monkeypatch.setattr(jobs.transfer, "_identity", remounted)
+    item = jobs.resume(pool, record.id, source)
+    assert pool.read(item, 0, item.size) == source.read_bytes()
+
+
+def test_preexisting_local_checkpoint_keeps_its_original_fingerprint(sample):
+    pool, source = sample
+    with pytest.raises(Halt):
+        jobs.start_file(pool, source, pause)
+    (record,) = jobs.pending(pool)
+    legacy = jobs._local_id(source, source.stat(), legacy=True)
+    with pool._db() as db, db:
+        db.execute("UPDATE transfer_jobs SET source_id=? WHERE id=?", (legacy, record.id))
+    item = jobs.resume(pool, record.id, source)
+    assert pool.read(item, 0, item.size) == source.read_bytes()
 
 
 def test_pinned_destination_applies_only_to_the_remaining_blocks(sample):
