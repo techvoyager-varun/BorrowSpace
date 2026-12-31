@@ -684,10 +684,15 @@ class Wireless(QDialog):
             self.note.setText("Enter a byte offset inside the file.")
             self.position.setText(str(self.offset))
             return
-        self.offset = max(0, offset)
-        size = min(4096, self.reader.item.size - self.offset)
-        self.position.setText(str(self.offset))
-        self.work("Reading", lambda tick: self.reader.read(self.offset, size), self.show_bytes)
+        offset = max(0, offset)
+        size = min(4096, self.reader.item.size - offset)
+        self.position.setText(str(offset))
+
+        def loaded(data):
+            self.offset = offset
+            self.show_bytes(data)
+
+        self.work("Reading", lambda tick: self.reader.read(offset, size), loaded)
 
     def toggle_mode(self):
         self.plain = not self.plain
@@ -716,6 +721,11 @@ class Wireless(QDialog):
             item = self.reader.item
             self.bridge = Access(item.name, item.size, self.reader.read).start()
 
+    def stop_bridge(self):
+        if self.bridge:
+            self.bridge.close()
+            self.bridge = None
+
     def open_browser(self):
         if not confirm(
             self,
@@ -724,12 +734,15 @@ class Wireless(QDialog):
             "in history and cache or download the file. Close the tab before closing this file.",
         ):
             return
+        existing = self.bridge
         try:
             self.start_bridge()
             if not QDesktopServices.openUrl(QUrl.fromEncoded(self.bridge.url.encode())):
                 raise OSError("No browser could open this file.")
             self.note.setText("Keep this window open. Close file ends the temporary local link.")
         except (OSError, ValueError) as exc:
+            if not existing:
+                self.stop_bridge()
             self.parent().warn(exc)
 
     def open_folder(self):
@@ -738,6 +751,7 @@ class Wireless(QDialog):
         if self.mount:
             self.folder_ready(self.mount)
             return
+        existing = self.bridge
         try:
             self.start_bridge()
         except (OSError, ValueError) as exc:
@@ -745,7 +759,10 @@ class Wireless(QDialog):
             return
         url = self.bridge.root_url
         self.work(
-            "Opening the read-only folder", lambda tick: Mount(url).start(), self.folder_ready
+            "Opening the read-only folder",
+            lambda tick: Mount(url).start(),
+            self.folder_ready,
+            cleanup=None if existing else self.stop_bridge,
         )
 
     def folder_ready(self, mount):
@@ -760,10 +777,9 @@ class Wireless(QDialog):
         if self.mount:
             self.mount.close()
             self.mount = None
-        if self.bridge:
-            self.bridge.close()
-            self.bridge = None
-        # A read in progress has a bounded transport timeout. Stop the bridge first.
+        self.stop_bridge()
+        if self.reader:
+            self.reader.close()
         self.reader = None
         self.data = b""
         self.body.clear()
@@ -772,13 +788,14 @@ class Wireless(QDialog):
         self.end_read()
         self.refresh("File closed.")
 
-    def work(self, title, fn, done):
+    def work(self, title, fn, done, *, cleanup=None):
         if self.job:
             return
         self.note.setText(title + "…")
         self.started = time.monotonic()
         self.operation = title
         self.after = done
+        self.cleanup = cleanup
         self.pages.setEnabled(False)
         self.stop.setText("Stop")
         self.bar.show()
@@ -800,6 +817,7 @@ class Wireless(QDialog):
     def finished_job(self):
         job, self.job = self.job, None
         callback, self.after = self.after, None
+        cleanup, self.cleanup = self.cleanup, None
         self.bar.hide()
         self.pages.setEnabled(True)
         self.stop.setEnabled(True)
@@ -810,9 +828,13 @@ class Wireless(QDialog):
         try:
             if job.stop.is_set() and hasattr(job.result, "close"):
                 job.result.close()
+                if cleanup:
+                    cleanup()
                 self.note.setText("Stopped.")
                 return
             if error:
+                if cleanup:
+                    cleanup()
                 raise error
             callback(job.result)
         except Exception as exc:
@@ -825,6 +847,8 @@ class Wireless(QDialog):
             elif self.reader:
                 if not hasattr(self, "data") or not self.data:
                     self.close_file()
+                else:
+                    self.position.setText(str(self.offset))
                 self.note.setText("Could not finish. Check the connection and retry.")
             else:
                 self.note.setText("Check the folder and private invitation, then try again.")

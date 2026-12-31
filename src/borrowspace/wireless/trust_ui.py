@@ -188,8 +188,14 @@ class _Chooser(QDialog):
                 "Automatic reconnect is on for this session. Turn it off to disconnect and "
                 "stop future prompts."
             )
-            self.mode = ""
-            self.address_row.setVisible(False)
+            offline = drive is not None and not drive.online
+            self.mode = "retry" if offline else ""
+            self.address_row.setVisible(offline)
+            if offline:
+                message = (
+                    "Automatic reconnect is on. If the host moved, find it nearby or "
+                    "enter its new private address for this session. Your pairing stays the same."
+                )
         elif enabled and drive:
             message += " Automatic reconnect is paused until you unlock it."
         if drive:
@@ -198,9 +204,12 @@ class _Chooser(QDialog):
         self.info.setText(message)
         self.primary.setVisible(bool(self.mode))
         self.primary.setText(
-            {"connect": "Connect", "share": "Share again", "remember": "Remember"}.get(
-                self.mode, ""
-            )
+            {
+                "connect": "Connect",
+                "share": "Share again",
+                "remember": "Remember",
+                "retry": "Retry now",
+            }.get(self.mode, "")
         )
 
     def choose(self, action):
@@ -242,6 +251,13 @@ def _manage(parent, hosting):
     if not vault or not action:
         return
     drive = drives.get(vault)
+
+    if not hosting and action == "retry":
+        try:
+            parent.reconnect.retry(vault, override)
+        except ValueError:
+            parent.parent().warn("Use the private IPv4 address shown by the sharing computer.")
+        return
 
     if not hosting and action in ("enable", "resume"):
         if action == "enable" and not _confirm(

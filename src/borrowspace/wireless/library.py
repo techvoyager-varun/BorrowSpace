@@ -141,14 +141,27 @@ class Reader:
         self._run = 0
 
     def close(self):
-        with self.lock:
-            self.closed = True
+        # Never hold up the UI while a browser read is waiting for the host.
+        # The active reader owns cleanup until it leaves the lock.
+        self.closed = True
+        if not self.lock.locked():
             self.cache.clear()
 
+    @contextmanager
+    def _reading(self):
+        try:
+            with self.lock:
+                if self.closed or self.peer.closed:
+                    raise ValueError("This file is closed.")
+                yield
+                if self.closed:
+                    raise ValueError("This file is closed.")
+        finally:
+            if self.closed:
+                self.cache.clear()
+
     def read(self, offset, length):
-        with self.lock:
-            if self.closed or self.peer.closed:
-                raise ValueError("This file is closed.")
+        with self._reading():
             if offset < 0 or length < 0 or length > 4 * 1024**2 or offset + length > self.item.size:
                 raise ValueError("Read outside the file.")
             if not length:
@@ -173,19 +186,26 @@ class Reader:
                     ceiling = min((self.item.size - 1) // BLOCK, end + ahead)
                     while last < ceiling and last + 1 not in self.cache:
                         last += 1
-                self._fetch(i, last)
+                try:
+                    self._fetch(i, last, end)
+                except OSError:
+                    if last <= end or self.closed or self.peer.closed:
+                        raise
+                    # The host may reject a combined read if the file was
+                    # shortened. Request only the required range once.
+                    self._fetch(i, end, end)
                 i = last + 1
             result = b"".join(self.cache[n] for n in range(start, end + 1))
-            while len(self.cache) > CACHE_BLOCKS:
-                self.cache.popitem(last=False)
             self._last_end = offset + length
             return result[offset % BLOCK : offset % BLOCK + length]
 
-    def _fetch(self, first, last):
+    def _fetch(self, first, last, required):
         item = self.item
         start = first * (BLOCK + TAG)
         stop = min(wire_size(item.size), (last + 1) * (BLOCK + TAG))
         data = self.peer.read(item.oid, start, stop - start)
+        if self.closed:
+            raise ValueError("This file is closed.")
         if len(data) != stop - start:
             raise Conflict("The wireless read stopped early.")
         aad = _aad(item.oid, item.size)
@@ -194,8 +214,15 @@ class Reader:
             try:
                 chunk = self.aead.decrypt(i.to_bytes(12, "big"), data[pos : pos + BLOCK + TAG], aad)
             except InvalidTag as exc:
+                # Ignore a failed speculative block only. Never cache it or
+                # serve its bytes, and fail if it is subsequently requested.
+                if i > required:
+                    break
                 raise Conflict("Wireless file verification failed. Keep your backup.") from exc
             self.cache[i] = chunk
+            # Keep the same bound on partial, failed and successful reads.
+            if len(self.cache) > CACHE_BLOCKS:
+                self.cache.popitem(last=False)
 
 
 def _verified_chunks(peer, item, tick):
