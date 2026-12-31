@@ -129,11 +129,12 @@ class OpenWithFilm(overview.OverviewFilm):
         self.move(start - 0.75, start - 0.08, self.pt(d.open_with_button, 0.65, 0.6), True)
         with (
             patch.object(viewers, "options", return_value=options),
-            patch.object(open_with, "_driver_detected", return_value=True),
+            patch.object(open_with, "_driver_detected", return_value=False),
+            patch.object(open_with, "_windows_available", return_value=True),
             patch.object(
                 open_with.AppPicker, "exec", lambda form: self.picker(form, start, end, remember)
             ),
-            patch.object(dialog, "FileMount"),
+            patch.object(open_with, "WindowsView"),
             patch.object(dialog.Access, "start"),
             patch.object(viewers, "launch") as launch,
             patch.object(viewers, "remember", wraps=viewers.remember) as save,
@@ -155,7 +156,7 @@ class OpenWithFilm(overview.OverviewFilm):
         self.change(0)
 
         self.select(2.18, "Trip/Map.pdf")
-        edge = viewers.Viewer("desktop", "edge", "Microsoft Edge")
+        edge = viewers.Viewer("browser", "edge", "Microsoft Edge")
         reader = viewers.Viewer("desktop", "reader", "Adobe Acrobat Reader")
         self.choose(3.6, 8.48, viewers.Options([edge, reader], None, edge), remember=True)
         assert d.mount and d.stop.text() == "Unmount"
@@ -167,7 +168,7 @@ class OpenWithFilm(overview.OverviewFilm):
         player = viewers.Viewer("desktop", "player", "Media Player")
         vlc = viewers.Viewer("stream", "vlc", "VLC media player")
         mpv = viewers.Viewer("stream", "mpv", "mpv")
-        self.choose(15.6, 19.48, viewers.Options([player, vlc, mpv], None, player))
+        self.choose(15.6, 19.48, viewers.Options([mpv, vlc, player], None, player))
         assert not d.mount and d.stop.text() == "Close link"
         self.move(20, 20.7, self.pt(d.note, 0.37, 0.82))
         self.click(22.85, d.stop)
