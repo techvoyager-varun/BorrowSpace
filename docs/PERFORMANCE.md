@@ -7,6 +7,28 @@
 
 [Offline access and resume](#offline-access-and-resume-in-050) · [Wireless virtual drive](#wireless-virtual-drive-in-040) · [Local virtual drive](#virtual-drive-in-030) · [Wireless whole files](#wireless-reads-in-020) · [Local moves](#local-drives-in-012) · [Recovery](#how-recovery-is-tested)
 
+## Five locations in 0.6.0
+
+The following functional checks used generated data on one Windows computer.
+Three separate Linux host processes ran under Ubuntu on WSL. These checks
+exercise network and disk behavior locally. They do not measure household
+Wi-Fi throughput or establish the maximum number of physical computers.
+
+| Check | Observed result |
+| --- | --- |
+| Interrupted 96 MiB import | Paused after 25 MiB. Restarted the library, reconnected hosts in a different order and resumed. The five locations held 16, 12, 16, 22 and 30 MiB of payload. |
+| Access predictions | Every one of the 32 possible sets of locations reported the expected missing byte count. |
+| Offline use | Prepared two Windows volumes, stopped all three hosts and reopened the library. All 120 random reads and the SHA-256 of a full export matched the generated file. |
+| Reconnect and cleanup | Restored host access in a new order, released offline copies, verified the original distribution and checked that no cleanup remained. |
+| Balance and replace | Three temporary Windows locations held a 16 MiB sample in 4, 6 and 6 MiB portions. After replacement, protection and simulated loss, a recovery kit restored the map and the exported bytes matched. |
+
+The [virtual file reader](../src/borrowspace/pool/reader.py) keeps up to
+eight 1 MiB blocks in RAM. It adapts the amount read ahead to sequential
+access and recent read latency. A seek cancels speculative work for the
+old position. Short interruptions can still cause buffering. Use
+[offline preparation](STORAGE-TOOLS.md#prepare-for-a-trip) for reliable
+access when the network or a host might disappear.
+
 ## Offline access and resume in 0.5.0
 
 [Watch the offline demo](https://techvoyager-varun.github.io/BorrowSpace/#offline-demo) · [Try the workflow](STORAGE-TOOLS.md#prepare-for-a-trip) · [Resume a transfer](TRANSFERS.md) · [Automated checks](https://github.com/techvoyager-varun/BorrowSpace/actions/runs/52943361891)

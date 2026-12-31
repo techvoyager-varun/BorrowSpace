@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="#downloads"><strong>Download</strong></a> &nbsp; / &nbsp;
-  <a href="#take-files-with-you">Watch the new demo</a> &nbsp; / &nbsp;
+  <a href="#explore-your-library">Watch the new demo</a> &nbsp; / &nbsp;
   <a href="docs/INSTALL.md">Install</a> &nbsp; / &nbsp;
   <a href="docs/WIRELESS-DRIVE.md">Split a file</a> &nbsp; / &nbsp;
   <a href="docs/VIRTUAL-DRIVE.md">Virtual drive</a> &nbsp; / &nbsp;
@@ -19,31 +19,68 @@
 
 ## Downloads
 
-**[Download Windows Setup ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-windows-x64-setup.exe)** &nbsp; · &nbsp; [Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify)
-
-Open the EXE, click **Install**, then **Finish** to launch **Borrow Space**.
-Choose **Try a sample → Simulate move → Simulate restore** to see how it works
-without touching your files. No commands or spare drives needed for the sample.
+Choose the package for your computer. On Windows, open **Setup EXE**
+and select **Install → Finish**. Select **Try a sample → Simulate move →
+Simulate restore** to explore the app before connecting a drive.
 
 | Platform | Processor | Download | First launch |
 | :--- | :--- | :--- | :--- |
-| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
-| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
-| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
-| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/BorrowSpace-0.5.0-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
+| **Windows** | Intel / AMD 64-bit | [Setup EXE ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.0/BorrowSpace-0.6.0-windows-x64-setup.exe) | [Install for your account](docs/INSTALL.md#windows) |
+| Windows portable | Intel / AMD 64-bit | [Portable ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.0/BorrowSpace-0.6.0-windows-x64.zip) | [Extract and open](docs/INSTALL.md#windows-portable) |
+| **macOS** | Apple silicon / Intel | [Universal ZIP ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.0/BorrowSpace-0.6.0-macos-universal2.zip) | [Move to Applications](docs/INSTALL.md#macos) |
+| **Ubuntu 24.04 / Linux** | Intel / AMD 64-bit | [Download TAR.GZ ↓](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.0/BorrowSpace-0.6.0-linux-x64.tar.gz) | [Extract in Files](docs/INSTALL.md#ubuntu) |
 
-[Release 0.5.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.5.0) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.5.0/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
+[Release 0.6.0](https://github.com/techvoyager-varun/BorrowSpace/releases/tag/v0.6.0) &nbsp; · &nbsp; [SHA-256 checksums](https://github.com/techvoyager-varun/BorrowSpace/releases/download/v0.6.0/SHA256SUMS.txt) &nbsp; · &nbsp; [Supported drives](docs/INSTALL.md#choose-compatible-drives) &nbsp; · &nbsp; [Upgrade](docs/INSTALL.md#upgrade)
 
-Search for **Borrow Space** after installation.
-[Find the app on your computer](docs/INSTALL.md#open-the-app).
-Windows and Linux builds are unsigned. The Mac build is ad hoc signed and has no Apple notarization.
+[Check my download](https://techvoyager-varun.github.io/BorrowSpace/#verify) · [Find Borrow Space on my computer](docs/INSTALL.md#open-the-app) · [Signed updates](docs/APP-UPDATES.md)
+
+Windows and Linux packages have no operating-system publisher signature.
+The Mac build is ad hoc signed without Apple notarization. The app's
+update check verifies a separately signed list of package checksums.
 
 > [!IMPORTANT]
-> **[Upgrading from 0.4.0?](docs/INSTALL.md#upgrade)** Back up the files and
-> save a separate [recovery kit](docs/VIRTUAL-DRIVE.md#recover-the-library).
-> Install 0.5.0 on both computers. Starting a resumable transfer, importing
-> a folder or creating extra block copies can upgrade a library to format 3.
-> Version 0.4.0 cannot reopen it, even after you remove the extra copies.
+> **Upgrading from 0.5.0?** [Install 0.6.0 manually](docs/INSTALL.md#upgrade)
+> on each computer. Back up your files and save a separate
+> [recovery kit](docs/VIRTUAL-DRIVE.md#recover-the-library). Creating the first
+> folder through a writable mount upgrades the library to format 4. Older
+> versions cannot reopen it, even if you later remove that folder.
+
+## Explore your library
+
+Which files depend on the desktop upstairs? Open **Virtual drive → Overview**
+and select that computer. Search the filtered list for a project or a video.
+Select **Check access** to see whether you can still open it when the desktop
+is off. A file can appear under several locations and still open from just
+one if you've made an extra copy there.
+
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#overview-demo"><img src="site/public/overview.webp" width="900" alt="Watch the Borrow Space 0.6.0 walkthrough of storage locations and the files they hold."></a>
+</p>
+
+<p align="center">
+  <a href="https://techvoyager-varun.github.io/BorrowSpace/#overview-demo"><strong>Watch the 0.6.0 walkthrough</strong></a> &nbsp; · &nbsp; <a href="https://techvoyager-varun.github.io/BorrowSpace/overview.mp4">Open MP4</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Release notes</a>
+</p>
+
+### What's new in 0.6.0
+
+| What you want to do | Where to start |
+| :--- | :--- |
+| Find files across several drives and computers | **Virtual drive → Overview** shows free space, connected locations and files that are offline. Select a row to manage it. |
+| Connect a nearby computer | [Make visible and Find nearby](docs/SHARING.md#connect-nearby) work on a private network. Compare the full code on both screens. |
+| Close the host window while the laptop is using it | [Keep sharing](docs/SHARING.md#keep-sharing) leaves a tray icon or a small status window. Keep the computer awake. |
+| Keep a familiar path for a project | [Mount settings](docs/MOUNT.md) can reuse the same mount location. Create and rename nested folders through the writable mount. |
+| Watch a video or skip to a scene | [Open in browser](docs/WIRELESS-DRIVE.md#open-a-file) reads ahead during playback and changes course when you seek. Speed still depends on the network and storage. |
+| Keep room on your laptop | [Balance storage](docs/BALANCE.md) moves eligible parts to destinations you select. Run it once or enable a rule for this session. |
+| Retire a drive or switch to another computer | [Replace device](docs/BALANCE.md#replace-a-device) verifies the new parts before switching. A missing device needs a surviving copy of every part. |
+| Get the next version | [Guide → App updates](docs/APP-UPDATES.md) checks for a signed release on request. Daily checks and downloads are optional. You choose when to install. |
+
+### Choose the right workflow
+
+| If you need to… | Start with | What to expect |
+| :--- | :--- | :--- |
+| Fit one file across several locations | [Virtual drive](#one-file-across-computers) | The app stores encrypted parts. Connect the devices that hold the required parts when you open the file. |
+| Store a complete file on a second computer | [Wireless](#borrow-space-from-another-computer) | Read the remote copy on demand. Freeing the local copy is a separate step. |
+| Temporarily move existing files before an update | [Make space](#make-room-for-an-update) | Each file fits on one spare drive. The drive holds readable files until you restore them. |
 
 ## Take files with you
 
@@ -78,9 +115,9 @@ extra space for encryption and the filesystem. Your plan depends on your drives.
 
 [What the status labels mean](docs/STORAGE-TOOLS.md#check-which-files-will-open) · [Release the extra copies after your trip](docs/STORAGE-TOOLS.md#keep-an-extra-copy)
 
-## What’s new in 0.5.0
+### More storage tools
 
-| I want to… | Start here |
+| Task | How it works |
 | :--- | :--- |
 | Keep new files local when there’s room | [New file placement](docs/STORAGE-TOOLS.md#choose-a-destination-for-new-files) lets you choose where new parts go. |
 | Continue after a restart or a full drive | Start with [Transfers](docs/TRANSFERS.md). Resume individual imports or supported HTTPS downloads on additional storage. |
@@ -111,14 +148,14 @@ to a scene without copying the whole video back.
 
 ### Try it over Wi-Fi
 
-Install **0.5.0 on both computers** and use a trusted private network.
+Install **0.6.0 on both computers** and use a trusted private network.
 Keep both computers awake. Start with a small, backed-up file.
 
 | Step | Where | What to do |
 | :--- | :--- | :--- |
 | 1 | Desktop | Open **Wireless**. Choose the network adapter, set a **16 GB** limit and select **Share space**. Pick a private folder. |
 | 2 | Laptop | Open **Virtual drive → Storage**. Set **5 GB**, choose **Add folder** and select a local folder. |
-| 3 | Laptop | Change the limit to **16 GB**, choose **Add computer** and enter the desktop’s single-use invitation privately. Compare the **Storage ID** on both screens. |
+| 3 | Laptop | Set **16 GB** and choose **Add computer**. Enter the desktop’s single-use invitation privately or [connect nearby](docs/SHARING.md#connect-nearby). Compare the **Storage ID** on both screens. |
 | 4 | Laptop | Open **Files → Transfers**. Choose **Import files** or **Download** for a [supported HTTPS link](docs/TRANSFERS.md#which-links-work). |
 | 5 | Laptop | Select the completed file, choose **Verify**, then **Open in browser** for a supported video or PDF. |
 
@@ -162,8 +199,7 @@ or [prepare offline copies](#take-files-with-you) first.
 | Store whole files on a second computer and free laptop space | [Wireless](#borrow-space-from-another-computer) |
 | Make space for an update and restore the original paths later | [Make space](#make-room-for-an-update) |
 
-Playback depends on your network, drives and player. A viewer can cache
-what it reads. Close the temporary link or unmount when you finish.
+During sequential playback, Borrow Space can read up to six verified blocks ahead in memory. Seeking cancels queued reads from the previous position. Your viewer may keep its own cache. Close the temporary link or unmount when you finish.
 [See what each device stores](docs/PRIVACY.md#wireless-locations).
 
 ## One file on two drives
@@ -215,7 +251,7 @@ choose [Virtual drive](#one-file-across-computers) on the laptop.
 | :--- | :--- | :--- |
 | **1 · Share** | Choose your Wi-Fi adapter and storage limit. Click **Share space** and select a private folder. | Open **Wireless** and find **This computer needs space**. |
 | **2 · Connect** | Send the single-use invitation privately. | Paste the invitation and click **Connect** within 10 minutes. |
-| **3 · Try a file** | Keep the app open and the folder connected. | Choose **Store files**. Select a stored file and click **Read** to open it on demand. |
+| **3 · Try a file** | Leave the window open or choose [Keep sharing](docs/SHARING.md#keep-sharing). Keep the storage connected. | Choose **Store files**. Select a stored file and click **Read** to open it on demand. |
 
 <details>
 <summary><strong>See the wireless connection screen</strong></summary>
@@ -272,9 +308,11 @@ and open the verified copy in your usual app. Your edits stay separate.
 
 ## How local drive moves are protected
 
-- **Local transfers.** No uploads, accounts or app telemetry. Local spares contain readable files.
-- **Verified copies.** Every move includes a flush and a SHA-256 read-back.
-- **Recovery.** A local journal tracks progress. Each drive carries its own readable map.
+| Stage | What Borrow Space does |
+| :--- | :--- |
+| Before a move | Shows the proposed destinations. You can exclude files from the plan. |
+| Before removing an original | Flushes the copy, reads it back and compares its SHA-256 checksum. |
+| If a drive disconnects | Keeps progress in a local journal. Each spare has a readable recovery map. [Reconnect and resume](docs/RECOVERY.md#resume-or-undo-a-transfer). |
 
 Use trusted, private drives. Keep synced folders, installed games, applications
 and live databases out of the move.

@@ -125,6 +125,19 @@ the source of an import. It can store one logical file in multiple locations.
 | Edit | Write replacement blocks for the affected range. Extra offline or protection copies prevent content edits. An application saving in multiple calls can still leave a partially edited file if it stops. |
 | Recover | An interrupted operation can leave unreferenced blocks. Cleanup requires the original volume, marker and known digest. Altered files remain untouched. |
 
+### The Overview dashboard
+
+The dashboard reads the active catalog. It groups primary parts and extra
+copies by storage location so the same file can appear under multiple
+devices. **Show all** clears both the device filter and filename search.
+The capacity bar counts online locations. A location's limit and reserve
+constrain its contribution. Use **Refresh** to update remote capacity.
+
+[Balancing](BALANCE.md) moves eligible parts only to the destinations you
+select. Replacement can use a surviving verified copy when a location
+is missing. Both actions stage new parts before switching the catalog.
+A separate backup is still essential.
+
 ### Placement across computers
 
 A [wireless virtual drive](WIRELESS-DRIVE.md) can use local folders and
@@ -143,7 +156,7 @@ and the maximum size of a single file can differ.
 | Event | How the paired computers respond |
 | --- | --- |
 | Pairing | After checking the pinned TLS certificate, the borrower exchanges a single-use invitation for an in-memory reconnect credential. The catalog keeps the storage folder ID. |
-| Read | The reader can cache up to eight verified blocks in memory and request one block ahead. A seek can skip intervening parts. |
+| Read | The reader can retain eight verified blocks in memory. During sequential wireless reads it adapts from one to six blocks ahead. A seek invalidates the old read-ahead plan. |
 | Interrupted read or explicit **Refresh** | The host allows up to 30 seconds after detecting a dropped connection. One retry must reach the same pinned host and storage folder. **Stop sharing** revokes access. |
 | Upload | The host writes and verifies the encrypted bytes before acknowledging the block. A lost confirmation leaves the previous file map in place. |
 | Cleanup | After reconnection, cleanup checks the staged object against its recorded digest. A missing object counts as already removed only after checking the original storage folder. Changed objects stay in place. |
@@ -178,7 +191,9 @@ The recovery kit excludes unfinished jobs.
 Adding a wireless location requires at least catalog format 2. Resumable
 jobs, including folder imports, and extra block copies require
 [format 3](INSTALL.md#what-changes-for-an-existing-library). Recovery kits
-use format 3 only when they include extra copies. Each encrypted kit has
+use format 3 for extra copies in a library without directories. Creating a
+[mounted folder](MOUNT.md) upgrades the catalog to format 4. Kits containing
+directories also use format 4. Each encrypted kit has
 a 64 MiB limit and contains a map and keys. Back up actual files separately.
 
 During a relocation with [versioned kits](STORAGE-TOOLS.md#recover-intact-files)

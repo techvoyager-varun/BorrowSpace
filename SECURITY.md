@@ -91,16 +91,19 @@ See [what each computer can see](docs/PRIVACY.md#wireless-locations).
 
 ### Before changing where data lives
 
-Back up the files and save a current kit before using [0.5.0 storage tools](docs/STORAGE-TOOLS.md).
+Back up the files and save a current kit before using [storage tools](docs/STORAGE-TOOLS.md).
 Starting a resumable transfer, importing a folder or storing an extra block copy upgrades the catalog to
 [format 3](docs/INSTALL.md#what-changes-for-an-existing-library). Version
-0.4.0 cannot open it.
+0.4.0 cannot open it. Creating a directory in the [writable mount](docs/MOUNT.md)
+upgrades the catalog to format 4. Borrow Space 0.5.0 and earlier cannot
+open it, even after the last directory is removed.
 
 | Operation | What to protect |
 | --- | --- |
 | [Transfers](docs/TRANSFERS.md) and [Folders](docs/FOLDERS.md) | Keep the original sources and all locations holding unfinished parts. Recovery kits exclude paused jobs. Treat an exported folder or snapshot as readable data. |
 | **Take files offline** and **Protect files** | Test the exact set of devices you will carry. Use physically separate devices for redundancy. Two folders on a single disk can fail together. |
 | **Swap files** and **Give space back** | Keep all locations connected. If the app asks for a new kit, save it before retrying cleanup. Leave any `.bspool.pending` file intact. |
+| [Balance storage or replace a device](docs/BALANCE.md) | Review which devices will hold your data. Check the updated recovery kit before retiring an old drive. Automatic balancing requires versioned kits and applies to one open session. |
 | [Rescue files](docs/STORAGE-TOOLS.md#recover-intact-files) | Unlock only a trusted kit. Export verified files to a private folder. The exported contents are readable outside the app. |
 
 ### Remembering a computer

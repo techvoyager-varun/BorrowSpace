@@ -94,6 +94,10 @@ no spare drive.
 | Change saved progress or history | [SQLite journal](src/borrowspace/journal.py) | [Migration and retention](tests/test_journal.py) · [Restart](tests/test_process_recovery.py) |
 | Fix a sorted selection or progress display | [Window](src/borrowspace/window.py) · [Tables](src/borrowspace/views.py) · [Widgets](src/borrowspace/widgets.py) | [Working copies](tests/test_access.py) · [Large lists](tests/test_large_ui.py) |
 | Test a wireless connection or a media seek | [Peer connection](src/borrowspace/wireless/peer.py) · [On-demand access](src/borrowspace/wireless/access.py) | [Pairing and storage](tests/test_wireless_peer.py) · [Reading ranges](tests/test_wireless_access.py) |
+| Dashboard and storage rules | [Overview](src/borrowspace/pool/overview.py) · [Balance](src/borrowspace/pool/balance.py) · [Replacement](src/borrowspace/pool/replacement.py) | [Dashboard](tests/test_pool_dialog.py) · [Data safety](tests/test_balance.py) · [Controls](tests/test_balance_ui.py) |
+| Nested mounted folders | [Directory operations](src/borrowspace/pool/tree.py) · [Startup](src/borrowspace/pool/mount_preferences.py) | [Trees and recovery](tests/test_pool_tree.py) · [Driver](tests/test_pool_mount.py) |
+| Discovery and background sharing | [Discovery](src/borrowspace/wireless/nearby.py) · [Tray](src/borrowspace/wireless/background.py) | [Handoff](tests/test_nearby.py) · [Shutdown](tests/test_sharing_ui.py) |
+| Check or install app updates | [Verifier](src/borrowspace/release_check.py) · [Installer](src/borrowspace/update_install.py) · [Controls](src/borrowspace/app_updates.py) | [Signed test fixtures and native swap](tests/test_app_updates.py) |
 | Change pairing or automatic reconnect | [Pairing](src/borrowspace/wireless/trust.py) · [Reconnect](src/borrowspace/wireless/reconnect.py) | [Trusted hosts](tests/test_trusted_hosts.py) · [Unlock and retry](tests/test_reconnect.py) |
 | Check a guide or a release link | [README](README.md) · [Installation](docs/INSTALL.md) · [Build](docs/BUILD.md) | [Document links and filenames](tests/test_documentation.py) |
 

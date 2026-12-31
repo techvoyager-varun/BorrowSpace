@@ -66,11 +66,18 @@ counts and timing. It can stop sharing, delete blocks or refuse access.
 It does not receive your catalog, filenames or file keys through this
 protocol. Keep independent copies of important data.
 
-Read-only access can keep eight verified blocks in memory and request
-the next block while you read. Closing the reader releases its cache.
+Read-only access can keep eight verified blocks in memory. Sequential
+reads can request up to six blocks ahead, depending on recent speed and
+read size. Closing the reader releases its cache.
 The optional mount uses private process pipes to exchange encrypted
 blocks with the desktop app. Your operating system or player can still
 cache the readable contents.
+
+[Mount settings](MOUNT.md) store the chosen mount mode in the library.
+If you opt in, the app can reopen the mount at launch. A recovery kit
+can contain folder names and paths inside the virtual drive. It excludes
+mount preferences. [Automatic balance](BALANCE.md#automatic-balance)
+rules last for one session and can change which devices hold a file.
 
 ### Nearby discovery
 
