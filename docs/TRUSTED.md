@@ -8,7 +8,7 @@
 **Development build** · Both computers need a [build from this branch](BUILD.md#run-from-source).
 The 0.4.0 downloads support [single-use invitations](WIRELESS-DRIVE.md#set-up-both-computers).
 
-[Pair](#pair-once) · [Reconnect](#connect-again) · [Stop or revoke](#stop-or-revoke-access) · [Return space](#request-space-back) · [Troubleshooting](#if-something-goes-wrong)
+[Pair](#pair-once) · [Reconnect](#connect-again) · [Automatic reconnect](#automatic-reconnect) · [Stop or revoke](#stop-or-revoke-access) · [Return space](#request-space-back) · [Troubleshooting](#if-something-goes-wrong)
 
 The **host** lends space in one folder. The **borrower** opens a virtual
 drive that uses it. You can keep using single-use invitations indefinitely.
@@ -19,6 +19,7 @@ Remembering a computer is optional and only available for virtual drives.
 | Connect once | **Wireless → Share space** | **Virtual drive → Storage → Add computer** |
 | Pair for future sessions | Compare codes and approve the borrower | **Virtual drive → Tools → Trusted computers → Remember** |
 | Connect again | **Wireless → Trusted sharing → Share again** | **Virtual drive → Tools → Trusted computers → Connect** |
+| Reconnect after sleep | Keep **Share again** open | Enable **Automatic reconnect** for this storage ID, then unlock it |
 | Get space back | **Request space back** during a connection | **Refresh**, then **Tools → Give space back** |
 
 ## Pair once
@@ -62,15 +63,48 @@ normal disconnect. Closing the host window ends the listener. There is no
 discovery service, automatic startup or unattended unlock. A one-time
 invitation uses a separate temporary port.
 
+## Automatic reconnect
+
+The borrower can opt in for each trusted computer. Use this on a trusted
+private network. The host still decides when to share, which folder to
+share and how much space to offer.
+
+1. **Host** · Start **Wireless → Trusted sharing → Share again** as described
+   [above](#connect-again). Keep the host awake and the sharing window open.
+2. **Borrower** · Open **Virtual drive → Tools → Trusted computers**. Select
+   the saved storage ID, choose **Enable automatic reconnect**, confirm and
+   enter your local pairing password. Only that storage ID gets permission.
+3. **After sleep** · Return to the Virtual drive window. Close any preview
+   or browser session and unmount the drive. While idle, Borrow Space checks
+   the connection about every 20 seconds. When the host goes offline, retries
+   start after 2 seconds and gradually slow to once a minute.
+4. **After reopening Virtual drive** · Unlock each selected pairing again.
+   **Cancel** skips that computer without contacting it. To retry later, open
+   **Tools → Trusted computers → Resume automatic reconnect**. If the address
+   changed, enter the new private IPv4 address before resuming. This override
+   lasts only for this session.
+
+The borrower saves a small `.ask` preference beside the encrypted pairing.
+Its filename identifies the storage ID. The preference contains no password
+or address and cannot authorize a connection on its own. Closing Virtual drive
+ends retries and releases the unlocked identity. Starting the app alone never
+starts a connection.
+
+> [!IMPORTANT]
+> Reconnecting restores access to the host. It does not resume an interrupted
+> write, reopen a mount or restart playback. Check the file, run **Verify**
+> and review the interrupted operation before continuing.
+
 ## Stop or revoke access
 
 | Action | What happens |
 | --- | --- |
 | Host chooses **Stop sharing** | Immediately ends the session. Saved pairings remain available for manual use later. |
-| Borrower chooses **Storage → Disconnect** | Ends this connection. A host in trusted sharing mode can continue waiting for that borrower. |
+| Borrower chooses **Storage → Disconnect** | Ends the connection and pauses retries for this session. The host can keep waiting for the borrower. |
+| Borrower chooses **Tools → Trusted computers → Turn off automatic reconnect** | Disconnects that location and stops retries and future unlock prompts. The saved pairing still works with **Connect**. |
 | Host chooses **Revoke pairing** while sharing | Stops sharing and removes the host’s saved approval. |
 | Host chooses **Wireless → Trusted sharing → Forget** | Removes an inactive approval. No network connection is needed. |
-| Borrower chooses **Tools → Trusted computers → Forget** | Disconnects that location if online and removes the borrower’s local record. |
+| Borrower chooses **Tools → Trusted computers → Forget** | Stops retries, disconnects that location and removes both the local pairing and its preference. |
 
 Forgetting applies on the computer where you do it. If a borrower device
 is missing, revoke its approval **on the host**. For a clean reset, forget
@@ -83,8 +117,9 @@ A request works during a virtual-drive session even if you have never saved
 a pairing. It lowers the storage ceiling for this sharing session. It does
 not delete files, move data by itself or give the host access to file names.
 
-1. **Host** · Choose **Request space back** and enter an amount in GB.
-   The button requires a connected 0.5 borrower and data in the shared folder.
+1. **Host** · Choose **Request space back** and enter an amount in GB, or
+   choose **Request all** to stop accepting new writes and ask for all space
+   in use. Both actions require a connected 0.5 borrower and stored data.
    If the folder holds 15 GB and you need 3 GB, request 3 GB. The target
    occupancy is about 12 GB. Further writes are limited to that target.
 2. **Borrower** · Choose **Refresh**, then select the host row in
@@ -117,4 +152,4 @@ to return. Preserve every original if a transfer stops. Reconnect and use
 | Password forgotten, approval interrupted or certificate expired | Forget both records and start again using a fresh invitation. The credentials expire after one year. |
 | Catalog lost | Use the [recovery guide](WIRELESS-DRIVE.md#recover-a-library) and a new invitation per host. Pairing credentials cannot restore data. |
 
-[What stays on disk](PRIVACY.md#trusted-computers) · [Transport checks](../tests/test_trusted_hosts.py) · [Desktop workflow checks](../tests/test_trusted_dialog.py)
+[What stays on disk](PRIVACY.md#trusted-computers) · [Transport checks](../tests/test_trusted_hosts.py) · [Desktop workflow checks](../tests/test_trusted_dialog.py) · [Reconnect checks](../tests/test_reconnect.py)

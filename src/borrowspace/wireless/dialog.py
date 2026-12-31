@@ -33,6 +33,7 @@ from ..window import Worker, short
 from .access import _INLINE, Access
 from .library import Library, Reader
 from .peer import Host, Peer, _address
+from .reconnect import Reconnect as Reconnect
 from .trust import HOST, TrustStore
 from .trust_ui import approve_host, manage_host, request_space
 from .trust_ui import manage_computer as manage_computer
@@ -238,11 +239,15 @@ class Wireless(QDialog):
         self.approve = button("Approve pairing", lambda: approve_host(self), "dark")
         self.forget_host = button("Revoke pairing", self.revoke_host)
         self.return_space = button("Request space back", lambda: request_space(self))
+        self.return_all = button("Request all", lambda: request_space(self, all_used=True))
         layout.addWidget(self.trust_note)
-        layout.addWidget(row(self.approve, self.forget_host, None, self.return_space))
+        layout.addWidget(
+            row(self.approve, self.forget_host, None, self.return_all, self.return_space)
+        )
         self.approve.hide()
         self.forget_host.hide()
         self.return_space.hide()
+        self.return_all.hide()
         self.trust_note.hide()
         layout.addStretch()
         layout.addWidget(
@@ -814,6 +819,9 @@ class Wireless(QDialog):
             target = self.host.return_target
             self.return_space.setVisible(
                 connected and self.host.extended and (self.host.used > 0 or target is not None)
+            )
+            self.return_all.setVisible(
+                connected and self.host.extended and self.host.used > 0 and target is None
             )
             self.return_space.setText(
                 "Cancel request" if target is not None else "Request space back"

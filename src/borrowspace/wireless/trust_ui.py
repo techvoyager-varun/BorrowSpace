@@ -106,6 +106,12 @@ class _Chooser(QDialog):
         self.address.setPlaceholderText("Optional · new private IPv4 address")
         self.address.setAccessibleName("New address if the host's address changed")
         form.addWidget(self.address)
+        self.automatic = button("Enable automatic reconnect", lambda: self.choose("enable"))
+        self.resume = button("Resume automatic reconnect", lambda: self.choose("resume"))
+        self.disable = button("Turn off automatic reconnect", lambda: self.choose("disable"))
+        form.addWidget(self.automatic)
+        form.addWidget(self.resume)
+        form.addWidget(self.disable)
         form.addStretch()
         form.addWidget(line())
         self.forget = button("Forget", lambda: self.choose("forget"), "outline")
@@ -123,6 +129,17 @@ class _Chooser(QDialog):
         self.forget.setVisible(saved)
         self.address.clear()
         self.address.setVisible(False)
+        controller = None if self.hosting else self.parent().reconnect
+        enabled = active = False
+        if controller and saved:
+            active = vault in controller.active
+            try:
+                enabled = active or controller.store.asks(vault)
+            except (ValueError, OSError):
+                enabled = True  # Permit clearing an invalid preference.
+        self.automatic.setVisible(bool(controller and saved and drive and not enabled))
+        self.disable.setVisible(enabled)
+        self.resume.setVisible(bool(enabled and not active and drive))
         self.mode = ""
         if self.hosting:
             if saved:
@@ -158,6 +175,18 @@ class _Chooser(QDialog):
             )
         else:
             message = "Reconnect with a fresh invitation before remembering this computer."
+        if active:
+            message = (
+                "Automatic reconnect is on for this session. Turn it off to disconnect and "
+                "stop future prompts."
+            )
+            self.mode = ""
+            self.address.setVisible(False)
+        elif enabled and drive:
+            message += " Automatic reconnect is paused until you unlock it."
+        if drive:
+            limit = amount(drive.limit) if drive.limit else "All available"
+            message = f"{amount(drive.used)} used  ·  Limit {limit}\n{message}"
         self.info.setText(message)
         self.primary.setVisible(bool(self.mode))
         self.primary.setText(
@@ -173,7 +202,7 @@ class _Chooser(QDialog):
 
 
 def manage_computer(parent):
-    """Open from the virtual drive's Storage page."""
+    """Open from the virtual drive's Tools page."""
     _manage(parent, hosting=False)
 
 
@@ -206,6 +235,41 @@ def _manage(parent, hosting):
         return
     drive = drives.get(vault)
 
+    if not hosting and action in ("enable", "resume"):
+        if action == "enable" and not _confirm(
+            parent,
+            "Enable automatic reconnect?",
+            f"While Virtual drive is open, check Storage ID {vault[:8]} and retry its "
+            "private address when offline. Only enable this for a trusted network. "
+            "Each time you reopen Virtual drive, unlock this pairing or cancel to stay offline. "
+            "Your password is never saved.",
+        ):
+            return
+        parent.reconnect.unlock(vault, override, enable=action == "enable")
+        return
+
+    if not hosting and action == "disable":
+        if not _confirm(
+            parent,
+            "Turn off automatic reconnect?",
+            f"Disconnect Storage ID {vault[:8]} and stop retrying or prompting. "
+            "Files and the saved pairing stay in place.",
+        ):
+            return
+        parent.reconnect.pause(vault)
+
+        def disable(tick):
+            if drive and drive.online:
+                parent.pool.disconnect(drive.id)
+            store.set_prompt(vault, False)
+
+        parent.work(
+            "Turning off automatic reconnect",
+            disable,
+            lambda _: parent.refresh("Automatic reconnect is off. Files are unchanged."),
+        )
+        return
+
     if action == "forget":
         if not _confirm(
             parent,
@@ -215,6 +279,8 @@ def _manage(parent, hosting):
             "To pair again, start with a new invitation.",
         ):
             return
+        if not hosting:
+            parent.reconnect.pause(vault)
 
         def forget(tick):
             if drive and drive.online:
@@ -334,7 +400,7 @@ def approve_host(parent):
     parent.work("Saving trusted borrower", save, ready)
 
 
-def request_space(parent):
+def request_space(parent, *, all_used=False):
     host = parent.host
     if not host:
         return
@@ -347,6 +413,18 @@ def request_space(parent):
         return
     used = host.used
     if not used:
+        return
+    if all_used:
+        if _confirm(
+            parent,
+            "Request all space back?",
+            f"Ask for all {amount(used)} back and stop accepting new writes. "
+            "The borrower must move their files. Nothing will be deleted.",
+        ):
+            try:
+                host.request_all()
+            except ValueError as exc:
+                parent.parent().warn(str(exc))
         return
     size, ok = QInputDialog.getDouble(
         parent,
