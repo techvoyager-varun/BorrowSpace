@@ -449,38 +449,22 @@ h3 { font-size: clamp(22px, 1.79vw, 28px); line-height: 1.26; letter-spacing: -.
 .download-options, .questions { margin-top: -14px; min-width: 0 }
 .download-options p { margin: 18px 0 0; color: var(--body); font-size: 15px; line-height: 1.5; text-wrap: pretty }
 #counts:not([hidden]) {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  margin-block: 22px 4px;
-  padding: 10px 16px 14px;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  scroll-margin-top: 24px;
+  gap: 8px 16px;
+  margin-top: 14px;
+  scroll-margin-top: 90px;
+  font-size: 14px;
 }
-#counts strong { font: 750 16px/1.35 var(--title); letter-spacing: -.02em }
-#counts p { grid-column: 1 / -1; margin-top: 0; font-size: 14px }
 #counts-status:empty { display: none }
 #counts button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 3px;
-  border: 0;
-  font-size: 14px;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  padding: 10px 14px;
   font-weight: 600;
 }
-#counts button::after {
-  content: '';
-  width: 40px;
-  height: 24px;
-  border-radius: 16px;
-  background: radial-gradient(circle at 12px, white 8px, transparent 9px) var(--muted);
-}
-#counts button[aria-checked="true"]::after {
-  background: radial-gradient(circle at 28px, white 8px, transparent 9px) #b63610;
-}
+#counts button:hover:not(:disabled) { background: var(--ink); color: white }
 #counts button:disabled { cursor: default; color: var(--muted) }
 #verify { margin-top: 22px; font-size: 15px; line-height: 1.5; scroll-margin-top: 90px }
 #verify button { padding: 10px 16px; border-radius: 8px; border: 1px solid var(--ink); font-weight: 600 }
