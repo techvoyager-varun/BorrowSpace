@@ -182,7 +182,10 @@ for (const mobile of [false, true]) {
     const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')
     const expected = counterOrigin ? counterOrigin + '/v1/count' : "'none'"
     assert.equal(policy.match(/connect-src [^;]+/g)?.join(' '), 'connect-src ' + expected)
-    assert.ok(await page.locator('#counts').isHidden())
+    assert.equal(await page.locator('#downloads #counts, #downloads [role=switch]').count(), 0)
+    assert.equal(await page.getByText('Share anonymous counts', { exact: true }).count(), 0)
+    assert.ok(await page.locator('#counts').evaluate(element => element.hidden),
+      'No counting control or reporting on the local preview')
     assert.match(policy, /media-src 'self'/)
     assert.equal(await page.locator('meta[name=referrer]').getAttribute('content'), 'no-referrer')
     const fallback = page.locator('#stack img')

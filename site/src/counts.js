@@ -6,7 +6,6 @@ const packages = {
   mac: 'macos-universal2.zip',
   linux: 'linux-x64.tar.gz',
 }
-const sources = ['direct', 'github', 'x', 'reddit', 'linkedin', 'search', 'other']
 
 export function sourceBucket(referrer) {
   if (!referrer) return 'direct'
@@ -28,30 +27,38 @@ export function sourceBucket(referrer) {
 
 function published() {
   return window.top === window && location.origin === 'https://techvoyager-varun.github.io' &&
-    location.pathname === '/BorrowSpace/'
+    ['/BorrowSpace/', '/BorrowSpace/index.html'].includes(location.pathname)
 }
 
+const automated = /bot|crawler|spider|headless|lighthouse|webdriver|selenium|playwright|puppeteer|phantomjs|facebookexternalhit|preview/i
 function blocked() {
-  return navigator.webdriver || navigator.globalPrivacyControl ||
+  return navigator.webdriver || automated.test(navigator.userAgent) || navigator.globalPrivacyControl ||
     [navigator.doNotTrack, navigator.msDoNotTrack, window.doNotTrack].some(value => /^(1|yes)$/i.test(value))
 }
 
-// The first package click can also count the visit. Store just one UTC day's
-// categories on this device. Reuse the first source when a visitor comes back.
+function visible() {
+  return !document.prerendering && document.visibilityState === 'visible'
+}
+
+// This record never contains an ID or URL. Keep only today's date and
+// package flags, accepting old records that also included a source bucket.
 function nextCount(platform, version) {
   const day = new Date().toISOString().slice(0, 10)
-  const previous = JSON.parse(localStorage.getItem(daily))
+  const prior = localStorage.getItem(daily)
+  const previous = JSON.parse(prior)
   const firstVisit = previous?.day !== day
-  const state = firstVisit ? { day, source: sourceBucket(document.referrer), platforms: [] } : previous
-  const { source, platforms } = state
-  if (!sources.includes(source) || !Array.isArray(platforms) ||
+  const platforms = firstVisit ? [] : previous.platforms
+  if (!Array.isArray(platforms) ||
       !platforms.every(name => typeof name === 'string' && Object.hasOwn(packages, name))) return
   const download = platform !== 'none'
   if (download ? platforms.includes(platform) : !firstVisit) return
   const firstDownload = download && platforms.length === 0
   if (download) platforms.push(platform)
-  localStorage.setItem(daily, JSON.stringify({ day, source, platforms }))
-  return { event: download ? 'download' : 'visit', source, platform, version, firstVisit, firstDownload }
+  const saved = JSON.stringify({ day, platforms })
+  localStorage.setItem(daily, saved)
+  const source = firstVisit ? sourceBucket(document.referrer) : 'direct'
+  const payload = { event: download ? 'download' : 'visit', source, platform, version, firstVisit, firstDownload }
+  return { payload, prior, saved }
 }
 
 export function setupCounts(endpoint, version) {
@@ -62,83 +69,78 @@ export function setupCounts(endpoint, version) {
   const toggle = panel.querySelector('button')
   const status = panel.querySelector('[role=status]')
   let enabled = false
+  let seen = false
 
   function display(on, message = '') {
     enabled = on
-    toggle.setAttribute('aria-checked', String(on))
-    toggle.textContent = on ? 'On' : 'Off'
-    status.textContent = message
+    toggle.textContent = on ? 'Exclude this browser' : 'Allow counts again'
+    status.textContent = message || (on ? '' : 'This browser is excluded from website counts.')
   }
 
   function unavailable() {
     toggle.disabled = true
-    display(false, 'Counts are off. This browser could not save your preference.')
+    display(false, 'Counts are off. This browser could not save a local preference.')
+  }
+
+  function allowed() {
+    const choice = localStorage.getItem(preference)
+    return choice === null || choice === 'on'
   }
 
   function choose(on) {
-    // An explicit opt-out can revoke prior consent even with DNT or GPC on.
-    if (!published() || (blocked() && on)) return
+    if (!published() || (on && blocked())) return
     try {
+      // Previous explicit opt-outs remain effective across upgrades.
       localStorage.setItem(preference, on ? 'on' : 'off')
       if (!on) localStorage.removeItem(daily)
-      display(on)
+      display(on, on ? 'Counting resumes on the next visit or package click.' : '')
     } catch {
-      // Revocation still takes effect if the browser rejects new writes.
-      if (!on) {
-        try { localStorage.removeItem(preference) } catch {}
-      }
+      // A failed write must never cause the current page to start counting.
       unavailable()
     }
   }
 
   function sync() {
     if (!published() || toggle.disabled) return
-    try {
-      if (location.hash === '#exclude-me') {
-        choose(false)
-        if (toggle.disabled) return
-        // Consume the command so this tab cannot undo a later explicit opt-in.
-        history.replaceState(history.state, '', location.pathname + location.search)
-        display(false, 'This browser is excluded until you turn counts on.')
-      } else if (!blocked()) {
-        display(localStorage.getItem(preference) === 'on')
-      }
-    } catch {
-      unavailable()
+    if (location.hash === '#exclude-me') {
+      // Process this personal link before any visit, even under GPC or DNT.
+      seen = true
+      choose(false)
+      if (!toggle.disabled) history.replaceState(history.state, '', location.pathname + location.search)
+    } else if (!blocked()) {
+      try { display(allowed()) } catch { unavailable() }
     }
   }
 
   function record(platform) {
-    // Recheck consent inside the lock in case another tab opted out.
+    // A queued request must still respect opt-outs in another tab.
     if (!enabled || blocked() || !published() || location.hash === '#exclude-me') return
     let data
     try {
-      if (localStorage.getItem(preference) !== 'on') return
+      if (!allowed()) return
       data = nextCount(platform, version)
     } catch {
       unavailable()
       return
     }
     if (!data) return
-    // Never wait for a response, retry, or hold up a real download.
+    // Never hold up the page or the real GitHub link. No credentials or referrer.
     fetch(endpoint, {
       method: 'POST', mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer',
       keepalive: true, redirect: 'error', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-      body: JSON.stringify(data),
-    }).catch(() => {})
+      body: JSON.stringify(data.payload),
+    }).then(response => {
+      // A rejected write can count on a later real visit. Never retry in the
+      // background or overwrite an exclusion or a newer event from another tab.
+      if (response.ok || blocked() || !enabled || !allowed() ||
+          localStorage.getItem(daily) !== data.saved) return
+      if (data.prior === null) localStorage.removeItem(daily)
+      else localStorage.setItem(daily, data.prior)
+    }).catch(() => {}) // An interrupted response may already have been counted.
   }
 
-  function engage(event) {
-    if (!enabled || blocked() || !published() || !event.isTrusted || event.defaultPrevented ||
-        document.visibilityState !== 'visible' || !(event.target instanceof Element) ||
-        event.button !== (event.type === 'click' ? 0 : 1) ||
-        event.target.closest('#counts, #counts-info, #verify')) return
-    const link = event.target.closest('a')
-    let platform = 'none'
-    if (link?.matches('.download, .packages a')) {
-      platform = Object.keys(packages).find(key => link.getAttribute('href') === release + packages[key])
-      if (!platform) return
-    } else if (event.type === 'auxclick') return
+  function queue(platform) {
+    if (!enabled || !visible() || blocked()) return
     if (navigator.locks) {
       navigator.locks.request(daily, () => record(platform)).catch(() => {})
     } else {
@@ -146,18 +148,55 @@ export function setupCounts(endpoint, version) {
     }
   }
 
-  window.addEventListener('hashchange', () => { if (location.hash === '#exclude-me') sync() })
+  function visit() {
+    if (seen || !visible()) return
+    seen = true
+    queue('none')
+  }
+
+  function download(event) {
+    if (!event.isTrusted || event.defaultPrevented || !(event.target instanceof Element) ||
+        event.button !== (event.type === 'click' ? 0 : 1) ||
+        event.target.closest('#counts-info, #verify')) return
+    const link = event.target.closest('a')
+    if (!link?.matches('.download, .packages a')) return
+    const platform = Object.keys(packages).find(key => link.getAttribute('href') === release + packages[key])
+    if (platform) queue(platform)
+  }
+
+  function reveal() {
+    panel.closest('details').open = true
+    document.querySelector('#counts-info').scrollIntoView({ block: 'center' })
+  }
+  function fragment() {
+    if (location.hash === '#exclude-me') {
+      sync()
+      if (!blocked()) reveal()
+    } else if (['#counts', '#counts-info'].includes(location.hash)) reveal()
+  }
+
+  window.addEventListener('hashchange', fragment)
+  const showSettings = ['#counts', '#counts-info', '#exclude-me'].includes(location.hash)
   sync()
-  if (blocked()) return
+  panel.hidden = blocked()
+  if (showSettings) reveal()
+  if (panel.hidden) return
   toggle.addEventListener('click', event => {
     if (event.isTrusted) choose(!enabled)
   })
   window.addEventListener('storage', event => {
     if (event.key === preference || event.key === null) sync()
   })
-  window.addEventListener('pageshow', event => { if (event.persisted) sync() })
-  document.addEventListener('click', engage)
-  document.addEventListener('auxclick', engage)
-  panel.hidden = false
-  document.querySelector('#counts-info').hidden = false
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+      sync()
+      seen = false
+      visit()
+    }
+  })
+  document.addEventListener('visibilitychange', visit)
+  document.addEventListener('prerenderingchange', visit)
+  document.addEventListener('click', download)
+  document.addEventListener('auxclick', download)
+  visit()
 }
