@@ -42,8 +42,7 @@ function visible() {
 
 // This record never contains an ID or URL. Keep only today's date and
 // package flags, accepting old records that also included a source bucket.
-function nextCount(platform, version) {
-  const day = new Date().toISOString().slice(0, 10)
+function nextCount(platform, version, day) {
   const prior = localStorage.getItem(daily)
   const previous = JSON.parse(prior)
   const firstVisit = previous?.day !== day
@@ -54,7 +53,10 @@ function nextCount(platform, version) {
   if (download ? platforms.includes(platform) : !firstVisit) return
   const firstDownload = download && platforms.length === 0
   if (download) platforms.push(platform)
-  const saved = JSON.stringify({ day, platforms })
+  // Already-open legacy tabs require a source field, but the Worker only
+  // attributes the first visit. Never retain a visitor's referral locally.
+  const saved = JSON.stringify(localStorage.getItem(preference) === 'on'
+    ? { day, platforms, source: 'direct' } : { day, platforms })
   localStorage.setItem(daily, saved)
   const source = firstVisit ? sourceBucket(document.referrer) : 'direct'
   const payload = { event: download ? 'download' : 'visit', source, platform, version, firstVisit, firstDownload }
@@ -69,7 +71,8 @@ export function setupCounts(endpoint, version) {
   const toggle = panel.querySelector('button')
   const status = panel.querySelector('[role=status]')
   let enabled = false
-  let seen = false
+  let seenDay = ''
+  const today = () => new Date().toISOString().slice(0, 10)
 
   function display(on, message = '') {
     enabled = on
@@ -87,13 +90,17 @@ export function setupCounts(endpoint, version) {
     return choice === null || choice === 'on'
   }
 
-  function choose(on) {
+  async function choose(on) {
     if (!published() || (on && blocked())) return
-    try {
-      // Previous explicit opt-outs remain effective across upgrades.
+    if (!on) enabled = false
+    const save = () => {
       localStorage.setItem(preference, on ? 'on' : 'off')
       if (!on) localStorage.removeItem(daily)
       display(on, on ? 'Counting resumes on the next visit or package click.' : '')
+    }
+    try {
+      if (navigator.locks) await navigator.locks.request(preference, save)
+      else save()
     } catch {
       // A failed write must never cause the current page to start counting.
       unavailable()
@@ -104,53 +111,70 @@ export function setupCounts(endpoint, version) {
     if (!published() || toggle.disabled) return
     if (location.hash === '#exclude-me') {
       // Process this personal link before any visit, even under GPC or DNT.
-      seen = true
-      choose(false)
-      if (!toggle.disabled) history.replaceState(history.state, '', location.pathname + location.search)
+      seenDay = today()
+      choose(false).then(() => {
+        if (!toggle.disabled && location.hash === '#exclude-me') {
+          history.replaceState(history.state, '', location.pathname + location.search)
+        }
+      })
     } else if (!blocked()) {
       try { display(allowed()) } catch { unavailable() }
     }
   }
 
-  function record(platform) {
+  function begin(platform, day) {
     // A queued request must still respect opt-outs in another tab.
     if (!enabled || blocked() || !published() || location.hash === '#exclude-me') return
     let data
     try {
-      if (!allowed()) return
-      data = nextCount(platform, version)
+      if (!allowed() || today() !== day) return
+      data = nextCount(platform, version, day)
     } catch {
       unavailable()
       return
     }
     if (!data) return
     // Never hold up the page or the real GitHub link. No credentials or referrer.
-    fetch(endpoint, {
+    const response = fetch(endpoint, {
       method: 'POST', mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer',
       keepalive: true, redirect: 'error', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify(data.payload),
-    }).then(response => {
-      // A rejected write can count on a later real visit. Never retry in the
-      // background or overwrite an exclusion or a newer event from another tab.
-      if (response.ok || blocked() || !enabled || !allowed() ||
-          localStorage.getItem(daily) !== data.saved) return
-      if (data.prior === null) localStorage.removeItem(daily)
-      else localStorage.setItem(daily, data.prior)
-    }).catch(() => {}) // An interrupted response may already have been counted.
+    }).catch(() => null) // An interrupted response may already have been counted.
+    return { response, data }
+  }
+
+  async function record(platform, day) {
+    // Serialize daily writes until their outcome is known. The much shorter
+    // preference lock only covers storage and dispatch, so excluding a browser
+    // never has to wait for the network.
+    const pending = await navigator.locks.request(preference, () => begin(platform, day))
+    if (!pending) return
+    let timer
+    try {
+      const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), 5000) })
+      const result = await Promise.race([pending.response, timeout])
+      if (!result || result.ok) return
+      await navigator.locks.request(preference, () => {
+        const { prior, saved } = pending.data
+        if (blocked() || !enabled || !allowed() || localStorage.getItem(daily) !== saved) return
+        if (prior === null) localStorage.removeItem(daily)
+        else localStorage.setItem(daily, prior)
+      })
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   function queue(platform) {
     if (!enabled || !visible() || blocked()) return
-    if (navigator.locks) {
-      navigator.locks.request(daily, () => record(platform)).catch(() => {})
-    } else {
-      record(platform)
-    }
+    // Skip browsers that cannot coordinate tabs, rather than double count.
+    const day = today()
+    navigator.locks?.request(daily, () => record(platform, day)).catch(() => {})
   }
 
   function visit() {
-    if (seen || !visible()) return
-    seen = true
+    if (!visible() || seenDay === today()) return
+    seenDay = today()
     queue('none')
   }
 
@@ -178,7 +202,7 @@ export function setupCounts(endpoint, version) {
   window.addEventListener('hashchange', fragment)
   const showSettings = ['#counts', '#counts-info', '#exclude-me'].includes(location.hash)
   sync()
-  panel.hidden = blocked()
+  panel.hidden = blocked() || !navigator.locks
   if (showSettings) reveal()
   if (panel.hidden) return
   toggle.addEventListener('click', event => {
@@ -190,7 +214,7 @@ export function setupCounts(endpoint, version) {
   window.addEventListener('pageshow', event => {
     if (event.persisted) {
       sync()
-      seen = false
+      seenDay = ''
       visit()
     }
   })

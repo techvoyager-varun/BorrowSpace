@@ -327,7 +327,8 @@ These counts are separate from the desktop app.
 You can change this setting in the [website privacy controls](https://techvoyager-varun.github.io/BorrowSpace/#counts).
 It applies to one browser profile. Clearing site data also clears the exclusion.
 The site respects Global Privacy Control and Do Not Track. It skips known
-automated browsers and does not count visits when local storage is unavailable.
+automated browsers and does not count visits when local storage or the Web
+Locks API for coordinating tabs is unavailable.
 
 **What stays in the browser.** Local storage holds the UTC date and package
 flags, replaced on the next counted day, plus any privacy choice you make.

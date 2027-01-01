@@ -36,7 +36,8 @@ after(async () => browser?.close())
 
 // Every browser request, including the document, is fulfilled in memory or
 // aborted. Never contact Pages, GitHub downloads or a deployed counter.
-async function open(t, { url = project, referer, signal, saved, previousDay, redirect = false, rejectFirst = false } = {}) {
+async function open(t, { url = project, referer, signal, saved, previousDay, redirect = false,
+  rejectFirst = false, onPost } = {}) {
   const site = new URL(url).origin
   const localStorage = []
   if (saved) localStorage.push({ name: preference, value: saved })
@@ -55,6 +56,7 @@ async function open(t, { url = project, referer, signal, saved, previousDay, red
     if (req.url() === endpoint && req.method() === 'POST') {
       posts.push({ headers: await req.allHeaders(), body: req.postData() })
       const headers = { 'access-control-allow-origin': site }
+      if (onPost) return route.fulfill({ status: await onPost(posts.length), headers })
       if (rejectFirst && posts.length === 1) return route.fulfill({ status: 503, headers })
       if (redirect) {
         return route.fulfill({ status: 307, headers: { ...headers, location: collector + '/unexpected' } })
@@ -131,6 +133,7 @@ async function open(t, { url = project, referer, signal, saved, previousDay, red
   // The visit now happens during navigation, before the first click.
   await page.clock.setFixedTime(new Date('2027-01-01T23:59:59Z'))
   await page.goto(url, { referer })
+  if (url.endsWith('#exclude-me')) await page.waitForFunction(() => !location.hash)
   const state = () => page.evaluate(() => ({ ...localStorage }))
   const flush = async (tab = page) => {
     await tab.evaluate(async key => {
@@ -228,6 +231,16 @@ for (const signal of ['hidden', 'prerender']) {
   })
 }
 
+test('returning to the same tab on a new UTC day counts once without a click', async t => {
+  const { page, flush } = await open(t, { signal: 'hidden' })
+  await page.evaluate(() => window.visibility(true))
+  assert.deepEqual(await flush(), [visit])
+  await page.evaluate(() => window.visibility(false))
+  await page.clock.setFixedTime(new Date('2027-01-02T00:00:01Z'))
+  await page.evaluate(() => window.visibility(true))
+  assert.deepEqual(await flush(), [visit, visit])
+})
+
 test('scripted or cancelled downloads and local file checks never send a second event', async t => {
   const { page, flush, state } = await open(t)
   assert.deepEqual(await flush(), [visit])
@@ -313,7 +326,7 @@ test('old records suppress duplicates and drop the saved source on the next down
   assert.deepEqual(await flush(), [{ ...setup, firstDownload: false }])
   assert.deepEqual(await state(), {
     [preference]: 'on',
-    [daily]: JSON.stringify({ day, platforms: ['mac', 'setup'] }),
+    [daily]: JSON.stringify({ day, platforms: ['mac', 'setup'], source: 'direct' }),
   })
 })
 
@@ -329,6 +342,7 @@ test('a previous opt-out still excludes page opens and downloads until explicitl
   await page.locator('.download').click()
   assert.deepEqual(await flush(), [{ ...setup, firstVisit: true }])
   await toggle.click()
+  await page.getByRole('button', { name: 'Allow counts again' }).waitFor()
   assert.deepEqual(await state(), { [preference]: 'off' })
   await page.reload()
   await page.locator('.download').click()
@@ -411,6 +425,40 @@ test('a rejected write waits for a real revisit instead of silently losing the d
   assert.deepEqual(await flush(), [visit, visit])
 })
 
+test('a delayed rejection serializes with a second tab and never blocks the download', async t => {
+  let release
+  const pending = new Promise(done => { release = done })
+  const { page, context, posts, downloads, flush, state } = await open(t, {
+    onPost: i => i === 1 ? pending : i === 2 ? 503 : 204,
+  })
+  const other = await context.newPage()
+  await other.goto(project)
+  await other.locator('.download').click()
+  assert.equal(downloads.length, 1)
+  assert.equal(posts.length, 1)
+  release(503)
+  assert.deepEqual(await flush(other), [visit, visit, { ...setup, firstVisit: true }])
+  assert.deepEqual(await state(), {
+    [daily]: JSON.stringify({ day: '2027-01-01', platforms: ['setup'] }),
+  })
+  await page.reload()
+  assert.equal((await flush()).length, 3)
+})
+
+test('exclusion takes effect without waiting for a pending counter response', async t => {
+  let release
+  const pending = new Promise(done => { release = done })
+  const { page, posts, flush, state } = await open(t, { onPost: () => pending })
+  const toggle = await privacyButton(page)
+  await toggle.click()
+  await page.getByRole('button', { name: 'Allow counts again' }).waitFor()
+  assert.equal(posts.length, 1)
+  assert.deepEqual(await state(), { [preference]: 'off' })
+  release(503)
+  assert.deepEqual(await flush(), [visit])
+  assert.deepEqual(await state(), { [preference]: 'off' })
+})
+
 test('website privacy in the footer opens the exclusion control without another count', async t => {
   const { page, flush } = await open(t)
   await page.getByRole('link', { name: 'Website privacy' }).click()
@@ -418,8 +466,16 @@ test('website privacy in the footer opens the exclusion control without another 
   assert.deepEqual(await flush(), [visit])
 })
 
-test('without Web Locks, count only exact official packages and never retry redirects', async t => {
-  const { page, flush } = await open(t, { signal: 'no-locks', saved: 'on', redirect: true })
+test('without cross-tab locking, downloads work without recording or sending events', async t => {
+  const { page, flush, state, downloads } = await open(t, { signal: 'no-locks' })
+  await page.locator('.download').click()
+  assert.equal(downloads.length, 1)
+  assert.deepEqual(await state(), {})
+  assert.deepEqual(await flush(), [])
+})
+
+test('count only exact official packages and never retry redirects', async t => {
+  const { page, flush } = await open(t, { saved: 'on', redirect: true })
   const link = page.locator('.download')
   const real = await link.getAttribute('href')
   for (const url of [real + '?utm_source=secret', real + '#old', real.replace('setup.exe', 'other.exe'),
@@ -446,6 +502,7 @@ test('two tabs count one visit and recheck an exclusion while waiting on a Web L
   }), daily)
   await second.locator('.download').click()
   await toggle.click()
+  await page.getByRole('button', { name: 'Allow counts again' }).waitFor()
   await page.evaluate(() => window.release())
   assert.deepEqual(await flush(second), [visit])
   assert.deepEqual(await state(), { [preference]: 'off' })
